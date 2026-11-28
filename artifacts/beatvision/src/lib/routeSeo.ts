@@ -13,8 +13,8 @@ export interface RouteSeo {
 export const publicRouteSeo: Record<string, RouteSeo> = {
   "/": {
     path: "/",
-    title: "AI Music Video & Creative Studio | AIBeatSync",
-    description: "Get 150 free credits when you create your AIBeatSync account. Enough for about 21 images, or 1 video clip plus several images. Actual usage varies by model and settings. Unused welcome credits expire when your 7-day trial ends.",
+    title: "Turn Any Audio Into Short Videos | AIBeatSync",
+    description: "Turn songs, podcast episodes, scripts and your own footage into captioned short videos for TikTok, Reels, Shorts and YouTube. Get 150 free credits when you create your account.",
   },
   "/images": {
     path: "/images",
@@ -59,6 +59,16 @@ export const publicRouteSeo: Record<string, RouteSeo> = {
     path: "/explore",
     title: "Explore Community AI Videos & Images | AIBeatSync",
     description: "Browse public AI music videos, images and music shared by the AIBeatSync community. Discover creative work and ideas from other creators.",
+  },
+  "/nbnf": {
+    path: "/nbnf",
+    title: "Podcast to Short Clips | AIBeatSync",
+    description: "Upload an episode and get captioned highlight videos for TikTok, Reels and Shorts, with you on screen if you like.",
+  },
+  "/sot": {
+    path: "/sot",
+    title: "Script to Story Video | AIBeatSync",
+    description: "Paste your story. AIBeatSync adds narration, AI scenes and captions for a ready-to-post story video.",
   },
 };
 

@@ -49,6 +49,7 @@ import Redeem from "@/pages/redeem";
 import Suite from "@/pages/suite";
 import Comparison from "@/pages/comparison";
 import Podcast from "@/pages/podcast";
+import ChannelLanding from "@/pages/channel-landing";
 
 import TutorialScriptToVideo from "@/pages/tutorial-script-to-video";
 import WhatsNew from "@/pages/whats-new";
@@ -101,9 +102,13 @@ function AnalyticsTracker() {
   return null;
 }
 
+const CHANNEL_LANDING_PATHS = new Set(["/nbnf", "/sot"]);
+
 function Router() {
   const [location] = useLocation();
   const isAuthPage = ["/login", "/register", "/signup", "/forgot-password", "/reset-password"].includes(location.replace(/\/$/, ""));
+  // YouTube channel landing pages are single-purpose: no main menu or footer.
+  const isChannelLanding = CHANNEL_LANDING_PATHS.has(location.replace(/\/$/, ""));
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
       {/* Keyboard/screen-reader skip link — first focusable element on the page */}
@@ -116,8 +121,8 @@ function Router() {
       <AnalyticsTracker />
       <RouteMetadata />
       <ScrollToTop />
-      <Navbar />
-      {!isAuthPage && <CreationGuide />}
+      {!isChannelLanding && <Navbar />}
+      {!isAuthPage && !isChannelLanding && <CreationGuide />}
       <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col outline-none">
         <Switch>
           <Route path="/" component={Home} />
@@ -159,6 +164,8 @@ function Router() {
           <Route path="/suno-to-video" component={SunoToVideoLanding} />
           <Route path="/tutorial/script-to-video" component={TutorialScriptToVideo} />
           <Route path="/whats-new" component={WhatsNew} />
+          <Route path="/nbnf">{() => <ChannelLanding id="nbnf" />}</Route>
+          <Route path="/sot">{() => <ChannelLanding id="sot" />}</Route>
           <Route path="/podcast-to-video" component={PodcastToVideoLanding} />
           <Route path="/hip-hop-music-video-generator" component={HipHopMusicVideoLanding} />
           <Route path="/edm-music-video-generator" component={EdmMusicVideoLanding} />
@@ -172,7 +179,7 @@ function Router() {
           <Route component={NotFound} />
         </Switch>
       </main>
-      <Footer />
+      {!isChannelLanding && <Footer />}
     </div>
   );
 }

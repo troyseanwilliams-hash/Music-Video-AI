@@ -6,21 +6,22 @@ const COLUMNS: { title: string; links: { label: string; href: string; external?:
     title: "Create",
     links: [
       { label: "Creator Studio", href: "/editor" },
-      { label: "Generate AI Video", href: "/generate" },
-      { label: "Create Images", href: "/images" },
-      { label: "Create Narration", href: "/generate" },
-      { label: "Make Music", href: "/soundtracks" },
-      { label: "Explore", href: "/explore" },
+      { label: "Song or Story Video", href: "/generate" },
+      { label: "Podcast Clips", href: "/podcast-to-video" },
+      { label: "Music", href: "/soundtracks" },
+      { label: "Images", href: "/images" },
       { label: "Script to Video Tutorial", href: "/tutorial/script-to-video" },
       { label: "What's New", href: "/whats-new" },
     ],
   },
   {
-    title: "Tools",
+    title: "Explore",
     links: [
+      { label: "AI Music Videos", href: "/ai-music-video-generator" },
+      { label: "Lyric & Karaoke Videos", href: "/ai-lyric-video" },
       { label: "Suno to Video", href: "/suno" },
       { label: "Canvas Maker", href: "/spotify-canvas" },
-      { label: "Why AIBeatSync?", href: "/compare" },
+      { label: "Community", href: "/explore" },
       { label: "Pricing", href: "/pricing" },
     ],
   },
@@ -51,7 +52,7 @@ export function Footer() {
               <span className="text-lg font-bold tracking-tight">AIBeatSync</span>
             </Link>
             <p className="mt-3 max-w-xs text-sm text-muted-foreground">
-              Create music, narration, cinematic videos, captions, and social-ready releases in one studio.
+              Turn any audio into short videos: songs, podcast episodes, scripts and your own footage.
             </p>
           </div>
 

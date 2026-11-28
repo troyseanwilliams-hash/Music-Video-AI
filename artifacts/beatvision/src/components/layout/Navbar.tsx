@@ -7,6 +7,7 @@ import { useGetDashboardStats, getGetDashboardStatsQueryKey } from "@workspace/a
 import {
   Video, ImageIcon, LayoutDashboard, Wand2, LogOut, Loader2, ShieldCheck,
     MessageSquare, Menu, X, Film, CreditCard, Compass, Music2, Settings, Sparkles, Gift,
+    ChevronDown, Mic2, LifeBuoy,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -37,37 +38,28 @@ export function Navbar() {
 
   const processingCount = ((stats as unknown as { activeJobs?: unknown[] })?.activeJobs?.length) ?? 0;
 
-  // Flat top bar links; Gallery sits next to Dashboard.
-  const memberLinks = [
-    { href: "/editor", label: "Creator Studio", icon: Video },
-    { href: "/generate", label: "Generate Video", icon: Wand2 },
-    { href: "/images", label: "Create Images", icon: ImageIcon },
-    { href: "/prompt-studio", label: "Prompt", icon: Sparkles },
-    { href: "/soundtracks", label: "Music", icon: Music2 },
-    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/gallery", label: "Gallery", icon: Film },
+  // "Any audio -> short videos": one Create menu with a path per kind of audio,
+  // then My Videos, Pricing and Help. Secondary tools live under Create.
+  const createLinks = [
+    { href: "/editor", label: "Creator Studio", desc: "Your footage, presenter layouts, captions", icon: Video },
+    { href: "/generate", label: "Song or Story Video", desc: "AI visuals from a song or a script", icon: Wand2 },
+    { href: "/podcast", label: "Podcast Clips", desc: "Captioned clips from an episode", icon: Mic2 },
+    { href: "/soundtracks", label: "Music", desc: "Generate songs and instrumentals", icon: Music2 },
+    { href: "/images", label: "Images", desc: "AI images for scenes and thumbnails", icon: ImageIcon },
   ];
-  const publicLinks = [
-    { href: "/editor", label: "Creator Studio", icon: Video },
-    { href: "/generate", label: "Generate Video", icon: Wand2 },
-    { href: "/images", label: "Create Images", icon: ImageIcon },
-    { href: "/explore", label: "Explore", icon: Compass },
-    { href: "/soundtracks", label: "Music", icon: Music2 },
-    { href: "/tutorial/script-to-video", label: "Tutorial", icon: Film },
-    { href: "/pricing", label: "Pricing", icon: CreditCard },
-  ];
-  // Top bar: flat member links + public links.
-  // We want to avoid duplicating "/editor" and "/soundtracks" if they appear in both.
-  // The memberLinks has editor & soundtracks already.
   const topBarLinks = [
-    ...(isAuthenticated ? memberLinks : []),
-    ...publicLinks.filter((link) => !isAuthenticated || !["/soundtracks", "/editor", "/generate", "/images"].includes(link.href)),
+    ...(isAuthenticated ? [{ href: "/gallery", label: "My Videos", icon: Film }] : []),
+    { href: "/pricing", label: "Pricing", icon: CreditCard },
+    { href: "/support", label: "Help", icon: LifeBuoy },
   ];
-  // Account dropdown + mobile panel: everything.
-  const navLinks = [
-    ...(isAuthenticated ? memberLinks : []),
-    ...publicLinks.filter((link) => !isAuthenticated || !["/soundtracks", "/editor", "/generate", "/images"].includes(link.href)),
+  // Account dropdown: account-level pages not in the top bar.
+  const accountLinks = [
+    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/gallery", label: "My Videos", icon: Film },
+    { href: "/prompt-studio", label: "Prompt Studio", icon: Sparkles },
+    { href: "/explore", label: "Explore", icon: Compass },
   ];
+  const createActive = createLinks.some((l) => location === l.href);
 
   return (
     <>
@@ -83,8 +75,30 @@ export function Navbar() {
               </span>
             </Link>
 
-            {/* Flat top bar: all member tools inline; Gallery lives in the account dropdown. */}
-            <nav className="hidden lg:flex items-center gap-5">
+            <nav className="hidden lg:flex items-center gap-5" aria-label="Main">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className={`flex items-center gap-1 whitespace-nowrap text-sm font-medium transition-colors hover:text-primary ${createActive ? "text-foreground" : "text-muted-foreground"}`}
+                    data-testid="nav-create"
+                  >
+                    Create <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-72" align="start">
+                  {createLinks.map((l) => (
+                    <DropdownMenuItem key={l.href} asChild>
+                      <Link href={l.href} className="cursor-pointer flex items-start gap-3 py-2" data-testid={`nav-create-${l.href.slice(1)}`}>
+                        <l.icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                        <span className="flex flex-col">
+                          <span className="font-medium">{l.label}</span>
+                          <span className="text-xs text-muted-foreground">{l.desc}</span>
+                        </span>
+                      </Link>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
               {topBarLinks.map((l) => (
                 <Link
                   key={l.href}
@@ -146,8 +160,7 @@ export function Navbar() {
                       </div>
                     </div>
                     <DropdownMenuSeparator />
-                    {/* Mirror the main menu exactly (same navLinks, same order). */}
-                    {navLinks.map((l) => (
+                    {accountLinks.map((l) => (
                       <DropdownMenuItem key={l.href} asChild>
                         <Link href={l.href} className="cursor-pointer flex items-center">
                           <l.icon className="mr-2 h-4 w-4" />
@@ -217,7 +230,7 @@ export function Navbar() {
                     <span className="hidden sm:inline">Get Started</span>
                   </Button>
                 </Link>
-                {/* Mobile hamburger for logged-out visitors — reach Explore/Pricing */}
+                {/* Mobile hamburger for logged-out visitors — reach Create/Pricing/Help */}
                 <button
                   className="lg:hidden flex items-center justify-center h-10 w-10 rounded-lg border border-border/50 bg-secondary/40 hover:bg-secondary/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   onClick={() => setMobileMenuOpen((v) => !v)}
@@ -239,20 +252,30 @@ export function Navbar() {
       {mobileMenuOpen && (
         <div id="mobile-nav-panel" className="lg:hidden fixed top-16 inset-x-0 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-b border-border/50 bg-background/95 backdrop-blur shadow-lg">
           <nav aria-label="Mobile" className="container mx-auto px-4 py-3 flex flex-col gap-1">
-            {navLinks.map(({ href, label, icon: Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                  location === href
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                {label}
-              </Link>
+            {[
+              { title: "Create", links: createLinks },
+              { title: "Your account", links: [...topBarLinks, ...(isAuthenticated ? accountLinks.filter((l) => l.href !== "/gallery") : [])] },
+            ].map((group) => (
+              <div key={group.title} className="flex flex-col gap-1">
+                <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {group.title === "Your account" && !isAuthenticated ? "More" : group.title}
+                </p>
+                {group.links.map(({ href, label, icon: Icon }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                      location === href
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {label}
+                  </Link>
+                ))}
+              </div>
             ))}
 
             {/* Credits summary on mobile */}

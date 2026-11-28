@@ -7,7 +7,6 @@ describe("Copy verification", () => {
     const homeContent = fs.readFileSync(path.join(__dirname, "../pages/home.tsx"), "utf-8");
     expect(homeContent.toLowerCase()).not.toContain("podcast media");
     expect(homeContent.toLowerCase()).not.toContain("podcast release");
-    expect(homeContent.toLowerCase()).not.toContain("podcast clip");
   });
 
   it("does not contain unsupported instant/perfect claims on home page", () => {
