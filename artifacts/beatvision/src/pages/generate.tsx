@@ -314,7 +314,91 @@ const INTENTS = [
   },
 ];
 
+// Access gates live in this wrapper so GenerateWorkspace never returns before
+// its hooks run. Early returns ahead of hooks change the hook count between
+// renders (React error #310), which blanked /generate on direct load/refresh.
 export default function Generate() {
+  const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const { data: statsData } = useGetDashboardStats({});
+
+  if (isAuthLoading) {
+    return (
+      <div className="container mx-auto max-w-4xl px-4 py-10 space-y-6">
+        <div className="h-8 w-48 rounded-lg bg-secondary/50 animate-pulse" />
+        <div className="h-4 w-72 rounded bg-secondary/40 animate-pulse" />
+        <div className="h-48 rounded-2xl bg-secondary/30 animate-pulse mt-6" />
+        <div className="h-32 rounded-2xl bg-secondary/30 animate-pulse" />
+        <div className="h-12 w-40 rounded-xl bg-secondary/40 animate-pulse" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) return <SignupTeaser variant="generate" />;
+
+  const isAdmin = user?.isAdmin ?? false;
+  const subStatus = user?.subscriptionStatus ?? "none";
+  const trialActive = subStatus === "trial" && !!user?.trialEndsAt && new Date(user.trialEndsAt).getTime() > Date.now();
+  // A trial account with credits can generate; credit and plan checks still happen
+  // at the individual generation endpoints.
+  // Purchased credit packs never expire and must work without a subscription.
+  // Referral/admin credits alone do not qualify; the server reports whether
+  // the top-up balance is backed by a real pack purchase and re-checks on submit.
+  const hasPurchasedCredits = statsData?.hasPurchasedCredits === true;
+  const canCreate = isAdmin || subStatus === "active" || trialActive || hasPurchasedCredits;
+
+  if (!canCreate) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center px-4 relative overflow-hidden">
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-primary/10 rounded-full blur-[120px] pointer-events-none" />
+        <div className="max-w-md w-full text-center space-y-6 relative z-10">
+          <div className="flex justify-center">
+            <div className="h-20 w-20 rounded-2xl bg-gradient-electric shadow-glow flex items-center justify-center">
+              <Lock className="h-10 w-10 text-white" />
+            </div>
+          </div>
+          <div>
+            <h2 className="text-3xl font-extrabold tracking-tight mb-3">
+              Unlock <span className="text-gradient-electric">AI video generation</span>
+            </h2>
+            <p className="text-muted-foreground text-lg">
+              Generate with an eligible plan and available credits. Your Creator Studio access remains available within its own limits.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-primary/20 bg-card/60 backdrop-blur p-6 text-left space-y-3">
+            <div className="flex items-center gap-3 text-sm">
+              <Crown className="h-4 w-4 text-primary shrink-0" />
+              <span>AI music video generations use credits</span>
+            </div>
+            <div className="flex items-center gap-3 text-sm">
+              <Sparkles className="h-4 w-4 text-primary shrink-0" />
+              <span>All visual styles and aspect ratios</span>
+            </div>
+            <div className="flex items-center gap-3 text-sm">
+              <Zap className="h-4 w-4 text-primary shrink-0" />
+              <span>Priority processing queue</span>
+            </div>
+          </div>
+          <Link href="/pricing" className="w-full">
+            <Button
+              size="lg"
+              className="w-full bg-gradient-electric text-white shadow-glow text-base hover:opacity-90 transition-opacity"
+            >
+              <Crown className="mr-2 h-5 w-5" />
+              View Plans
+            </Button>
+          </Link>
+          <p className="text-xs text-muted-foreground">
+            Contact support if you believe this is an error.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return <GenerateWorkspace />;
+}
+
+function GenerateWorkspace() {
   const [, setLocation] = useLocation();
   const guideSearch = useSearch();
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
@@ -1012,79 +1096,7 @@ export default function Generate() {
     });
   };
 
-  if (isAuthLoading) {
-    return (
-      <div className="container mx-auto max-w-4xl px-4 py-10 space-y-6">
-        <div className="h-8 w-48 rounded-lg bg-secondary/50 animate-pulse" />
-        <div className="h-4 w-72 rounded bg-secondary/40 animate-pulse" />
-        <div className="h-48 rounded-2xl bg-secondary/30 animate-pulse mt-6" />
-        <div className="h-32 rounded-2xl bg-secondary/30 animate-pulse" />
-        <div className="h-12 w-40 rounded-xl bg-secondary/40 animate-pulse" />
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) return <SignupTeaser variant="generate" />;
-
   const isAdmin = user?.isAdmin ?? false;
-  const subStatus = user?.subscriptionStatus ?? "none";
-  const trialActive = subStatus === "trial" && !!user?.trialEndsAt && new Date(user.trialEndsAt).getTime() > Date.now();
-  // A trial account with credits can generate; credit and plan checks still happen
-  // at the individual generation endpoints.
-  // Purchased credit packs never expire and must work without a subscription.
-  // Referral/admin credits alone do not qualify; the server reports whether
-  // the top-up balance is backed by a real pack purchase and re-checks on submit.
-  const hasPurchasedCredits = statsData?.hasPurchasedCredits === true;
-  const canCreate = isAdmin || subStatus === "active" || trialActive || hasPurchasedCredits;
-
-  if (!canCreate) {
-    return (
-      <div className="min-h-[70vh] flex items-center justify-center px-4 relative overflow-hidden">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-primary/10 rounded-full blur-[120px] pointer-events-none" />
-        <div className="max-w-md w-full text-center space-y-6 relative z-10">
-          <div className="flex justify-center">
-            <div className="h-20 w-20 rounded-2xl bg-gradient-electric shadow-glow flex items-center justify-center">
-              <Lock className="h-10 w-10 text-white" />
-            </div>
-          </div>
-          <div>
-            <h2 className="text-3xl font-extrabold tracking-tight mb-3">
-              Unlock <span className="text-gradient-electric">AI video generation</span>
-            </h2>
-            <p className="text-muted-foreground text-lg">
-              Generate with an eligible plan and available credits. Your Creator Studio access remains available within its own limits.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-primary/20 bg-card/60 backdrop-blur p-6 text-left space-y-3">
-            <div className="flex items-center gap-3 text-sm">
-              <Crown className="h-4 w-4 text-primary shrink-0" />
-              <span>AI music video generations use credits</span>
-            </div>
-            <div className="flex items-center gap-3 text-sm">
-              <Sparkles className="h-4 w-4 text-primary shrink-0" />
-              <span>All visual styles and aspect ratios</span>
-            </div>
-            <div className="flex items-center gap-3 text-sm">
-              <Zap className="h-4 w-4 text-primary shrink-0" />
-              <span>Priority processing queue</span>
-            </div>
-          </div>
-          <Link href="/pricing" className="w-full">
-            <Button
-              size="lg"
-              className="w-full bg-gradient-electric text-white shadow-glow text-base hover:opacity-90 transition-opacity"
-            >
-              <Crown className="mr-2 h-5 w-5" />
-              View Plans
-            </Button>
-          </Link>
-          <p className="text-xs text-muted-foreground">
-            Contact support if you believe this is an error.
-          </p>
-        </div>
-      </div>
-    );
-  }
 
   // Cost + affordability for the current selection — computed once here so
   // both the pre-submit guard in handleGenerate and the render below share
