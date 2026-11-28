@@ -1,7 +1,7 @@
 // Prompt Builder — turns a plain-English description into a polished, ready-to-use
 // prompt for the audio (Soundtrack) or video (Generate) engines. Fetch-based, no
-// SDK dependency (mirrors lyricsGen.ts). Uses ANTHROPIC_API_KEY (preferred) or
-// OPENAI_API_KEY; falls back to a deterministic template so the flow always works.
+// SDK dependency except the Replit AI Integrations Anthropic client (preferred,
+// same as lyricsGen.ts), then ANTHROPIC_API_KEY or OPENAI_API_KEY; falls back to a deterministic template so the flow always works.
 
 import { logger } from "./logger.js";
 import { shortenCompletePrompt } from "./promptText.js";
@@ -24,7 +24,21 @@ function openaiModel(): string {
   return process.env.PROMPT_OPENAI_MODEL ?? process.env.LYRICS_OPENAI_MODEL ?? "gpt-4o-mini";
 }
 
+// Replit AI Integrations (the same connection lyricsGen.ts uses). Production
+// has these set but no ANTHROPIC_API_KEY, which previously left every prompt
+// on the deterministic template fallback.
+function integrationAnthropicAvailable(): boolean {
+  return !!(process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL && process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY);
+}
+
+// Scene planning quality is model-sensitive and calls are short; match the
+// lyrics default unless PROMPT_ANTHROPIC_MODEL overrides it.
+function integrationAnthropicModel(): string {
+  return process.env.PROMPT_ANTHROPIC_MODEL ?? process.env.LYRICS_ANTHROPIC_MODEL ?? "claude-sonnet-4-5";
+}
+
 export function promptProviderAvailable(): "anthropic" | "openai" | "template" {
+  if (integrationAnthropicAvailable()) return "anthropic";
   if (process.env.ANTHROPIC_API_KEY) return "anthropic";
   if (process.env.OPENAI_API_KEY) return "openai";
   return "template";
@@ -33,7 +47,27 @@ export function promptProviderAvailable(): "anthropic" | "openai" | "template" {
 // Returns the model's text, or null if no key is set / the call fails.
 async function callLLM(system: string, user: string, maxTokens = 700, temperature = 0.9): Promise<{ text: string; source: string } | null> {
   try {
-    if (process.env.ANTHROPIC_API_KEY) {
+    if (integrationAnthropicAvailable()) {
+      // Imported lazily: the client module throws at import time when the
+      // integration isn't provisioned (tests, local dev without it).
+      const { anthropic: integrationAnthropic } = await import("@workspace/integrations-anthropic-ai");
+      const message = await integrationAnthropic.messages.create(
+        {
+          model: integrationAnthropicModel(),
+          max_tokens: maxTokens,
+          temperature: Math.min(temperature, 1),
+          system,
+          messages: [{ role: "user", content: user }],
+        },
+        { timeout: 30_000 },
+      );
+      const text = message.content
+        .filter((block) => block.type === "text")
+        .map((block) => (block as { text: string }).text)
+        .join("")
+        .trim();
+      if (text) return { text, source: "anthropic" };
+    } else if (process.env.ANTHROPIC_API_KEY) {
       const res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: {

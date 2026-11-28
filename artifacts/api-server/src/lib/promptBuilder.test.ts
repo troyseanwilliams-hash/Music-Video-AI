@@ -9,6 +9,14 @@ import {
   replaceNamedSubjectInScript,
 } from "./promptBuilder.js";
 
+// These tests cover the deterministic template path; never make paid LLM calls.
+for (const key of [
+  "AI_INTEGRATIONS_ANTHROPIC_BASE_URL",
+  "AI_INTEGRATIONS_ANTHROPIC_API_KEY",
+  "ANTHROPIC_API_KEY",
+  "OPENAI_API_KEY",
+]) delete process.env[key];
+
 describe("scene builder", () => {
   it("returns one natural-language script for Narrative Story mode", async () => {
     const result = await buildScenePlan({
