@@ -76,7 +76,7 @@ export function Navbar() {
             </Link>
 
             <nav className="hidden lg:flex items-center gap-5" aria-label="Main">
-              <DropdownMenu>
+              <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <button
                     className={`flex items-center gap-1 whitespace-nowrap text-sm font-medium transition-colors hover:text-primary ${createActive ? "text-foreground" : "text-muted-foreground"}`}
@@ -139,7 +139,7 @@ export function Navbar() {
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             ) : isAuthenticated && user ? (
               <>
-                <DropdownMenu>
+                <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="relative h-9 w-9 rounded-full" aria-label="Account menu">
                       <Avatar className="h-9 w-9 border border-border/50">

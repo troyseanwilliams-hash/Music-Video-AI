@@ -5,6 +5,7 @@
  * BeatVision AI API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { StudioAudioClipRole } from './studioAudioClipRole';
 
 export interface StudioAudioClip {
   /**
@@ -51,4 +52,6 @@ export interface StudioAudioClip {
      * @maximum 1800
      */
   fadeOutSec?: number;
+  /** Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath. */
+  role?: StudioAudioClipRole;
 }

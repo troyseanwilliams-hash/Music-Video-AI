@@ -54,6 +54,7 @@ export const AudioClipSchema = z.object({
   volume: unit,
   fadeInSec: z.number().finite().min(0).max(MAX_EDITOR_SECONDS).optional(),
   fadeOutSec: z.number().finite().min(0).max(MAX_EDITOR_SECONDS).optional(),
+  role: z.enum(["music", "voice"]).optional(),
 }).strict().superRefine((clip, ctx) => {
   for (const key of ["fadeInSec", "fadeOutSec"] as const) {
     if ((clip[key] ?? 0) > clip.durationSec)

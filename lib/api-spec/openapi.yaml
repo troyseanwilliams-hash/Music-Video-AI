@@ -1817,6 +1817,10 @@ components:
           minimum: 0
           maximum: 1800
           description: Linear fade-out in seconds, at most durationSec. Overlapping fades multiply. Omitted or zero disables it.
+        role:
+          type: string
+          enum: [music, voice]
+          description: Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath.
     StudioMusic:
       type: object
       additionalProperties: false

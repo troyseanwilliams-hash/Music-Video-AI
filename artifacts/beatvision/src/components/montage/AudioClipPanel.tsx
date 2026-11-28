@@ -299,7 +299,16 @@ export function AudioClipPanel({
                   <SecondsField label="Fade in (s)" value={c.fadeInSec ?? 0} max={c.durationSec} onCommit={(v) => update(c.id, { fadeInSec: Math.max(0, Math.min(v, c.durationSec)) })} testId={`input-audio-clip-fade-in-${c.id}`} />
                   <SecondsField label="Fade out (s)" value={c.fadeOutSec ?? 0} max={c.durationSec} onCommit={(v) => update(c.id, { fadeOutSec: Math.max(0, Math.min(v, c.durationSec)) })} testId={`input-audio-clip-fade-out-${c.id}`} />
                 </div>
-                <p className="mt-1 text-[11px] text-muted-foreground">0 means no fade. Each fade is limited to the clip length; overlapping fades combine. Fades are saved and included in the final video. Underlying audio stays muted throughout the music slot.</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">0 means no fade. Each fade is limited to the clip length; overlapping fades combine. Fades are saved and included in the final video. {c.role === "voice" ? "Other audio is lowered while this narration plays." : "Underlying audio stays muted throughout the music slot."}</p>
+                <label className="mt-2 flex items-center gap-2 text-xs" onClick={(e) => e.stopPropagation()}>
+                  <input
+                    type="checkbox"
+                    checked={c.role === "voice"}
+                    onChange={(e) => update(c.id, { role: e.target.checked ? "voice" : undefined })}
+                    data-testid={`checkbox-audio-clip-voice-${c.id}`}
+                  />
+                  Narration or voiceover (lower other audio instead of muting it)
+                </label>
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                   <Button type="button" size="sm" variant="outline" disabled={clips.length >= MAX_AUDIO_CLIPS} onClick={(e) => { e.stopPropagation(); duplicate(c); }} data-testid={`button-another-music-slot-${c.id}`}>
                     <Copy className="mr-1 h-3.5 w-3.5" /> Add another time slot

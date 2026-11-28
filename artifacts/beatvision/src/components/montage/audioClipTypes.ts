@@ -8,6 +8,9 @@ export const MAX_SIMULTANEOUS_AUDIO_CLIPS = 4;
 export const MIN_AUDIO_CLIP_SEC = 0.1;
 export const DEFAULT_AUDIO_CLIP_SEC = 5;
 export const DEFAULT_AUDIO_CLIP_VOLUME = 0.8;
+/** Matches VOICE_DUCK_LEVEL in the renderer (editorAudioClips.ts). */
+export const VOICE_DUCK_LEVEL = 0.3;
+export const DEFAULT_VOICE_CLIP_VOLUME = 1;
 /** Slack allowed between requested and decoded source length. */
 export const SOURCE_TOLERANCE_SEC = 0.05;
 
@@ -36,6 +39,7 @@ export function normalizeAudioClip(raw: unknown): AudioClip | null {
     volume: num(o.volume, Number.NaN),
     ...(o.fadeInSec === undefined ? {} : { fadeInSec: num(o.fadeInSec, Number.NaN) }),
     ...(o.fadeOutSec === undefined ? {} : { fadeOutSec: num(o.fadeOutSec, Number.NaN) }),
+    ...(o.role === "voice" ? { role: "voice" as const } : {}),
   };
 }
 
@@ -46,10 +50,11 @@ export function normalizeAudioClipList(raw: unknown): AudioClip[] {
 
 /** Exact serializable shape (stable key order) for manifests and render requests. */
 export function serializeAudioClips(clips: AudioClip[]): AudioClip[] {
-  return clips.map(({ id, name, objectPath, startSec, durationSec, trimStart, volume, fadeInSec, fadeOutSec }) => ({
+  return clips.map(({ id, name, objectPath, startSec, durationSec, trimStart, volume, fadeInSec, fadeOutSec, role }) => ({
     id, name, objectPath, startSec, durationSec, trimStart, volume,
     ...(fadeInSec === undefined ? {} : { fadeInSec }),
     ...(fadeOutSec === undefined ? {} : { fadeOutSec }),
+    ...(role === "voice" ? { role } : {}),
   }));
 }
 

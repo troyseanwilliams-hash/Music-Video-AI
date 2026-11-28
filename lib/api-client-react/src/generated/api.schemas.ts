@@ -216,6 +216,17 @@ export interface StudioTextCard {
   backgroundColor: string;
 }
 
+/**
+ * Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath.
+ */
+export type StudioAudioClipRole = typeof StudioAudioClipRole[keyof typeof StudioAudioClipRole];
+
+
+export const StudioAudioClipRole = {
+  music: 'music',
+  voice: 'voice',
+} as const;
+
 export interface StudioAudioClip {
   /**
      * @minLength 1
@@ -261,6 +272,8 @@ export interface StudioAudioClip {
      * @maximum 1800
      */
   fadeOutSec?: number;
+  /** Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath. */
+  role?: StudioAudioClipRole;
 }
 
 export type StudioMusicMode = typeof StudioMusicMode[keyof typeof StudioMusicMode];

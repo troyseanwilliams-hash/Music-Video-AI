@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { clamp, storageUrl } from "./overlayTypes";
-import { audioClipGain, audioClipPlayback, type AudioClip } from "./audioClipTypes";
+import { audioClipGain, audioClipPlayback, VOICE_DUCK_LEVEL, type AudioClip } from "./audioClipTypes";
 
 function ClipAudio({
   clip, timeSec, playing, onSourceDuration, onSourceError,
@@ -76,9 +76,11 @@ function ClipAudio({
  * truth. Interpolates between the clock's coarse ticks for tight starts.
  */
 export function AudioClipPlayer({
-  clips, timeSec, playing, onSourceDuration, onSourceError, onUnderlyingMuteChange,
+  clips, timeSec, playing, onSourceDuration, onSourceError, onUnderlyingMuteChange, onUnderlyingDuckChange,
 }: {
   onUnderlyingMuteChange?: (muted: boolean) => void;
+  /** Level (0-1) for the video and soundtrack while narration plays; 1 when none. */
+  onUnderlyingDuckChange?: (level: number) => void;
   onSourceError?: (objectPath: string) => void;
   clips: AudioClip[];
   timeSec: number;
@@ -100,10 +102,16 @@ export function AudioClipPlayer({
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [timeSec, playing]);
-  const muteUnderlying = clips.some((clip) => !!clip.objectPath && clip.volume > 0 && audioClipPlayback(clip, clock).active);
+  const audible = clips.filter((clip) => !!clip.objectPath && clip.volume > 0 && audioClipPlayback(clip, clock).active);
+  // Music clips mute the rest; voice clips (narration, voiceover) duck it.
+  const muteUnderlying = audible.some((clip) => clip.role !== "voice");
+  const duckLevel = !muteUnderlying && audible.length > 0 ? VOICE_DUCK_LEVEL : 1;
   useEffect(() => {
     onUnderlyingMuteChange?.(muteUnderlying);
   }, [muteUnderlying, onUnderlyingMuteChange]);
+  useEffect(() => {
+    onUnderlyingDuckChange?.(duckLevel);
+  }, [duckLevel, onUnderlyingDuckChange]);
   if (clips.length === 0) return null;
   return (
     <div className="hidden" aria-hidden="true" data-testid="audio-clip-player">

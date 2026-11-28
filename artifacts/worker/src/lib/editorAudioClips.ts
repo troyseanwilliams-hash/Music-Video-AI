@@ -5,6 +5,18 @@ export interface EditorAudioClip {
   id: string; name: string; objectPath: string;
   startSec: number; durationSec: number; trimStart: number; volume: number;
   fadeInSec?: number; fadeOutSec?: number;
+  /** "voice" (narration/voiceover) ducks the other audio instead of muting it. */
+  role?: "music" | "voice";
+}
+
+/** Level the video's own audio and the soundtrack drop to under narration. */
+export const VOICE_DUCK_LEVEL = 0.3;
+
+/** Gain applied to the underlying audio while these clips are active. */
+export function baseAudioLevel(active: Pick<EditorAudioClip, "volume" | "role">[]): number {
+  const audible = active.filter((clip) => clip.volume > 0);
+  if (audible.some((clip) => clip.role !== "voice")) return 0;
+  return audible.length ? VOICE_DUCK_LEVEL : 1;
 }
 export interface EditorAudioClipInput extends EditorAudioClip {
   buffer: Buffer; ext?: string;
@@ -53,8 +65,8 @@ export async function renderEditorAudioClips(options: {
       .filter(({ clip }) => clip.startSec < end - 0.000001 && clip.startSec + clip.durationSec > start + 0.000001);
     if (active.length > 4) throw new Error("Use no more than four timed music clips at once.");
     const args = ["-y", "-filter_complex_threads", "1", "-ss", String(start), "-i", current];
-    const muteBase = active.some(({ clip }) => clip.volume > 0);
-    const graph = [`[0:a]atrim=duration=${length},asetpts=PTS-STARTPTS,aresample=48000,volume=${muteBase ? 0 : 1},apad,atrim=duration=${length}[base]`];
+    const baseLevel = baseAudioLevel(active.map(({ clip }) => clip));
+    const graph = [`[0:a]atrim=duration=${length},asetpts=PTS-STARTPTS,aresample=48000,volume=${baseLevel},apad,atrim=duration=${length}[base]`];
     const labels = ["[base]"];
     for (const [j, { clip, index }] of active.entries()) {
       args.push("-ss", String(clip.trimStart + start - clip.startSec), "-i", sources[index]!);

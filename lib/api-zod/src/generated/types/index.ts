@@ -116,6 +116,7 @@ export * from './registrationResult';
 export * from './remixJobRequest';
 export * from './remixJobResponse';
 export * from './studioAudioClip';
+export * from './studioAudioClipRole';
 export * from './studioMusic';
 export * from './studioMusicMode';
 export * from './studioProject';

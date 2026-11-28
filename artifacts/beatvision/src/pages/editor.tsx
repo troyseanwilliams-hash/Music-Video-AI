@@ -66,6 +66,7 @@ import { probeVideo, VIDEO_READ_ERROR } from "@/components/montage/probeVideo";
 import { OverlayPanel } from "@/components/montage/OverlayPanel";
 import { OverlayTimeline } from "@/components/montage/OverlayTimeline";
 import { AudioClipPanel } from "@/components/montage/AudioClipPanel";
+import { NarrationPanel } from "@/components/montage/NarrationPanel";
 import { AudioClipPlayer } from "@/components/montage/AudioClipPlayer";
 import { AudioClipTimeline } from "@/components/montage/AudioClipTimeline";
 import { EditorTabList, EditorTabPanel, useEditorTabReveal, type EditorTab } from "@/components/montage/editorTabs";
@@ -389,6 +390,8 @@ export default function Editor() {
   const [selectedOverlayId, setSelectedOverlayId] = useState<string | null>(null);
   const [audioClips, setAudioClips] = useState<AudioClip[]>([]);
   const [musicMutesUnderlying, setMusicMutesUnderlying] = useState(false);
+  // Narration and voiceover clips lower (duck) the video and soundtrack.
+  const [voiceDuckLevel, setVoiceDuckLevel] = useState(1);
   const [selectedAudioClipId, setSelectedAudioClipId] = useState<string | null>(null);
   const [audioSourceDurations, setAudioSourceDurations] = useState<Record<string, number>>({});
   const [audioClipEpoch, setAudioClipEpoch] = useState(0);
@@ -533,6 +536,13 @@ export default function Editor() {
   const photoOffsetRef = useRef(0);
   const previewVideoLoadIdRef = useRef(0);
   const pendingAudioSeekRef = useRef<number | null>(null);
+
+  // Apply narration ducking to the main video and the soundtrack preview,
+  // matching the export (editorAudioClips VOICE_DUCK_LEVEL).
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.volume = voiceDuckLevel;
+    if (audioRef.current && music) audioRef.current.volume = music.volume * voiceDuckLevel;
+  }, [voiceDuckLevel, music]);
 
   useEffect(() => {
     segmentsRef.current = segments;
@@ -1310,7 +1320,7 @@ export default function Editor() {
       }
     }
     if (music?.localUrl && audioRef.current) {
-      audioRef.current.volume = music.volume;
+      audioRef.current.volume = music.volume * voiceDuckLevel;
       audioRef.current.play().catch(() => {});
     }
   }
@@ -2022,6 +2032,7 @@ export default function Editor() {
         />
         <AudioClipPlayer
           onUnderlyingMuteChange={setMusicMutesUnderlying}
+          onUnderlyingDuckChange={setVoiceDuckLevel}
           clips={audioClips}
           timeSec={progress * totalDuration}
           playing={playing}
@@ -2505,7 +2516,7 @@ export default function Editor() {
                     onValueChange={(v) => {
                       const vol = v[0]!;
                       setMusic((m) => (m ? { ...m, volume: vol } : m));
-                      if (audioRef.current) audioRef.current.volume = vol;
+                      if (audioRef.current) audioRef.current.volume = vol * voiceDuckLevel;
                     }}
                   />
                 </div>
@@ -2749,6 +2760,17 @@ export default function Editor() {
           </div>
       </Card>
 
+      <div className="mb-4">
+        <NarrationPanel
+          clips={audioClips}
+          setClips={setAudioClips}
+          setSelectedId={setSelectedAudioClipId}
+          playheadSec={progress * totalDuration}
+          totalDuration={totalDuration}
+          uploadFile={presignAndUpload}
+          onSourceDuration={recordAudioSourceDuration}
+        />
+      </div>
       {(segments.length > 0 || audioClips.length > 0) && (
         <AudioClipPanel
           onSave={() => void saveProject()}
