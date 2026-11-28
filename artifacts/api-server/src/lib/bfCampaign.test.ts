@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { BF_MAILING_ADDRESS, bfEmailHtml, bfEmailText, bfSubject, bfVariantFor } from "./bfCampaign.js";
+
+describe("Black Friday email", () => {
+  it("gives paying subscribers the news without a new-customer code", () => {
+    expect(bfVariantFor("active")).toBe("subscriber");
+    expect(bfVariantFor("past_due")).toBe("subscriber");
+    for (const s of ["none", "trial", "trialing", "cancelled", null]) expect(bfVariantFor(s)).toBe("offer");
+    expect(bfEmailHtml({ variant: "subscriber", unsubUrl: "u" })).not.toContain("BLACKFRIDAY40");
+    expect(bfEmailHtml({ variant: "offer", unsubUrl: "u" })).toContain("BLACKFRIDAY40");
+    expect(bfSubject("offer")).toContain("40%");
+    expect(bfSubject("subscriber")).not.toContain("40%");
+  });
+  it("always includes the unsubscribe link and mailing address", () => {
+    for (const variant of ["offer", "subscriber"] as const) {
+      const html = bfEmailHtml({ variant, unsubUrl: "https://aibeatsync.com/api/email/unsubscribe?uid=1&token=t" });
+      expect(html).toContain("https://aibeatsync.com/api/email/unsubscribe?uid=1&token=t");
+      expect(html).toContain("945 Ironwood Dr");
+      expect(bfEmailText(variant, "U")).toContain(BF_MAILING_ADDRESS);
+    }
+  });
+  it("escapes names", () => {
+    expect(bfEmailHtml({ variant: "offer", unsubUrl: "u", firstName: "<b>Al</b>" })).toContain("Hi &lt;b&gt;Al&lt;/b&gt;,");
+    expect(bfEmailHtml({ variant: "offer", unsubUrl: "u", firstName: "" })).toContain("Hi there,");
+  });
+});

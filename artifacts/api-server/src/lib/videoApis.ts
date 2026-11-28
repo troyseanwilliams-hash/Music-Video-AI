@@ -1,4 +1,5 @@
 import { sanitizeGeneratedMediaPrompt } from "./promptSafety.js";
+import { notePixazoBillingError } from "./providerBalances.js";
 import { withResourceLease } from "@workspace/db";
 import { createHmac } from "node:crypto";
 import { buildKling4Request, kling4Available } from "./kling4.js";
@@ -747,6 +748,7 @@ async function generateWithPixazo(
   }
   if (!submit.ok) {
     const text = submitText.slice(0, 500);
+    notePixazoBillingError(submit.status, text);
     if (submit.status >= 500) {
       let activityId: string | undefined;
       try {

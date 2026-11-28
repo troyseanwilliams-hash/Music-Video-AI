@@ -1,4 +1,5 @@
 import app from "./app.js";
+import { startProviderBalanceMonitor } from "./lib/providerBalances.js";
 import { logger } from "./lib/logger.js";
 import {
   getJobProcessorStatus,
@@ -91,6 +92,9 @@ const server = app.listen(port, (err) => {
     .catch((err) => {
       logger.error({ err }, "Failed to initialize Stripe or replay events");
     });
+
+  // Provider balance alerts (Runway, ElevenLabs, Kling): published app only.
+  if (process.env.REPLIT_DEPLOYMENT === "1") startProviderBalanceMonitor();
 
   // In production the dedicated worker artifact runs the job processor.
   // In development (or when explicitly opted in) run it here too.

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { checkAllProviderBalances, thresholds } from "../lib/providerBalances.js";
 import { db, lockActiveCredits, splitCreditDebit, debitCreditColumns, activeWelcomeRefund, refundCreditColumns } from "@workspace/db";
 import { jobsTable, usersTable, creditsTable, imageAssetsTable } from "@workspace/db";
 import { eq, and, desc, inArray, sql } from "drizzle-orm";
@@ -1001,6 +1002,16 @@ router.post("/admin/jobs/:id/reject", async (req, res) => {
 
   req.log.info({ jobId: id }, "Admin rejected job");
   res.json(updated);
+});
+
+// Provider balances (Runway credits, ElevenLabs characters, Kling packs) plus
+// Pixazo billing-error status. GET /api/admin/provider-balances
+router.get("/admin/provider-balances", async (req, res) => {
+  if (!req.isAuthenticated() || !isAdmin(req.user.email)) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  res.json({ checkedAt: new Date().toISOString(), thresholds: thresholds(), balances: await checkAllProviderBalances() });
 });
 
 // Email delivery smoke test. Sends a test email to the admin, plus optionally
