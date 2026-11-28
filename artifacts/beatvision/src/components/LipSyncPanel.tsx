@@ -10,7 +10,6 @@ import { useToast } from "@/hooks/use-toast";
 import {
   canAffordCredits,
   calculateLipsyncCost,
-  calculateLipsyncCostFromSourceVideo,
   LIPSYNC_DEFAULT_SECONDS,
   LIPSYNC_MAX_SECONDS,
   LIPSYNC_MIN_SECONDS,
@@ -142,19 +141,9 @@ export default function LipSyncPanel({
   const [promptCopied, setPromptCopied] = useState(false);
   const [insertBusy, setInsertBusy] = useState(false);
   const [insertError, setInsertError] = useState<string | null>(null);
-  // When we know the source video's own generation inputs, price is fixed
-  // from that video's real cost (see calculateLipsyncCostFromSourceVideo) --
-  // it does NOT change as the user adjusts the clip length below. Otherwise
-  // fall back to the duration-based rate, exactly like the standalone/admin
-  // Lip Sync Generator.
-  const cost = sourcePriceBasis
-    ? calculateLipsyncCostFromSourceVideo(
-        sourcePriceBasis.requestedDuration,
-        sourcePriceBasis.resolution,
-        totalDuration,
-        sourcePriceBasis.provider,
-      )
-    : calculateLipsyncCost(seconds);
+  // Billed per second of lip sync actually rendered -- identical to the
+  // server's calculateLipsyncCost(), so the price shown is what's charged.
+  const cost = calculateLipsyncCost(seconds);
   const { data: statsData } = useGetDashboardStats({});
   const balance = statsData?.creditsRemaining ?? null;
   const [topUpOpen, setTopUpOpen] = useState(false);
@@ -416,11 +405,7 @@ export default function LipSyncPanel({
               </div>
               <p className="text-[11px] text-muted-foreground">
                 Choose any whole-second length from {LIPSYNC_MIN_SECONDS}\u2013{LIPSYNC_MAX_SECONDS} seconds.{" "}
-                {sourcePriceBasis ? (
-                  <><strong>{cost} credits</strong> — priced from this video's own generation cost, not clip length.</>
-                ) : (
-                  <><strong>{cost} credits</strong> — billed per second.</>
-                )}
+                <><strong>{cost} credits</strong> — billed per second of lip sync.</>
               </p>
             </div>
             {canChooseRange && (

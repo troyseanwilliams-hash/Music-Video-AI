@@ -22,7 +22,6 @@ import {
   LYRIC_OVERLAY_COST,
   RELEASE_KIT_COST,
   calculateLipsyncCost,
-  calculateLipsyncCostFromSourceVideo,
   LIPSYNC_MIN_SECONDS,
   LIPSYNC_MAX_SECONDS,
 } from "../lib/creditCost.js";
@@ -474,30 +473,11 @@ router.post("/videos/:id/lipsync", async (req: Request<{ id: string }>, res: Res
   const lipsyncSeconds = parsed.data.lipsyncSeconds;
   const lipsyncStartTime = parsed.data.lipsyncStartTime;
 
-  // Price from the source video's own real provider cost (not the credits it
-  // was originally charged, which already carry its own markup) whenever that
-  // video has well-defined generation inputs. A Studio "editor_render" export
-  // stitches pre-existing clips via ffmpeg with no AI provider call of its
-  // own, so it has no real cost to price from -- fall back to the
-  // duration-based rate (same one the standalone Lip Sync Generator uses).
-  const [sourceJob] = await db.select().from(jobsTable).where(eq(jobsTable.id, video.jobId)).limit(1);
-  const sourceSongDurationSec = (sourceJob?.audioAnalysis as { durationSeconds?: number } | null | undefined)
-    ?.durationSeconds;
-  const sourceManifest = sourceJob?.manifest && typeof sourceJob.manifest === "object"
-    ? sourceJob.manifest as { generationMode?: unknown }
-    : {};
-  const sourceGenerationMode =
-    sourceManifest.generationMode === "narrative" ? "narrative" : "montage";
-  const cost =
-    sourceJob && (sourceJob.jobType === "ai" || sourceJob.jobType === "remix")
-      ? calculateLipsyncCostFromSourceVideo(
-          sourceJob.requestedDuration,
-          sourceJob.resolution,
-          sourceSongDurationSec,
-          sourceJob.aiProvider,
-          sourceGenerationMode,
-        )
-      : calculateLipsyncCost(lipsyncSeconds);
+  // Billed per second of lip sync actually rendered (OmniHuman ~$0.16/s at
+  // the standard 1.5x markup = 16 credits/s), never from the source video's
+  // own generation cost, which over-charged long videos and under-priced
+  // short ones.
+  const cost = calculateLipsyncCost(lipsyncSeconds);
   const videoDuration = Number(video.durationSeconds);
   if (
     Number.isFinite(videoDuration) &&

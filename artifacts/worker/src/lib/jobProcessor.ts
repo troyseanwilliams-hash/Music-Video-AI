@@ -53,6 +53,7 @@ import {
 } from "./infrastructureRetry.js";
 import { processPodcastJob } from "./podcastProcessor.js";
 import { processNarrationJob } from "./narrationProcessor.js";
+import { motionPromptFromStill } from "./motionPrompt.js";
 import {
   ASSEMBLY_DEADLINE_EXCEEDED,
   createJobRunSupervisor,
@@ -2897,8 +2898,19 @@ async function generateClips(
           await clearUnsubmittedClipIntent(job, i);
           return;
         }
+        // Animating an approved scene still: send a motion-only prompt. The
+        // still already fixes appearance, setting and style (see motionPrompt.ts).
+        const clipPrompt = imagePath && visualShot?.prompt && !photoAnimation?.approvedPrompt
+          ? motionPromptFromStill({
+              stillPrompt: visualShot.prompt,
+              sceneIndex: visualShot.index,
+              sceneCount: storyboardShots.length,
+              energy: visualShot.energy,
+              usesCharacterReference: visualShot.usesCharacterReference === true,
+            })
+          : prompt;
         const result = await generateClip({
-          prompt,
+          prompt: clipPrompt,
           durationSeconds: clipDuration,
           aspectRatio: job.aspectRatio ?? "16:9",
           imageUrl: narrativeImageUrl,
