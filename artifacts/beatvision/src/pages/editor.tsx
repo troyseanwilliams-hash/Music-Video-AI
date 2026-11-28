@@ -19,6 +19,7 @@ import { MontageWalkthrough } from "@/components/creation-guide/MontageWalkthrou
 import { CommentaryWalkthrough } from "@/components/creation-guide/CommentaryWalkthrough";
 import { COMMENTARY_GUIDE_PARAM, editorReturnTo, isCommentaryGuideRequested } from "@/components/creation-guide/commentaryGuide";
 import {
+  getGetDashboardStatsQueryKey,
   getListVideosQueryKey,
   useGetDashboardStats,
   useListVideos,
@@ -446,7 +447,7 @@ export default function Editor() {
   const [acceptedCopyright, setAcceptedCopyright] = useState(false);
   const [activeTab, setActiveTab] = useState<EditorTab>("media");
   useEditorTabReveal(setActiveTab);
-  const { data: statsData } = useGetDashboardStats({});
+  const { data: statsData } = useGetDashboardStats({ query: { queryKey: getGetDashboardStatsQueryKey(), enabled: isAuthenticated } });
   const balance = statsData?.creditsRemaining ?? null;
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
@@ -1849,26 +1850,14 @@ export default function Editor() {
       `}</style>
 
       <div className="mb-6">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 text-xs font-semibold text-accent mb-3">
-          <Sparkles className="h-3.5 w-3.5" />
-          Creator Studio
-        </div>
-        <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-          Your cut, <span className="text-gradient-electric">your rules</span>
-        </h1>
-        <p className="text-muted-foreground mt-2 text-sm md:text-base max-w-2xl">
-          Turn your photos and clips into a polished video — the easy, AI-powered
-          alternative to CapCut. Made for weddings, work, social — or just for fun.
-        </p>
-        <div className="mt-4 rounded-lg border border-primary/30 bg-primary/5 p-4" data-testid="overlay-feature-callout">
-          <p className="font-semibold">Multiple overlays. Your timing.</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Layer video clips, static images, and text over your main video. Set each item&apos;s start
-            time and duration—your saved time slots carry through to the final export.
-            Add your main footage, then open Overlays &amp; text cards below the preview.
-          </p>
-          <button type="button" className="mt-2 text-sm font-semibold text-primary underline underline-offset-4" onClick={() => setCommentaryGuide(true)}>
-            Show me how
+        {/* Signed-in users go straight to work: compact header, help on demand. */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-2xl font-bold tracking-tight inline-flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-accent" />
+            Creator Studio
+          </h1>
+          <button type="button" className="text-sm font-semibold text-primary underline underline-offset-4" onClick={() => setCommentaryGuide(true)} data-testid="overlay-feature-callout">
+            How overlays &amp; timing work
           </button>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2" data-commentary-guide="save">

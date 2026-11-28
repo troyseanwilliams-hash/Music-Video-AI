@@ -513,7 +513,7 @@ function GenerateWorkspace() {
   const [character, setCharacter] = useState<CharacterValue>("none");
   const [requestedDuration, setRequestedDuration] = useState<CreateJobRequestRequestedDuration>(CreateJobRequestRequestedDuration.NUMBER_10);
   const [silentFilmDurationSeconds, setSilentFilmDurationSeconds] = useState(180);
-  const [aiProvider, setAiProvider] = useState<AiProvider>("runway");
+  const [aiProvider, setAiProvider] = useState<AiProvider>("kling");
   const [clipStartTime, setClipStartTime] = useState(0);
   // Full-track renders do not need a Lip Sync segment. This is intentionally
   // opt-in; when enabled, the selection becomes the starting configuration for
