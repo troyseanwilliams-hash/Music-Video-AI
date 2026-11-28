@@ -67,6 +67,7 @@ import { OverlayPanel } from "@/components/montage/OverlayPanel";
 import { OverlayTimeline } from "@/components/montage/OverlayTimeline";
 import { AudioClipPanel } from "@/components/montage/AudioClipPanel";
 import { NarrationPanel } from "@/components/montage/NarrationPanel";
+import { BrandWatermarkPanel, BrandWatermarkPreview, normalizeBrandWatermark, serializeBrandWatermark, type BrandWatermark } from "@/components/montage/BrandWatermarkPanel";
 import { AudioClipPlayer } from "@/components/montage/AudioClipPlayer";
 import { AudioClipTimeline } from "@/components/montage/AudioClipTimeline";
 import { EditorTabList, EditorTabPanel, useEditorTabReveal, type EditorTab } from "@/components/montage/editorTabs";
@@ -203,6 +204,7 @@ interface ProjectManifest {
   overlays?: VideoOverlay[];
   textCards?: TextCard[];
   audioClips?: AudioClip[];
+  brandWatermark?: BrandWatermark | null;
 }
 
 function projectError(data: unknown, fallback: string) {
@@ -390,6 +392,8 @@ export default function Editor() {
   const [selectedOverlayId, setSelectedOverlayId] = useState<string | null>(null);
   const [audioClips, setAudioClips] = useState<AudioClip[]>([]);
   const [musicMutesUnderlying, setMusicMutesUnderlying] = useState(false);
+  // The creator's own watermark (channel name or logo) for the whole video.
+  const [brandWatermark, setBrandWatermark] = useState<BrandWatermark | null>(null);
   // Narration and voiceover clips lower (duck) the video and soundtrack.
   const [voiceDuckLevel, setVoiceDuckLevel] = useState(1);
   const [selectedAudioClipId, setSelectedAudioClipId] = useState<string | null>(null);
@@ -884,6 +888,7 @@ export default function Editor() {
     resolution, orientation, videoName, sourceVideoId, karaokeEnabled, lyricsText, lyricsSyncSource, beatsPerPhoto,
     overlays, textCards,
     audioClips: serializeAudioClips(audioClips),
+    brandWatermark: serializeBrandWatermark(brandWatermark),
   };
   const serializedManifest = JSON.stringify(projectManifest);
   const hasUnsavedChanges = savedManifest !== null
@@ -923,6 +928,8 @@ export default function Editor() {
     setTextCards(restoredTextCards);
     setSelectedOverlayId(null);
     setAudioClips(restoredAudioClips);
+    const restoredWatermark = normalizeBrandWatermark(manifest.brandWatermark);
+    setBrandWatermark(restoredWatermark);
     setSelectedAudioClipId(null);
     setAudioClipEpoch((e) => e + 1);
     setMusic(restoredMusic ? { ...restoredMusic, localUrl: `/api/storage${restoredMusic.objectPath}`, uploading: false } : null);
@@ -950,6 +957,7 @@ export default function Editor() {
       karaokeEnabled: !!manifest.karaokeEnabled, lyricsText: restoredLyrics, lyricsSyncSource: restoredSyncSource, beatsPerPhoto: restoredBeats,
       overlays: restoredOverlays, textCards: restoredTextCards,
       audioClips: serializeAudioClips(restoredAudioClips),
+      brandWatermark: serializeBrandWatermark(restoredWatermark),
     };
     setSavedManifest(JSON.stringify(restoredManifest));
   }
@@ -1796,6 +1804,7 @@ export default function Editor() {
         ...(overlays.length ? { overlays } : {}),
         ...(textCards.length ? { textCards } : {}),
         ...(audioClips.length ? { audioClips: serializeAudioClips(audioClips) } : {}),
+        ...(serializeBrandWatermark(brandWatermark) ? { brandWatermark: serializeBrandWatermark(brandWatermark) } : {}),
       };
       const res = await fetch("/api/studio/render", {
         method: "POST",
@@ -2030,6 +2039,9 @@ export default function Editor() {
           onChangeOverlay={(id, patch) => setOverlays((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o)))}
           onChangeText={(id, patch) => setTextCards((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)))}
         />
+        <div className="pointer-events-none absolute inset-0 z-30" style={{ containerType: "size" }}>
+          <BrandWatermarkPreview watermark={brandWatermark} />
+        </div>
         <AudioClipPlayer
           onUnderlyingMuteChange={setMusicMutesUnderlying}
           onUnderlyingDuckChange={setVoiceDuckLevel}
@@ -2396,6 +2408,7 @@ export default function Editor() {
         </EditorTabPanel>
 
         <EditorTabPanel tab="overlay" active={activeTab}>
+      <BrandWatermarkPanel watermark={brandWatermark} setWatermark={setBrandWatermark} uploadFile={presignAndUpload} />
       {(segments.length > 0 || overlays.length > 0 || textCards.length > 0) && (
         <OverlayPanel
           overlays={overlays}

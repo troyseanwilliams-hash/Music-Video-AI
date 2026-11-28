@@ -338,6 +338,44 @@ export interface StudioTransition {
   durationSec: number;
 }
 
+export type StudioBrandWatermarkKind = typeof StudioBrandWatermarkKind[keyof typeof StudioBrandWatermarkKind];
+
+
+export const StudioBrandWatermarkKind = {
+  text: 'text',
+  image: 'image',
+} as const;
+
+export type StudioBrandWatermarkPosition = typeof StudioBrandWatermarkPosition[keyof typeof StudioBrandWatermarkPosition];
+
+
+export const StudioBrandWatermarkPosition = {
+  'top-left': 'top-left',
+  'top-right': 'top-right',
+  'bottom-left': 'bottom-left',
+  'bottom-right': 'bottom-right',
+} as const;
+
+export interface StudioBrandWatermark {
+  kind: StudioBrandWatermarkKind;
+  /** @maxLength 60 */
+  text?: string;
+  /** @minLength 1 */
+  objectPath?: string;
+  position: StudioBrandWatermarkPosition;
+  /**
+     * @minimum 0.1
+     * @maximum 1
+     */
+  opacity: number;
+  /**
+     * Watermark height as a fraction of the frame height.
+     * @minimum 0.02
+     * @maximum 0.2
+     */
+  size: number;
+}
+
 export type StudioProjectManifestResolution = typeof StudioProjectManifestResolution[keyof typeof StudioProjectManifestResolution];
 
 
@@ -364,6 +402,7 @@ export const StudioProjectManifestLyricsSyncSource = {
 
 export interface StudioProjectManifest {
   version: 1;
+  brandWatermark?: StudioBrandWatermark | null;
   /** @maxItems 100 */
   audioClips?: StudioAudioClip[];
   /** @maxItems 100 */

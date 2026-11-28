@@ -204,10 +204,18 @@ async function validateOwnedEditorMedia(
   return missingIndex >= 0 ? `A saved media file is missing (${paths[missingIndex]}). Re-add it before saving.` : null;
 }
 
+/** A logo watermark is checked like an image layer: it must belong to this account. */
+function watermarkLogoSegments(wm: { kind: string; objectPath?: string } | null | undefined): EditorMediaSegment[] {
+  return wm?.kind === "image" && wm.objectPath
+    ? [{ kind: "photo", objectPath: wm.objectPath, name: "Watermark logo" } as EditorMediaSegment]
+    : [];
+}
+
 async function validateProjectMedia(userId: string, manifest: ProjectManifest): Promise<string | null> {
   const mediaError = await validateOwnedEditorMedia(userId, [
     ...manifest.segments,
     ...(manifest.overlays ?? []).map((layer) => ({ ...layer, kind: layer.kind === "image" ? "photo" as const : "video" as const })),
+    ...watermarkLogoSegments(manifest.brandWatermark),
   ], manifest.music, manifest.audioClips);
   if (mediaError) return mediaError;
   const sourceIds = [...new Set([
@@ -400,6 +408,7 @@ router.post("/studio/render", async (req, res) => {
   const mediaError = await validateOwnedEditorMedia(req.user.id, [
     ...input.segments,
     ...(input.overlays ?? []).map((layer) => ({ ...layer, kind: layer.kind === "image" ? "photo" as const : "video" as const })),
+    ...watermarkLogoSegments(input.brandWatermark),
   ], input.music, input.audioClips);
   if (mediaError) {
     res.status(403).json({ error: mediaError, code: "EDITOR_MEDIA_UNAVAILABLE" });
@@ -539,6 +548,7 @@ router.post("/studio/render", async (req, res) => {
       overlays: input.overlays,
       textCards: input.textCards,
       audioClips: input.audioClips,
+      brandWatermark: input.brandWatermark ?? null,
       music: input.music,
       transition,
       resolution,

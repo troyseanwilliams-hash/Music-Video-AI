@@ -196,7 +196,7 @@ export function AudioClipPanel({
           {onSave && (
             <Button size="sm" onClick={onSave} disabled={saving || pending.length > 0 || clips.length === 0} data-testid="button-save-music-overlays">
               {saving ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1 h-3.5 w-3.5" />}
-              {saving ? "Saving…" : "Save music overlays"}
+              {saving ? "Saving…" : "Save project"}
             </Button>
           )}
           <Button size="sm" variant="outline" disabled={atLimit} onClick={() => inputRef.current?.click()} data-testid="button-upload-audio-clip">
@@ -222,7 +222,7 @@ export function AudioClipPanel({
         </div>
       </div>
       <p className="mb-3 text-xs text-muted-foreground">
-        Save music overlays saves the whole project, including every clip's timing, volume and fades.
+        Save project saves everything: clips, overlays, narration, music, timing, volume and fades.
         To add another interval, choose Upload song or From My Music again, or use Add another time slot on an existing clip.
         Each clip stays on the timeline with its own Starts at and Plays for settings. Save again after adding more.
       </p>

@@ -1839,12 +1839,31 @@ components:
       properties:
         type: { type: string, enum: [none, crossfade, fadeblack, fadewhite, dissolve, pixelize, wipeleft, wiperight, wipeup, wipedown, slideleft, slideright, slideup, slidedown, circleopen, circleclose, radial, wipe, slide, circle, zoomin] }
         durationSec: { type: number, minimum: 0.2, maximum: 2 }
+    StudioBrandWatermark:
+      type: object
+      additionalProperties: false
+      required: [kind, position, opacity, size]
+      properties:
+        kind: { type: string, enum: [text, image] }
+        text: { type: string, maxLength: 60 }
+        objectPath: { type: string, minLength: 1 }
+        position: { type: string, enum: [top-left, top-right, bottom-left, bottom-right] }
+        opacity: { type: number, minimum: 0.1, maximum: 1 }
+        size:
+          type: number
+          minimum: 0.02
+          maximum: 0.2
+          description: Watermark height as a fraction of the frame height.
     StudioProjectManifest:
       type: object
       additionalProperties: false
       required: [version, segments, transition, resolution, orientation, videoName, sourceVideoId, karaokeEnabled, lyricsText, lyricsSyncSource, beatsPerPhoto]
       properties:
         version: { type: integer, const: 1 }
+        brandWatermark:
+          oneOf:
+            - $ref: '#/components/schemas/StudioBrandWatermark'
+            - type: 'null'
         audioClips:
           type: array
           maxItems: 100

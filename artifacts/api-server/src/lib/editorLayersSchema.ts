@@ -61,7 +61,19 @@ export const AudioClipSchema = z.object({
       ctx.addIssue({ code: "custom", path: [key], message: "Music fades cannot be longer than the clip." });
   }
 });
+export const BrandWatermarkSchema = z.object({
+  kind: z.enum(["text", "image"]),
+  text: z.string().trim().max(60).optional(),
+  objectPath: z.string().min(1).optional(),
+  position: z.enum(["top-left", "top-right", "bottom-left", "bottom-right"]),
+  opacity: z.number().finite().min(0.1).max(1),
+  size: z.number().finite().min(0.02).max(0.2),
+}).strict().superRefine((wm, ctx) => {
+  if (wm.kind === "text" && !wm.text) ctx.addIssue({ code: "custom", path: ["text"], message: "Enter the watermark text." });
+  if (wm.kind === "image" && !wm.objectPath) ctx.addIssue({ code: "custom", path: ["objectPath"], message: "Upload a logo for the watermark." });
+});
 export const editorLayersShape = {
+  brandWatermark: BrandWatermarkSchema.nullable().optional(),
   audioClips: z.array(AudioClipSchema).max(100).optional(),
   overlays: z.array(VideoOverlaySchema).max(100).optional(),
   textCards: z.array(TextCardSchema).max(100).optional(),

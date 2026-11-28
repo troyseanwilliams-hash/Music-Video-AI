@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { StudioAudioClip } from './studioAudioClip';
+import type { StudioBrandWatermark } from './studioBrandWatermark';
 import type { StudioMusic } from './studioMusic';
 import type { StudioProjectManifestLyricsSyncSource } from './studioProjectManifestLyricsSyncSource';
 import type { StudioProjectManifestOrientation } from './studioProjectManifestOrientation';
@@ -17,6 +18,7 @@ import type { StudioVideoOverlay } from './studioVideoOverlay';
 
 export interface StudioProjectManifest {
   version: 1;
+  brandWatermark?: StudioBrandWatermark | null;
   /** @maxItems 100 */
   audioClips?: StudioAudioClip[];
   /** @maxItems 100 */
