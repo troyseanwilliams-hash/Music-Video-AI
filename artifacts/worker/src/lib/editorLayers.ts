@@ -8,6 +8,10 @@ export interface EditorVideoOverlay {
   x: number; y: number; width: number; height: number;
   layout: "custom" | "reaction" | "commentary" | "center16x9";
   volume: number; cornerRadius: number; borderWidth: number; borderColor: string;
+  /** contain (default) letterboxes; cover crops to fill the box (presenter windows). */
+  fit?: "contain" | "cover";
+  /** Presenter split layouts: while active, the main timeline is fitted inside this frame. */
+  contentFrame?: { x: number; y: number; width: number; height: number };
 }
 export interface EditorTextCard {
   id: string; text: string; startSec: number; durationSec: number;
@@ -31,6 +35,15 @@ const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 const n = (value: number) => value.toFixed(6);
 const ffColor = (hex: string) => `0x${hex.replace(/^#/, "")}`;
 const escapePath = (path: string) => path.replace(/([\\':])/g, "\\$1");
+
+/** Fit the main video inside a frame (normalized units) on a black W x H canvas. */
+export function contentFrameFilter(frame: { x: number; y: number; width: number; height: number }, W: number, H: number): string {
+  const fw = Math.min(W, even(frame.width * W));
+  const fh = Math.min(H, even(frame.height * H));
+  const fx = Math.max(0, Math.min(W - fw, Math.round(frame.x * W)));
+  const fy = Math.max(0, Math.min(H - fh, Math.round(frame.y * H)));
+  return `,scale=${fw}:${fh}:force_original_aspect_ratio=decrease,pad=${fw}:${fh}:(ow-iw)/2:(oh-ih)/2:color=black,pad=${W}:${H}:${fx}:${fy}:color=black`;
+}
 
 /**
  * Render bounded windows with only the active overlay inputs. Peak decoded-frame
@@ -95,8 +108,11 @@ export async function renderEditorLayers(options: {
       else
         args.push("-threads", "2", "-ss", n(layer.trimStart + start - layer.startSec), "-i", sources[index]!.path);
     }
+    // Split layouts: the first active overlay with a content frame fits the
+    // main timeline (letterboxed, never cropped) inside that frame on black.
+    const frame = active.find(({ layer }) => layer.contentFrame)?.layer.contentFrame;
     const graph = [
-      `[0:v]trim=duration=${n(length)},setpts=PTS-STARTPTS,fps=${fps},setsar=1[v0]`,
+      `[0:v]trim=duration=${n(length)},setpts=PTS-STARTPTS,fps=${fps},setsar=1${frame ? contentFrameFilter(frame, W, H) : ""}[v0]`,
       `[0:a]atrim=duration=${n(length)},asetpts=PTS-STARTPTS,apad,atrim=duration=${n(length)}[a0]`,
     ];
     let video = "v0";
@@ -126,7 +142,9 @@ export async function renderEditorLayers(options: {
         const y = Math.min(H - h, Math.round(layer.y * H));
         const border = Math.round(layer.borderWidth * H);
         const radius = Math.min(w / 2, h / 2, Math.round(layer.cornerRadius * H));
-        let filter = `scale=${w}:${h}:force_original_aspect_ratio=decrease,format=rgba,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=black@0`;
+        let filter = layer.fit === "cover"
+          ? `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},format=rgba`
+          : `scale=${w}:${h}:force_original_aspect_ratio=decrease,format=rgba,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=black@0`;
         if (border > 0) filter += `,drawbox=x=0:y=0:w=iw:h=ih:color=${ffColor(layer.borderColor)}:t=${border}`;
         if (radius > 0) {
           // Rounded rectangle alpha mask. A(X,Y) preserves contain-padding alpha.

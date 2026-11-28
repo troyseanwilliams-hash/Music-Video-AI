@@ -13,7 +13,7 @@ import {
   Trash2, Type, Upload, Clock,
 } from "lucide-react";
 import {
-  clamp, IMAGE_OVERLAY_TYPES, isImageOverlay, LAYOUT_PRESETS, OVERLAY_BORDER_PRESETS, type LayerIssue, MAX_OVERLAYS, MAX_TEXT_CARDS, MAX_TEXT_LENGTH, MAX_TIMELINE_SEC, overlayId,
+  clamp, IMAGE_OVERLAY_TYPES, isImageOverlay, LAYOUT_PRESETS, PRESENTER_LAYOUTS, presenterLayout, type Orientation, OVERLAY_BORDER_PRESETS, type LayerIssue, MAX_OVERLAYS, MAX_TEXT_CARDS, MAX_TEXT_LENGTH, MAX_TIMELINE_SEC, overlayId,
   type TextCard, type VideoOverlay,
 } from "./overlayTypes";
 
@@ -98,7 +98,7 @@ const pct = (v: number) => Math.round(v * 1000) / 10;
 
 export function OverlayPanel({
   overlays, textCards, setOverlays, setTextCards, selectedId, setSelectedId,
-  playheadSec, totalDuration, projectClips, uploadFile, issues,
+  playheadSec, totalDuration, projectClips, uploadFile, issues, orientation = "landscape",
 }: {
   overlays: VideoOverlay[];
   textCards: TextCard[];
@@ -111,6 +111,7 @@ export function OverlayPanel({
   projectClips: OverlaySourceClip[];
   uploadFile: (file: File) => Promise<string>;
   issues: LayerIssue[];
+  orientation?: Orientation;
 }) {
   const { toast } = useToast();
   const [open, setOpen] = useState(overlays.length > 0 || textCards.length > 0);
@@ -326,13 +327,34 @@ export function OverlayPanel({
                   </div>
                 </div>
 
+                <div data-testid="presenter-layouts">
+                  <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Presenter layouts</div>
+                  <div className="flex flex-wrap gap-2">
+                    {PRESENTER_LAYOUTS.map((preset) => (
+                      <Button
+                        key={preset.id}
+                        size="sm"
+                        variant="outline"
+                        title={preset.hint}
+                        onClick={() => patchO(selO.id, presenterLayout(preset.id, orientation))}
+                        data-testid={`button-presenter-${preset.id}`}
+                      >
+                        {preset.label}
+                      </Button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    Use this overlay as the presenter. Split and Stacked fit your main video into the other part of the frame while this overlay is on screen.
+                  </p>
+                </div>
+
                 <div>
                   <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Layout</div>
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant={selO.layout === "reaction" && selO.x > 0.5 ? "default" : "outline"} onClick={() => patchO(selO.id, LAYOUT_PRESETS.reactionRight)} data-testid="button-layout-reaction-right"><PanelRight className="mr-1.5 h-4 w-4" />Reaction right</Button>
                     <Button size="sm" variant={selO.layout === "reaction" && selO.x <= 0.5 ? "default" : "outline"} onClick={() => patchO(selO.id, LAYOUT_PRESETS.reactionLeft)} data-testid="button-layout-reaction-left"><PanelLeft className="mr-1.5 h-4 w-4" />Reaction left</Button>
                     <Button size="sm" variant={selO.layout === "commentary" ? "default" : "outline"} onClick={() => patchO(selO.id, LAYOUT_PRESETS.commentary)} data-testid="button-layout-commentary"><RectangleVertical className="mr-1.5 h-4 w-4" />Commentary</Button>
-                    {!selImage && <Button size="sm" variant={selO.layout === "center16x9" ? "default" : "outline"} onClick={() => patchO(selO.id, { layout: "center16x9", x: 0, y: 0, width: 1, height: 1, cornerRadius: 0 })} data-testid="button-layout-center-16x9"><RectangleVertical className="mr-1.5 h-4 w-4" />Center 16:9 · blur sides</Button>}
+                    {!selImage && <Button size="sm" variant={selO.layout === "center16x9" ? "default" : "outline"} onClick={() => patchO(selO.id, { layout: "center16x9", x: 0, y: 0, width: 1, height: 1, cornerRadius: 0, fit: undefined, contentFrame: undefined })} data-testid="button-layout-center-16x9"><RectangleVertical className="mr-1.5 h-4 w-4" />Center 16:9 · blur sides</Button>}
                   </div>
                   <p className="mt-1.5 text-[11px] text-muted-foreground">
                     {selO.layout === "center16x9"
@@ -399,7 +421,7 @@ export function OverlayPanel({
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div>
                     <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Corner rounding</div>
-                    <Slider min={0} max={0.25} step={0.005} value={[selO.cornerRadius]} onValueChange={([v]) => patchO(selO.id, { cornerRadius: v ?? 0 })} aria-label="Corner radius" />
+                    <Slider min={0} max={0.5} step={0.005} value={[selO.cornerRadius]} onValueChange={([v]) => patchO(selO.id, { cornerRadius: v ?? 0 })} aria-label="Corner radius" />
                   </div>
                   <div>
                     <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Border</div>

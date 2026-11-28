@@ -106,6 +106,8 @@ function OverlayBox({
   const src = storageUrl(overlay.objectPath);
   const box = isCommentary ? { x: 0, y: 0, width: 1, height: 1 } : overlay;
   const radius = overlay.cornerRadius * stageH;
+  // Matches the renderer: cover crops to fill (presenter windows), contain letterboxes.
+  const fitClass = overlay.fit === "cover" && !isCommentary ? "object-cover" : "object-contain";
   const border = overlay.borderWidth * stageH;
 
   return (
@@ -159,7 +161,7 @@ function OverlayBox({
             src={src}
             alt={overlay.name}
             draggable={false}
-            className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+            className={`pointer-events-none absolute inset-0 h-full w-full ${fitClass}`}
             data-testid={`preview-overlay-image-${overlay.id}`}
           />
         ) : (
@@ -168,7 +170,7 @@ function OverlayBox({
             src={src}
             playsInline
             preload="metadata"
-            className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+            className={`pointer-events-none absolute inset-0 h-full w-full ${fitClass}`}
           />
         )}
         {border > 0 && (

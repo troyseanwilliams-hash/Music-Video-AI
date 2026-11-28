@@ -28,6 +28,19 @@ export interface VideoOverlay {
   cornerRadius: number;
   borderWidth: number;
   borderColor: string;
+  /** contain (default) letterboxes the source; cover crops it to fill the box (presenter windows). */
+  fit?: OverlayFit;
+  /** Presenter split layouts: while active, the main timeline is fitted inside this frame. */
+  contentFrame?: ContentFrame;
+}
+
+export type OverlayFit = "contain" | "cover";
+
+export interface ContentFrame {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export interface TextCard {
@@ -57,11 +70,68 @@ export function storageUrl(objectPath: string) {
   return `/api/storage${objectPath}`;
 }
 
-export const LAYOUT_PRESETS: Record<"reactionRight" | "reactionLeft" | "commentary", Pick<VideoOverlay, "x" | "y" | "width" | "height" | "layout" | "cornerRadius">> = {
-  reactionRight: { x: 0.64, y: 0.05, width: 0.33, height: 0.5, layout: "reaction", cornerRadius: 0 },
-  reactionLeft: { x: 0.03, y: 0.05, width: 0.33, height: 0.5, layout: "reaction", cornerRadius: 0 },
-  commentary: { x: 0, y: 0, width: 1, height: 1, layout: "commentary", cornerRadius: 0 },
+// Classic layouts reset any presenter-only settings left by a presenter preset.
+const CLASSIC_RESET = { fit: undefined, contentFrame: undefined };
+
+export const LAYOUT_PRESETS: Record<"reactionRight" | "reactionLeft" | "commentary", Pick<VideoOverlay, "x" | "y" | "width" | "height" | "layout" | "cornerRadius" | "fit" | "contentFrame">> = {
+  reactionRight: { x: 0.64, y: 0.05, width: 0.33, height: 0.5, layout: "reaction", cornerRadius: 0, ...CLASSIC_RESET },
+  reactionLeft: { x: 0.03, y: 0.05, width: 0.33, height: 0.5, layout: "reaction", cornerRadius: 0, ...CLASSIC_RESET },
+  commentary: { x: 0, y: 0, width: 1, height: 1, layout: "commentary", cornerRadius: 0, ...CLASSIC_RESET },
 };
+
+export type Orientation = "landscape" | "portrait";
+export type PresenterLayoutId = "pipCircle" | "pipBox" | "split" | "stacked" | "fullPresenter";
+
+export const PRESENTER_LAYOUTS: { id: PresenterLayoutId; label: string; hint: string }[] = [
+  { id: "pipCircle", label: "Corner circle", hint: "Content full screen, presenter in a circle bottom-right" },
+  { id: "pipBox", label: "Corner window", hint: "Content full screen, presenter in a rounded box bottom-right" },
+  { id: "split", label: "Split screen", hint: "Presenter on the left half, content fitted on the right half" },
+  { id: "stacked", label: "Stacked (Shorts)", hint: "Content on top, presenter below; best for 9:16" },
+  { id: "fullPresenter", label: "Presenter full", hint: "Presenter fills the frame for talking-head moments" },
+];
+
+type PresenterPatch = Pick<VideoOverlay, "x" | "y" | "width" | "height" | "layout" | "cornerRadius" | "borderWidth" | "fit" | "contentFrame">;
+
+/**
+ * Geometry for a presenter layout. Normalized units are fractions of the
+ * frame, so a pixel-square window (for circles) needs width = height * H / W.
+ */
+export function presenterLayout(id: PresenterLayoutId, orientation: Orientation): PresenterPatch {
+  const aspect = orientation === "portrait" ? 9 / 16 : 16 / 9; // W / H
+  const margin = 0.03;
+  const base = { layout: "custom" as const, fit: "cover" as const, contentFrame: undefined, borderWidth: 0 };
+  switch (id) {
+    case "pipCircle": {
+      const width = orientation === "portrait" ? 0.36 : 0.19;
+      const height = Math.min(0.6, width * aspect);
+      return { ...base, width, height, x: 1 - width - margin, y: 1 - height - margin * aspect, cornerRadius: 0.5 };
+    }
+    case "pipBox": {
+      const width = orientation === "portrait" ? 0.42 : 0.3;
+      const height = width * aspect * (9 / 16); // 16:9 window in pixels
+      return { ...base, width, height, x: 1 - width - margin, y: 1 - height - margin * aspect, cornerRadius: 0.02, borderWidth: 0.003 };
+    }
+    case "split":
+      return orientation === "portrait"
+        ? { ...base, x: 0, y: 0.5, width: 1, height: 0.5, cornerRadius: 0, contentFrame: { x: 0, y: 0, width: 1, height: 0.5 } }
+        : { ...base, x: 0, y: 0, width: 0.5, height: 1, cornerRadius: 0, contentFrame: { x: 0.5, y: 0, width: 0.5, height: 1 } };
+    case "stacked":
+      return { ...base, x: 0, y: 0.5, width: 1, height: 0.5, cornerRadius: 0, contentFrame: { x: 0, y: 0, width: 1, height: 0.5 } };
+    case "fullPresenter":
+      return { ...base, x: 0, y: 0, width: 1, height: 1, cornerRadius: 0 };
+  }
+}
+
+/** CSS box for the main preview media: the full stage, or the active content frame. */
+export function contentFrameStyle(frame: ContentFrame | null): { left: string; top: string; width: string; height: string } {
+  const f = frame ?? { x: 0, y: 0, width: 1, height: 1 };
+  return { left: `${f.x * 100}%`, top: `${f.y * 100}%`, width: `${f.width * 100}%`, height: `${f.height * 100}%` };
+}
+
+/** The content frame in effect at time t (first active overlay that defines one). */
+export function activeContentFrame(overlays: VideoOverlay[], t: number): ContentFrame | null {
+  return overlays.find((o) => o.contentFrame && isActiveAt(o, t))?.contentFrame ?? null;
+}
 
 export const OVERLAY_BORDER_PRESETS = [
   { name: "None", color: "#ffffff", width: 0 },
@@ -93,10 +163,20 @@ export function normalizeOverlay(raw: unknown): VideoOverlay | null {
     height,
     layout,
     volume: isImage ? 0 : clamp(num(o.volume, 0.25), 0, 1),
-    cornerRadius: clamp(num(o.cornerRadius, 0), 0, 0.25),
+    cornerRadius: clamp(num(o.cornerRadius, 0), 0, 0.5),
     borderWidth: clamp(num(o.borderWidth, 0), 0, 0.02),
     borderColor: hex(o.borderColor, "#ffffff"),
+    ...(o.fit === "cover" ? { fit: "cover" as const } : {}),
+    ...normalizeContentFrame(o.contentFrame),
   };
+}
+
+function normalizeContentFrame(raw: unknown): { contentFrame?: ContentFrame } {
+  if (!raw || typeof raw !== "object") return {};
+  const f = raw as Record<string, unknown>;
+  const width = clamp(num(f.width, 1), 0.05, 1);
+  const height = clamp(num(f.height, 1), 0.05, 1);
+  return { contentFrame: { x: clamp(num(f.x, 0), 0, 1 - width), y: clamp(num(f.y, 0), 0, 1 - height), width, height } };
 }
 
 export function normalizeTextCard(raw: unknown): TextCard | null {

@@ -62,6 +62,43 @@ export const StudioVideoOverlayLayout = {
   center16x9: 'center16x9',
 } as const;
 
+/**
+ * contain (default) letterboxes the source inside the box; cover crops it to fill the box (presenter windows).
+ */
+export type StudioVideoOverlayFit = typeof StudioVideoOverlayFit[keyof typeof StudioVideoOverlayFit];
+
+
+export const StudioVideoOverlayFit = {
+  contain: 'contain',
+  cover: 'cover',
+} as const;
+
+/**
+ * Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.
+ */
+export type StudioVideoOverlayContentFrame = {
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  x: number;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  y: number;
+  /**
+     * @maximum 1
+     * @exclusiveMinimum 0
+     */
+  width: number;
+  /**
+     * @maximum 1
+     * @exclusiveMinimum 0
+     */
+  height: number;
+};
+
 export interface StudioVideoOverlay {
   /** Omitted for legacy video overlays. Images display for durationSec with no audio or source trim. */
   kind?: StudioVideoOverlayKind;
@@ -119,8 +156,9 @@ export interface StudioVideoOverlay {
      */
   volume: number;
   /**
+     * Fraction of frame height; values at or above half the box make a circle or pill.
      * @minimum 0
-     * @maximum 0.25
+     * @maximum 0.5
      */
   cornerRadius: number;
   /**
@@ -130,6 +168,10 @@ export interface StudioVideoOverlay {
   borderWidth: number;
   /** @pattern ^#[0-9a-fA-F]{6}$ */
   borderColor: string;
+  /** contain (default) letterboxes the source inside the box; cover crops it to fill the box (presenter windows). */
+  fit?: StudioVideoOverlayFit;
+  /** Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame. */
+  contentFrame?: StudioVideoOverlayContentFrame;
 }
 
 export interface StudioTextCard {

@@ -2223,12 +2223,24 @@ export const createStudioProjectBodyManifestOverlaysItemVolumeMin = 0;
 export const createStudioProjectBodyManifestOverlaysItemVolumeMax = 1;
 
 export const createStudioProjectBodyManifestOverlaysItemCornerRadiusMin = 0;
-export const createStudioProjectBodyManifestOverlaysItemCornerRadiusMax = 0.25;
+export const createStudioProjectBodyManifestOverlaysItemCornerRadiusMax = 0.5;
 
 export const createStudioProjectBodyManifestOverlaysItemBorderWidthMin = 0;
 export const createStudioProjectBodyManifestOverlaysItemBorderWidthMax = 0.02;
 
 export const createStudioProjectBodyManifestOverlaysItemBorderColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const createStudioProjectBodyManifestOverlaysItemContentFrameXMin = 0;
+export const createStudioProjectBodyManifestOverlaysItemContentFrameXMax = 1;
+
+export const createStudioProjectBodyManifestOverlaysItemContentFrameYMin = 0;
+export const createStudioProjectBodyManifestOverlaysItemContentFrameYMax = 1;
+
+export const createStudioProjectBodyManifestOverlaysItemContentFrameWidthExclusiveMin = 0;
+export const createStudioProjectBodyManifestOverlaysItemContentFrameWidthMax = 1;
+
+export const createStudioProjectBodyManifestOverlaysItemContentFrameHeightExclusiveMin = 0;
+export const createStudioProjectBodyManifestOverlaysItemContentFrameHeightMax = 1;
+
 export const createStudioProjectBodyManifestOverlaysMax = 100;
 
 export const createStudioProjectBodyManifestTextCardsItemIdMax = 100;
@@ -2315,9 +2327,16 @@ export const CreateStudioProjectBody = zod.object({
   "height": zod.number().gt(createStudioProjectBodyManifestOverlaysItemHeightExclusiveMin).max(createStudioProjectBodyManifestOverlaysItemHeightMax),
   "layout": zod.enum(['custom', 'reaction', 'commentary', 'center16x9']),
   "volume": zod.number().min(createStudioProjectBodyManifestOverlaysItemVolumeMin).max(createStudioProjectBodyManifestOverlaysItemVolumeMax),
-  "cornerRadius": zod.number().min(createStudioProjectBodyManifestOverlaysItemCornerRadiusMin).max(createStudioProjectBodyManifestOverlaysItemCornerRadiusMax),
+  "cornerRadius": zod.number().min(createStudioProjectBodyManifestOverlaysItemCornerRadiusMin).max(createStudioProjectBodyManifestOverlaysItemCornerRadiusMax).describe('Fraction of frame height; values at or above half the box make a circle or pill.'),
   "borderWidth": zod.number().min(createStudioProjectBodyManifestOverlaysItemBorderWidthMin).max(createStudioProjectBodyManifestOverlaysItemBorderWidthMax),
-  "borderColor": zod.string().regex(createStudioProjectBodyManifestOverlaysItemBorderColorRegExp)
+  "borderColor": zod.string().regex(createStudioProjectBodyManifestOverlaysItemBorderColorRegExp),
+  "fit": zod.enum(['contain', 'cover']).optional().describe('contain (default) letterboxes the source inside the box; cover crops it to fill the box (presenter windows).'),
+  "contentFrame": zod.object({
+  "x": zod.number().min(createStudioProjectBodyManifestOverlaysItemContentFrameXMin).max(createStudioProjectBodyManifestOverlaysItemContentFrameXMax),
+  "y": zod.number().min(createStudioProjectBodyManifestOverlaysItemContentFrameYMin).max(createStudioProjectBodyManifestOverlaysItemContentFrameYMax),
+  "width": zod.number().gt(createStudioProjectBodyManifestOverlaysItemContentFrameWidthExclusiveMin).max(createStudioProjectBodyManifestOverlaysItemContentFrameWidthMax),
+  "height": zod.number().gt(createStudioProjectBodyManifestOverlaysItemContentFrameHeightExclusiveMin).max(createStudioProjectBodyManifestOverlaysItemContentFrameHeightMax)
+}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.')
 })).max(createStudioProjectBodyManifestOverlaysMax).optional(),
   "textCards": zod.array(zod.object({
   "id": zod.string().min(1).max(createStudioProjectBodyManifestTextCardsItemIdMax),
@@ -2417,12 +2436,24 @@ export const createStudioProjectResponseManifestOverlaysItemVolumeMin = 0;
 export const createStudioProjectResponseManifestOverlaysItemVolumeMax = 1;
 
 export const createStudioProjectResponseManifestOverlaysItemCornerRadiusMin = 0;
-export const createStudioProjectResponseManifestOverlaysItemCornerRadiusMax = 0.25;
+export const createStudioProjectResponseManifestOverlaysItemCornerRadiusMax = 0.5;
 
 export const createStudioProjectResponseManifestOverlaysItemBorderWidthMin = 0;
 export const createStudioProjectResponseManifestOverlaysItemBorderWidthMax = 0.02;
 
 export const createStudioProjectResponseManifestOverlaysItemBorderColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const createStudioProjectResponseManifestOverlaysItemContentFrameXMin = 0;
+export const createStudioProjectResponseManifestOverlaysItemContentFrameXMax = 1;
+
+export const createStudioProjectResponseManifestOverlaysItemContentFrameYMin = 0;
+export const createStudioProjectResponseManifestOverlaysItemContentFrameYMax = 1;
+
+export const createStudioProjectResponseManifestOverlaysItemContentFrameWidthExclusiveMin = 0;
+export const createStudioProjectResponseManifestOverlaysItemContentFrameWidthMax = 1;
+
+export const createStudioProjectResponseManifestOverlaysItemContentFrameHeightExclusiveMin = 0;
+export const createStudioProjectResponseManifestOverlaysItemContentFrameHeightMax = 1;
+
 export const createStudioProjectResponseManifestOverlaysMax = 100;
 
 export const createStudioProjectResponseManifestTextCardsItemIdMax = 100;
@@ -2510,9 +2541,16 @@ export const CreateStudioProjectResponse = zod.object({
   "height": zod.number().gt(createStudioProjectResponseManifestOverlaysItemHeightExclusiveMin).max(createStudioProjectResponseManifestOverlaysItemHeightMax),
   "layout": zod.enum(['custom', 'reaction', 'commentary', 'center16x9']),
   "volume": zod.number().min(createStudioProjectResponseManifestOverlaysItemVolumeMin).max(createStudioProjectResponseManifestOverlaysItemVolumeMax),
-  "cornerRadius": zod.number().min(createStudioProjectResponseManifestOverlaysItemCornerRadiusMin).max(createStudioProjectResponseManifestOverlaysItemCornerRadiusMax),
+  "cornerRadius": zod.number().min(createStudioProjectResponseManifestOverlaysItemCornerRadiusMin).max(createStudioProjectResponseManifestOverlaysItemCornerRadiusMax).describe('Fraction of frame height; values at or above half the box make a circle or pill.'),
   "borderWidth": zod.number().min(createStudioProjectResponseManifestOverlaysItemBorderWidthMin).max(createStudioProjectResponseManifestOverlaysItemBorderWidthMax),
-  "borderColor": zod.string().regex(createStudioProjectResponseManifestOverlaysItemBorderColorRegExp)
+  "borderColor": zod.string().regex(createStudioProjectResponseManifestOverlaysItemBorderColorRegExp),
+  "fit": zod.enum(['contain', 'cover']).optional().describe('contain (default) letterboxes the source inside the box; cover crops it to fill the box (presenter windows).'),
+  "contentFrame": zod.object({
+  "x": zod.number().min(createStudioProjectResponseManifestOverlaysItemContentFrameXMin).max(createStudioProjectResponseManifestOverlaysItemContentFrameXMax),
+  "y": zod.number().min(createStudioProjectResponseManifestOverlaysItemContentFrameYMin).max(createStudioProjectResponseManifestOverlaysItemContentFrameYMax),
+  "width": zod.number().gt(createStudioProjectResponseManifestOverlaysItemContentFrameWidthExclusiveMin).max(createStudioProjectResponseManifestOverlaysItemContentFrameWidthMax),
+  "height": zod.number().gt(createStudioProjectResponseManifestOverlaysItemContentFrameHeightExclusiveMin).max(createStudioProjectResponseManifestOverlaysItemContentFrameHeightMax)
+}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.')
 })).max(createStudioProjectResponseManifestOverlaysMax).optional(),
   "textCards": zod.array(zod.object({
   "id": zod.string().min(1).max(createStudioProjectResponseManifestTextCardsItemIdMax),
@@ -2627,12 +2665,24 @@ export const getStudioProjectResponseManifestOverlaysItemVolumeMin = 0;
 export const getStudioProjectResponseManifestOverlaysItemVolumeMax = 1;
 
 export const getStudioProjectResponseManifestOverlaysItemCornerRadiusMin = 0;
-export const getStudioProjectResponseManifestOverlaysItemCornerRadiusMax = 0.25;
+export const getStudioProjectResponseManifestOverlaysItemCornerRadiusMax = 0.5;
 
 export const getStudioProjectResponseManifestOverlaysItemBorderWidthMin = 0;
 export const getStudioProjectResponseManifestOverlaysItemBorderWidthMax = 0.02;
 
 export const getStudioProjectResponseManifestOverlaysItemBorderColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getStudioProjectResponseManifestOverlaysItemContentFrameXMin = 0;
+export const getStudioProjectResponseManifestOverlaysItemContentFrameXMax = 1;
+
+export const getStudioProjectResponseManifestOverlaysItemContentFrameYMin = 0;
+export const getStudioProjectResponseManifestOverlaysItemContentFrameYMax = 1;
+
+export const getStudioProjectResponseManifestOverlaysItemContentFrameWidthExclusiveMin = 0;
+export const getStudioProjectResponseManifestOverlaysItemContentFrameWidthMax = 1;
+
+export const getStudioProjectResponseManifestOverlaysItemContentFrameHeightExclusiveMin = 0;
+export const getStudioProjectResponseManifestOverlaysItemContentFrameHeightMax = 1;
+
 export const getStudioProjectResponseManifestOverlaysMax = 100;
 
 export const getStudioProjectResponseManifestTextCardsItemIdMax = 100;
@@ -2720,9 +2770,16 @@ export const GetStudioProjectResponse = zod.object({
   "height": zod.number().gt(getStudioProjectResponseManifestOverlaysItemHeightExclusiveMin).max(getStudioProjectResponseManifestOverlaysItemHeightMax),
   "layout": zod.enum(['custom', 'reaction', 'commentary', 'center16x9']),
   "volume": zod.number().min(getStudioProjectResponseManifestOverlaysItemVolumeMin).max(getStudioProjectResponseManifestOverlaysItemVolumeMax),
-  "cornerRadius": zod.number().min(getStudioProjectResponseManifestOverlaysItemCornerRadiusMin).max(getStudioProjectResponseManifestOverlaysItemCornerRadiusMax),
+  "cornerRadius": zod.number().min(getStudioProjectResponseManifestOverlaysItemCornerRadiusMin).max(getStudioProjectResponseManifestOverlaysItemCornerRadiusMax).describe('Fraction of frame height; values at or above half the box make a circle or pill.'),
   "borderWidth": zod.number().min(getStudioProjectResponseManifestOverlaysItemBorderWidthMin).max(getStudioProjectResponseManifestOverlaysItemBorderWidthMax),
-  "borderColor": zod.string().regex(getStudioProjectResponseManifestOverlaysItemBorderColorRegExp)
+  "borderColor": zod.string().regex(getStudioProjectResponseManifestOverlaysItemBorderColorRegExp),
+  "fit": zod.enum(['contain', 'cover']).optional().describe('contain (default) letterboxes the source inside the box; cover crops it to fill the box (presenter windows).'),
+  "contentFrame": zod.object({
+  "x": zod.number().min(getStudioProjectResponseManifestOverlaysItemContentFrameXMin).max(getStudioProjectResponseManifestOverlaysItemContentFrameXMax),
+  "y": zod.number().min(getStudioProjectResponseManifestOverlaysItemContentFrameYMin).max(getStudioProjectResponseManifestOverlaysItemContentFrameYMax),
+  "width": zod.number().gt(getStudioProjectResponseManifestOverlaysItemContentFrameWidthExclusiveMin).max(getStudioProjectResponseManifestOverlaysItemContentFrameWidthMax),
+  "height": zod.number().gt(getStudioProjectResponseManifestOverlaysItemContentFrameHeightExclusiveMin).max(getStudioProjectResponseManifestOverlaysItemContentFrameHeightMax)
+}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.')
 })).max(getStudioProjectResponseManifestOverlaysMax).optional(),
   "textCards": zod.array(zod.object({
   "id": zod.string().min(1).max(getStudioProjectResponseManifestTextCardsItemIdMax),
@@ -2839,12 +2896,24 @@ export const updateStudioProjectBodyManifestOverlaysItemVolumeMin = 0;
 export const updateStudioProjectBodyManifestOverlaysItemVolumeMax = 1;
 
 export const updateStudioProjectBodyManifestOverlaysItemCornerRadiusMin = 0;
-export const updateStudioProjectBodyManifestOverlaysItemCornerRadiusMax = 0.25;
+export const updateStudioProjectBodyManifestOverlaysItemCornerRadiusMax = 0.5;
 
 export const updateStudioProjectBodyManifestOverlaysItemBorderWidthMin = 0;
 export const updateStudioProjectBodyManifestOverlaysItemBorderWidthMax = 0.02;
 
 export const updateStudioProjectBodyManifestOverlaysItemBorderColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateStudioProjectBodyManifestOverlaysItemContentFrameXMin = 0;
+export const updateStudioProjectBodyManifestOverlaysItemContentFrameXMax = 1;
+
+export const updateStudioProjectBodyManifestOverlaysItemContentFrameYMin = 0;
+export const updateStudioProjectBodyManifestOverlaysItemContentFrameYMax = 1;
+
+export const updateStudioProjectBodyManifestOverlaysItemContentFrameWidthExclusiveMin = 0;
+export const updateStudioProjectBodyManifestOverlaysItemContentFrameWidthMax = 1;
+
+export const updateStudioProjectBodyManifestOverlaysItemContentFrameHeightExclusiveMin = 0;
+export const updateStudioProjectBodyManifestOverlaysItemContentFrameHeightMax = 1;
+
 export const updateStudioProjectBodyManifestOverlaysMax = 100;
 
 export const updateStudioProjectBodyManifestTextCardsItemIdMax = 100;
@@ -2931,9 +3000,16 @@ export const UpdateStudioProjectBody = zod.object({
   "height": zod.number().gt(updateStudioProjectBodyManifestOverlaysItemHeightExclusiveMin).max(updateStudioProjectBodyManifestOverlaysItemHeightMax),
   "layout": zod.enum(['custom', 'reaction', 'commentary', 'center16x9']),
   "volume": zod.number().min(updateStudioProjectBodyManifestOverlaysItemVolumeMin).max(updateStudioProjectBodyManifestOverlaysItemVolumeMax),
-  "cornerRadius": zod.number().min(updateStudioProjectBodyManifestOverlaysItemCornerRadiusMin).max(updateStudioProjectBodyManifestOverlaysItemCornerRadiusMax),
+  "cornerRadius": zod.number().min(updateStudioProjectBodyManifestOverlaysItemCornerRadiusMin).max(updateStudioProjectBodyManifestOverlaysItemCornerRadiusMax).describe('Fraction of frame height; values at or above half the box make a circle or pill.'),
   "borderWidth": zod.number().min(updateStudioProjectBodyManifestOverlaysItemBorderWidthMin).max(updateStudioProjectBodyManifestOverlaysItemBorderWidthMax),
-  "borderColor": zod.string().regex(updateStudioProjectBodyManifestOverlaysItemBorderColorRegExp)
+  "borderColor": zod.string().regex(updateStudioProjectBodyManifestOverlaysItemBorderColorRegExp),
+  "fit": zod.enum(['contain', 'cover']).optional().describe('contain (default) letterboxes the source inside the box; cover crops it to fill the box (presenter windows).'),
+  "contentFrame": zod.object({
+  "x": zod.number().min(updateStudioProjectBodyManifestOverlaysItemContentFrameXMin).max(updateStudioProjectBodyManifestOverlaysItemContentFrameXMax),
+  "y": zod.number().min(updateStudioProjectBodyManifestOverlaysItemContentFrameYMin).max(updateStudioProjectBodyManifestOverlaysItemContentFrameYMax),
+  "width": zod.number().gt(updateStudioProjectBodyManifestOverlaysItemContentFrameWidthExclusiveMin).max(updateStudioProjectBodyManifestOverlaysItemContentFrameWidthMax),
+  "height": zod.number().gt(updateStudioProjectBodyManifestOverlaysItemContentFrameHeightExclusiveMin).max(updateStudioProjectBodyManifestOverlaysItemContentFrameHeightMax)
+}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.')
 })).max(updateStudioProjectBodyManifestOverlaysMax).optional(),
   "textCards": zod.array(zod.object({
   "id": zod.string().min(1).max(updateStudioProjectBodyManifestTextCardsItemIdMax),
@@ -3033,12 +3109,24 @@ export const updateStudioProjectResponseManifestOverlaysItemVolumeMin = 0;
 export const updateStudioProjectResponseManifestOverlaysItemVolumeMax = 1;
 
 export const updateStudioProjectResponseManifestOverlaysItemCornerRadiusMin = 0;
-export const updateStudioProjectResponseManifestOverlaysItemCornerRadiusMax = 0.25;
+export const updateStudioProjectResponseManifestOverlaysItemCornerRadiusMax = 0.5;
 
 export const updateStudioProjectResponseManifestOverlaysItemBorderWidthMin = 0;
 export const updateStudioProjectResponseManifestOverlaysItemBorderWidthMax = 0.02;
 
 export const updateStudioProjectResponseManifestOverlaysItemBorderColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateStudioProjectResponseManifestOverlaysItemContentFrameXMin = 0;
+export const updateStudioProjectResponseManifestOverlaysItemContentFrameXMax = 1;
+
+export const updateStudioProjectResponseManifestOverlaysItemContentFrameYMin = 0;
+export const updateStudioProjectResponseManifestOverlaysItemContentFrameYMax = 1;
+
+export const updateStudioProjectResponseManifestOverlaysItemContentFrameWidthExclusiveMin = 0;
+export const updateStudioProjectResponseManifestOverlaysItemContentFrameWidthMax = 1;
+
+export const updateStudioProjectResponseManifestOverlaysItemContentFrameHeightExclusiveMin = 0;
+export const updateStudioProjectResponseManifestOverlaysItemContentFrameHeightMax = 1;
+
 export const updateStudioProjectResponseManifestOverlaysMax = 100;
 
 export const updateStudioProjectResponseManifestTextCardsItemIdMax = 100;
@@ -3126,9 +3214,16 @@ export const UpdateStudioProjectResponse = zod.object({
   "height": zod.number().gt(updateStudioProjectResponseManifestOverlaysItemHeightExclusiveMin).max(updateStudioProjectResponseManifestOverlaysItemHeightMax),
   "layout": zod.enum(['custom', 'reaction', 'commentary', 'center16x9']),
   "volume": zod.number().min(updateStudioProjectResponseManifestOverlaysItemVolumeMin).max(updateStudioProjectResponseManifestOverlaysItemVolumeMax),
-  "cornerRadius": zod.number().min(updateStudioProjectResponseManifestOverlaysItemCornerRadiusMin).max(updateStudioProjectResponseManifestOverlaysItemCornerRadiusMax),
+  "cornerRadius": zod.number().min(updateStudioProjectResponseManifestOverlaysItemCornerRadiusMin).max(updateStudioProjectResponseManifestOverlaysItemCornerRadiusMax).describe('Fraction of frame height; values at or above half the box make a circle or pill.'),
   "borderWidth": zod.number().min(updateStudioProjectResponseManifestOverlaysItemBorderWidthMin).max(updateStudioProjectResponseManifestOverlaysItemBorderWidthMax),
-  "borderColor": zod.string().regex(updateStudioProjectResponseManifestOverlaysItemBorderColorRegExp)
+  "borderColor": zod.string().regex(updateStudioProjectResponseManifestOverlaysItemBorderColorRegExp),
+  "fit": zod.enum(['contain', 'cover']).optional().describe('contain (default) letterboxes the source inside the box; cover crops it to fill the box (presenter windows).'),
+  "contentFrame": zod.object({
+  "x": zod.number().min(updateStudioProjectResponseManifestOverlaysItemContentFrameXMin).max(updateStudioProjectResponseManifestOverlaysItemContentFrameXMax),
+  "y": zod.number().min(updateStudioProjectResponseManifestOverlaysItemContentFrameYMin).max(updateStudioProjectResponseManifestOverlaysItemContentFrameYMax),
+  "width": zod.number().gt(updateStudioProjectResponseManifestOverlaysItemContentFrameWidthExclusiveMin).max(updateStudioProjectResponseManifestOverlaysItemContentFrameWidthMax),
+  "height": zod.number().gt(updateStudioProjectResponseManifestOverlaysItemContentFrameHeightExclusiveMin).max(updateStudioProjectResponseManifestOverlaysItemContentFrameHeightMax)
+}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.')
 })).max(updateStudioProjectResponseManifestOverlaysMax).optional(),
   "textCards": zod.array(zod.object({
   "id": zod.string().min(1).max(updateStudioProjectResponseManifestTextCardsItemIdMax),

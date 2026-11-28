@@ -19,10 +19,18 @@ export const VideoOverlaySchema = z.object({
   height: z.number().finite().positive().max(1),
   layout: z.enum(["custom", "reaction", "commentary", "center16x9"]),
   volume: unit.default(0),
-  cornerRadius: z.number().finite().min(0).max(0.25).default(0),
+  cornerRadius: z.number().finite().min(0).max(0.5).default(0),
   borderWidth: z.number().finite().min(0).max(0.02).default(0),
   borderColor: color.default("#ffffff"),
+  fit: z.enum(["contain", "cover"]).optional(),
+  contentFrame: z.object({
+    x: unit, y: unit,
+    width: z.number().finite().positive().max(1),
+    height: z.number().finite().positive().max(1),
+  }).strict().optional(),
 }).strict().superRefine((layer, ctx) => {
+  if (layer.contentFrame && (layer.contentFrame.x + layer.contentFrame.width > 1.001 || layer.contentFrame.y + layer.contentFrame.height > 1.001))
+    ctx.addIssue({ code: "custom", message: "Keep the content frame inside the video." });
   if (layer.kind === "image" && (layer.trimStart !== 0 || layer.volume !== 0))
     ctx.addIssue({ code: "custom", message: "Static image overlays cannot have source trimming or audio." });
   if (layer.layout !== "commentary" && layer.layout !== "center16x9" && (layer.x + layer.width > 1.001 || layer.y + layer.height > 1.001))

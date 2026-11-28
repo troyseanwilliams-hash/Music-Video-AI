@@ -132,6 +132,8 @@ export * from './studioTextCard';
 export * from './studioTransition';
 export * from './studioTransitionType';
 export * from './studioVideoOverlay';
+export * from './studioVideoOverlayContentFrame';
+export * from './studioVideoOverlayFit';
 export * from './studioVideoOverlayKind';
 export * from './studioVideoOverlayLayout';
 export * from './successResponse';

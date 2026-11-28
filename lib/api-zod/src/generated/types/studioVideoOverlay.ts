@@ -5,6 +5,8 @@
  * BeatVision AI API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { StudioVideoOverlayContentFrame } from './studioVideoOverlayContentFrame';
+import type { StudioVideoOverlayFit } from './studioVideoOverlayFit';
 import type { StudioVideoOverlayKind } from './studioVideoOverlayKind';
 import type { StudioVideoOverlayLayout } from './studioVideoOverlayLayout';
 
@@ -65,8 +67,9 @@ export interface StudioVideoOverlay {
      */
   volume: number;
   /**
+     * Fraction of frame height; values at or above half the box make a circle or pill.
      * @minimum 0
-     * @maximum 0.25
+     * @maximum 0.5
      */
   cornerRadius: number;
   /**
@@ -76,4 +79,8 @@ export interface StudioVideoOverlay {
   borderWidth: number;
   /** @pattern ^#[0-9a-fA-F]{6}$ */
   borderColor: string;
+  /** contain (default) letterboxes the source inside the box; cover crops it to fill the box (presenter windows). */
+  fit?: StudioVideoOverlayFit;
+  /** Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame. */
+  contentFrame?: StudioVideoOverlayContentFrame;
 }

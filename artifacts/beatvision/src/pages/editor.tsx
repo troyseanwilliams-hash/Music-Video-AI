@@ -76,6 +76,8 @@ import {
   type AudioClip,
 } from "@/components/montage/audioClipTypes";
 import {
+  activeContentFrame,
+  contentFrameStyle,
   MAX_TIMELINE_SEC,
   validateLayers,
   normalizeOverlayList,
@@ -1982,6 +1984,9 @@ export default function Editor() {
         data-montage-guide="preview"
         className={`border-border relative mb-3 overflow-hidden rounded-lg border bg-black ${orientation === "portrait" ? "mx-auto aspect-[9/16] w-full max-w-[min(100%,calc(70dvh*9/16))]" : "aspect-video w-full"}`}
       >
+        {/* Presenter split layouts fit the main media inside a content frame,
+            matching the export (renderEditorLayers contentFrameFilter). */}
+        <div className="absolute" style={contentFrameStyle(activeContentFrame(overlays, progress * totalDuration))} data-testid="preview-content-frame">
         <img ref={transPrevRef} alt="" className="absolute inset-0 h-full w-full object-contain" style={{ display: "none", zIndex: 1 }} />
         <video
           ref={videoRef}
@@ -1998,6 +2003,7 @@ export default function Editor() {
           style={{ zIndex: 2 }}
         />
         <img ref={photoRef} alt="" className="absolute inset-0 h-full w-full object-contain" style={{ display: "none", zIndex: 2 }} />
+        </div>
         {segments.length === 0 && (
           <div className="text-muted-foreground absolute inset-0 flex items-center justify-center text-sm">
             Add media to preview your video
@@ -2399,6 +2405,7 @@ export default function Editor() {
             }))}
           uploadFile={presignAndUpload}
           issues={layerIssues}
+          orientation={orientation}
         />
       )}
       {segments.length === 0 && overlays.length === 0 && textCards.length === 0 && (
