@@ -1,3 +1,4 @@
+import { metaPurchase } from "@/lib/metaPixel";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Check, Copy, Gift, Loader2, PartyPopper } from "lucide-react";
@@ -63,6 +64,7 @@ export default function GiftPage() {
         setPaid(d);
         setPaidState("done");
         trackEvent("gift_purchased", { plan: d.planName, months: d.months });
+        metaPurchase(typeof d.amount === "number" ? d.amount : undefined);
       } else if (d && !d.paid && tries++ < 10) {
         setPaidState("pending");
         setTimeout(load, 3000);

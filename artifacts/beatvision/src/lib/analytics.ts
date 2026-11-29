@@ -6,6 +6,8 @@
 // no cookies; a single anonymous id lives in localStorage so we can follow a
 // visitor from first landing through signup. Fails silently by design.
 
+import { metaFromAnalytics, metaPageview, startMetaPixel } from "./metaPixel";
+
 const ANON_KEY = "bv-anon";
 const FIRST_TOUCH_KEY = "bv-first-touch";
 const ENDPOINT = "/api/analytics/collect";
@@ -248,6 +250,8 @@ export function trackPageview(path: string): void {
   currentPath = path;
   pageEnteredAt = Date.now();
   enqueue({ type: "pageview", path });
+  startMetaPixel();
+  metaPageview();
 }
 
 export function sanitizeAnalyticsData(
@@ -277,6 +281,7 @@ function emit(type: string, meta?: Record<string, unknown>): void {
   if (type === "signup_completed" || type === "signup_failed") return;
   const data = sanitizeAnalyticsData(meta);
   enqueue({ type, path: currentPath ?? window.location.pathname, meta: data });
+  metaFromAnalytics(type);
   try {
     window.umami?.track(type, data);
   } catch {

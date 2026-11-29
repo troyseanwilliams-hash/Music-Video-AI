@@ -1,3 +1,4 @@
+import { metaPurchase } from "@/lib/metaPixel";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
@@ -163,6 +164,7 @@ export default function Pricing() {
     notifyGenerateCreditReturn(window.location.search);
     if (status === "success") {
       trackEvent("checkout_returned", { outcome: "success" });
+      metaPurchase();
       toast({
         title: "Payment successful",
         description: "Thanks! Updating your credits…",

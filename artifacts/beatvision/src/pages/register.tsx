@@ -1,3 +1,4 @@
+import { metaCompleteRegistration } from "@/lib/metaPixel";
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { isAuthTransportError, useAuth } from "@/hooks/useAuth";
@@ -103,6 +104,7 @@ export default function Register() {
       // Account creation is tracked authoritatively by the server. Keep the
       // selected plan as an explicit next step; never start checkout here.
       setIsSuccess(true);
+      metaCompleteRegistration();
       setEmailSent(result.emailSent);
       setPassword("");
       setConfirmPassword("");

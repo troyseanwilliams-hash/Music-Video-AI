@@ -109,6 +109,7 @@ router.get("/gifts/session/:id", async (req, res) => {
       credits: giftCredits(gift.plan, gift.months),
       recipientEmail: gift.recipientEmail,
       buyerEmail: session.customer_details?.email ?? null,
+      amount: (session.amount_total ?? 0) / 100,
     });
   } catch (err) {
     req.log.warn({ err }, "Gift session lookup failed");
