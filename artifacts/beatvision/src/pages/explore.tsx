@@ -261,6 +261,10 @@ export default function Explore() {
   const { isAuthenticated, user } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const [exploreTab, setExploreTab] = useState<"videos" | "images" | "music">(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return t === "images" || t === "music" ? t : "videos";
+  });
   const [videos, setVideos] = useState<GalleryVideo[]>([]);
   const [activeVideo, setActiveVideo] = useState<GalleryVideo | null>(null);
   const [page, setPage] = useState(1);
@@ -459,117 +463,27 @@ export default function Explore() {
         </p>
       </header>
 
-      {soundtracks.length > 0 && (
-        <section className="mb-12">
-          <div className="mb-4 flex items-center gap-2">
-            <Music2 className="h-5 w-5 text-primary" />
-            <h2 className="text-xl font-semibold">Community music</h2>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {soundtracks.map((s) => {
-              const title = encodeURIComponent(s.title || "AI-generated music");
-              return (
-                <div key={s.id} className="overflow-hidden rounded-xl border border-card-border bg-card shadow-lg transition-all hover:border-primary/50">
-                  <div className="h-1 w-full bg-gradient-electric" />
-                  <div className="p-4">
-                    <div className="mb-2 flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-medium text-primary">
-                          {(s.creatorName || "A").trim().charAt(0).toUpperCase()}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium" title={s.title || "Untitled"}>{s.title || "AI-generated music"}</p>
-                          <p className="text-xs text-muted-foreground">by {s.creatorName || "a creator"}</p>
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <button
-                          onClick={() => onSoundtrackLike(s)}
-                          className={`flex items-center gap-1 text-sm transition-colors ${s.liked ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                          title={isAuthenticated ? (s.liked ? "Unlike" : "Like") : "Sign in to like"}
-                        >
-                          <Heart className={`h-4 w-4 ${s.liked ? "fill-current" : ""}`} />
-                          <span className="tabular-nums text-xs">{s.likeCount}</span>
-                        </button>
-                        <a href={s.url} download title="Download" className="text-muted-foreground hover:text-primary">
-                          <Download className="h-4 w-4" />
-                        </a>
-                      </div>
-                    </div>
-                    <audio controls preload="none" src={s.url} className="h-9 w-full" />
-                    <div className="mt-3 flex items-center gap-2">
-                      <Button size="sm" className="h-8 border-0 bg-gradient-electric text-white" onClick={() => setLocation(`/editor?audio=${encodeURIComponent(s.url)}&title=${title}`)}>
-                        <Scissors className="mr-1.5 h-3.5 w-3.5" /> Remix
-                      </Button>
-                      <Button size="sm" variant="outline" className="h-8" onClick={() => setLocation(`/generate?audioObjectPath=${encodeURIComponent(s.objectPath)}&title=${title}`)}>
-                        <Video className="mr-1.5 h-3.5 w-3.5" /> Generate
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
+      <div className="mb-8 flex justify-center gap-2" role="tablist" aria-label="Explore">
+        {([
+          ["videos", "Videos", Video],
+          ["images", "Images", ImageIcon],
+          ["music", "Music", Music2],
+        ] as const).map(([id, label, Icon]) => (
+          <Button
+            key={id}
+            role="tab"
+            aria-selected={exploreTab === id}
+            variant={exploreTab === id ? "default" : "outline"}
+            onClick={() => setExploreTab(id)}
+            data-testid={`explore-tab-${id}`}
+          >
+            <Icon className="mr-2 h-4 w-4" /> {label}
+          </Button>
+        ))}
+      </div>
 
-      {/* Community Images */}
-      <section className="mb-12">
-        <div className="mb-4 flex items-center gap-2">
-          <ImageIcon className="h-5 w-5 text-primary" />
-          <h2 className="text-xl font-semibold">Community images</h2>
-        </div>
-
-        {isLoadingImages ? (
-          <div className="flex items-center justify-center py-16">
-            <Loader2 className="text-primary h-8 w-8 animate-spin" />
-          </div>
-        ) : !imageAssetsData?.assets?.length ? (
-          <div className="text-muted-foreground flex flex-col items-center justify-center gap-3 py-16">
-            <ImageIcon className="h-10 w-10 opacity-40" />
-            <p>No public images yet — share one from your gallery.</p>
-          </div>
-        ) : (
-          <>
-            <div className="columns-2 sm:columns-3 lg:columns-4 gap-4 space-y-4">
-              {imageAssetsData.assets.map((img) => (
-                <ImageCard
-                  key={img.id}
-                  image={img}
-                  isAuthed={isAuthenticated}
-                  isAdmin={isAdmin}
-                  onLikeToggle={onLikeImage}
-                  onUnpublish={onUnpublishImage}
-                />
-              ))}
-            </div>
-
-            {/* Pagination Controls */}
-            {imageAssetsData.total > 12 && (
-              <div className="mt-8 flex justify-center gap-2">
-                <Button
-                  variant="outline"
-                  disabled={imagePage === 1 || isLoadingImages}
-                  onClick={() => setImagePage(p => Math.max(1, p - 1))}
-                >
-                  Previous
-                </Button>
-                <div className="flex items-center px-4 text-sm text-muted-foreground">
-                  Page {imagePage} of {Math.ceil(imageAssetsData.total / 12)}
-                </div>
-                <Button
-                  variant="outline"
-                  disabled={imagePage >= Math.ceil(imageAssetsData.total / 12) || isLoadingImages}
-                  onClick={() => setImagePage(p => p + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            )}
-          </>
-        )}
-      </section>
-
+      {exploreTab === "videos" && (
+        <>
       <div className="mb-4 flex items-center gap-2">
         <Video className="h-5 w-5 text-primary" />
         <h2 className="text-xl font-semibold">Community videos</h2>
@@ -635,6 +549,126 @@ export default function Explore() {
           )}
         </>
       )}
+        </>
+      )}
+
+      {exploreTab === "images" && (
+        <>
+      {/* Community Images */}
+      <section className="mb-12">
+        <div className="mb-4 flex items-center gap-2">
+          <ImageIcon className="h-5 w-5 text-primary" />
+          <h2 className="text-xl font-semibold">Community images</h2>
+        </div>
+
+        {isLoadingImages ? (
+          <div className="flex items-center justify-center py-16">
+            <Loader2 className="text-primary h-8 w-8 animate-spin" />
+          </div>
+        ) : !imageAssetsData?.assets?.length ? (
+          <div className="text-muted-foreground flex flex-col items-center justify-center gap-3 py-16">
+            <ImageIcon className="h-10 w-10 opacity-40" />
+            <p>No public images yet — share one from your gallery.</p>
+          </div>
+        ) : (
+          <>
+            <div className="columns-2 sm:columns-3 lg:columns-4 gap-4 space-y-4">
+              {imageAssetsData.assets.map((img) => (
+                <ImageCard
+                  key={img.id}
+                  image={img}
+                  isAuthed={isAuthenticated}
+                  isAdmin={isAdmin}
+                  onLikeToggle={onLikeImage}
+                  onUnpublish={onUnpublishImage}
+                />
+              ))}
+            </div>
+
+            {/* Pagination Controls */}
+            {imageAssetsData.total > 12 && (
+              <div className="mt-8 flex justify-center gap-2">
+                <Button
+                  variant="outline"
+                  disabled={imagePage === 1 || isLoadingImages}
+                  onClick={() => setImagePage(p => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <div className="flex items-center px-4 text-sm text-muted-foreground">
+                  Page {imagePage} of {Math.ceil(imageAssetsData.total / 12)}
+                </div>
+                <Button
+                  variant="outline"
+                  disabled={imagePage >= Math.ceil(imageAssetsData.total / 12) || isLoadingImages}
+                  onClick={() => setImagePage(p => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+        </>
+      )}
+
+      {exploreTab === "music" && (soundtracks.length === 0 ? (
+        <p className="text-muted-foreground py-24 text-center">No public music yet.</p>
+      ) : (
+        <section className="mb-12">
+          <div className="mb-4 flex items-center gap-2">
+            <Music2 className="h-5 w-5 text-primary" />
+            <h2 className="text-xl font-semibold">Community music</h2>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {soundtracks.map((s) => {
+              const title = encodeURIComponent(s.title || "AI-generated music");
+              return (
+                <div key={s.id} className="overflow-hidden rounded-xl border border-card-border bg-card shadow-lg transition-all hover:border-primary/50">
+                  <div className="h-1 w-full bg-gradient-electric" />
+                  <div className="p-4">
+                    <div className="mb-2 flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-medium text-primary">
+                          {(s.creatorName || "A").trim().charAt(0).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium" title={s.title || "Untitled"}>{s.title || "AI-generated music"}</p>
+                          <p className="text-xs text-muted-foreground">by {s.creatorName || "a creator"}</p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button
+                          onClick={() => onSoundtrackLike(s)}
+                          className={`flex items-center gap-1 text-sm transition-colors ${s.liked ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                          title={isAuthenticated ? (s.liked ? "Unlike" : "Like") : "Sign in to like"}
+                        >
+                          <Heart className={`h-4 w-4 ${s.liked ? "fill-current" : ""}`} />
+                          <span className="tabular-nums text-xs">{s.likeCount}</span>
+                        </button>
+                        <a href={s.url} download title="Download" className="text-muted-foreground hover:text-primary">
+                          <Download className="h-4 w-4" />
+                        </a>
+                      </div>
+                    </div>
+                    <audio controls preload="none" src={s.url} className="h-9 w-full" />
+                    <div className="mt-3 flex items-center gap-2">
+                      <Button size="sm" className="h-8 border-0 bg-gradient-electric text-white" onClick={() => setLocation(`/editor?audio=${encodeURIComponent(s.url)}&title=${title}`)}>
+                        <Scissors className="mr-1.5 h-3.5 w-3.5" /> Remix
+                      </Button>
+                      <Button size="sm" variant="outline" className="h-8" onClick={() => setLocation(`/generate?audioObjectPath=${encodeURIComponent(s.objectPath)}&title=${title}`)}>
+                        <Video className="mr-1.5 h-3.5 w-3.5" /> Generate
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
     </div>
   );
 }

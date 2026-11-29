@@ -10,6 +10,8 @@ describe("Cyber Monday email", () => {
     expect(bfEmailHtml({ variant: "offer", unsubUrl: "u" })).toContain("CYBERMONDAY40");
     expect(bfSubject("offer")).toContain("40%");
     expect(bfSubject("subscriber")).not.toContain("40%");
+    expect(bfSubject("offer")).toMatch(/holiday video card/i);
+    expect(bfEmailHtml({ variant: "offer", unsubUrl: "u" })).toContain("email-holiday-card.jpg");
   });
   it("always includes the unsubscribe link and mailing address", () => {
     for (const variant of ["offer", "subscriber"] as const) {
