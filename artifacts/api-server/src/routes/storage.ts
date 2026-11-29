@@ -138,14 +138,16 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
         .where(and(
           eq(imageAssetsTable.objectPath, `/objects/${wildcardPath}`),
           isNull(imageAssetsTable.deletedAt),
-          or(
-            eq(imageAssetsTable.isPublic, true),
-            req.isAuthenticated()
-              ? isAdminEmail(req.user.email)
-                ? undefined
-                : eq(imageAssetsTable.userId, req.user.id)
-              : undefined,
-          ),
+          // Admins may read any pack. (An undefined branch inside or() is
+          // dropped, which used to leave admins with public images only.)
+          req.isAuthenticated() && isAdminEmail(req.user.email)
+            ? undefined
+            : or(
+              eq(imageAssetsTable.isPublic, true),
+              req.isAuthenticated()
+                ? eq(imageAssetsTable.userId, req.user.id)
+                : undefined,
+            ),
         ))
         .limit(1);
       if (!asset) {

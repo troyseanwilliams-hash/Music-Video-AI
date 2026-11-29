@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Gift, ImagePlus, Images, Loader2, Lock, Play, Pause, Sparkles, Wand2, X } from "lucide-react";
 import { GENERATED_IMAGE_CREDITS_PER_VISUAL } from "@/lib/creditPricing";
+import { GREETING_GROUPS, greetingLinesFor, greetingMessage, spokenGreeting, type GreetingGroup, type GreetingLine } from "@/lib/holidayGreetings";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useSEO } from "@/hooks/useSEO";
@@ -87,6 +88,9 @@ export default function HolidayCard() {
   const [library, setLibrary] = useState<{ id: string; objectPath: string }[] | null>(null);
   const editedHeadline = useRef(false);
   const editedClosing = useRef(false);
+  const [greetingGroup, setGreetingGroup] = useState<GreetingGroup>("funny");
+  const [pickedLine, setPickedLine] = useState<GreetingLine | null>(null);
+  const generatedMessage = useRef("");
 
   const subtitlesAllowed = !!user && (user.isAdmin || user.subscriptionStatus === "active");
 
@@ -109,6 +113,23 @@ export default function HolidayCard() {
     setTheme(id);
     if (!editedHeadline.current) setHeadline(HOLIDAY_LOOKS[id].headline);
     if (!editedClosing.current) setClosing(HOLIDAY_LOOKS[id].closing);
+    // A picked line keeps up with the theme: swap in the new greeting, or drop
+    // a Christmas line that does not suit the new theme. Edited text is kept.
+    if (pickedLine && message === generatedMessage.current) {
+      const still = greetingLinesFor(id, pickedLine.group).some((l) => l.id === pickedLine.id);
+      const next = still ? greetingMessage(pickedLine, id) : "";
+      generatedMessage.current = next;
+      setMessage(next);
+      if (!still) setPickedLine(null);
+    }
+  }
+
+  function pickLine(line: GreetingLine) {
+    const next = greetingMessage(line, theme);
+    generatedMessage.current = next;
+    setPickedLine(line);
+    setMessage(next);
+    trackEvent("holiday_card_line_picked", { line: line.id, group: line.group, theme });
   }
 
   async function addPhotos(files: FileList | null) {
@@ -424,6 +445,25 @@ export default function HolidayCard() {
             <label className="block text-xs">Closing line
               <Input value={closing} maxLength={40} onChange={(e) => { editedClosing.current = true; setClosing(e.target.value); }} data-testid="input-holiday-closing" />
             </label>
+            <div className="space-y-2 rounded-md border border-border/60 p-3" data-testid="holiday-greeting-lines">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium">Start from a ready-made message</span>
+                {GREETING_GROUPS.map((g) => (
+                  <Button key={g.id} type="button" size="sm" variant={greetingGroup === g.id ? "default" : "outline"} className="h-7 px-2 text-xs"
+                    onClick={() => setGreetingGroup(g.id)} data-testid={`button-greeting-group-${g.id}`}>{g.label}</Button>
+                ))}
+              </div>
+              <div className="max-h-48 space-y-1 overflow-y-auto pr-1">
+                {greetingLinesFor(theme, greetingGroup).map((l) => (
+                  <button key={l.id} type="button" onClick={() => pickLine(l)}
+                    className={`block w-full rounded px-2 py-1.5 text-left text-xs leading-snug hover:bg-muted ${pickedLine?.id === l.id && message === generatedMessage.current ? "bg-primary/15 ring-1 ring-primary/50" : ""}`}
+                    data-testid={`button-greeting-line-${l.id}`}>
+                    {l.text} <span className="font-semibold text-primary">{spokenGreeting(theme)}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-muted-foreground">The voice reads the message, then &ldquo;{spokenGreeting(theme)}&rdquo; You can edit it below.</p>
+            </div>
             <label className="block text-xs">Message to read aloud
               <Textarea value={message} rows={4} maxLength={HOLIDAY_MESSAGE_MAX}
                 placeholder="What a year it's been! The kids started school, we finally took that trip to the lake…"
