@@ -14,10 +14,10 @@ describe("any-audio relaunch", () => {
     expect(home).toContain("Make your first video free");
   });
 
-  it("groups tools under Create with Podcast Clips, then My Videos, Pricing and Help", () => {
+  it("groups tools under Create with Podcast Clips, then My Gallery, Pricing and Help", () => {
     const nav = read("../components/layout/Navbar.tsx");
     expect(nav).toContain('label: "Podcast Clips"');
-    expect(nav).toContain('label: "My Videos"');
+    expect(nav).toContain('label: "My Gallery"');
     expect(nav).toContain('label: "Pricing"');
     expect(nav).toContain('label: "Help"');
     expect(nav).toContain('data-testid="nav-create"');

@@ -39,7 +39,7 @@ export function Navbar() {
   const processingCount = ((stats as unknown as { activeJobs?: unknown[] })?.activeJobs?.length) ?? 0;
 
   // "Any audio -> short videos": one Create menu with a path per kind of audio,
-  // then My Videos, Pricing and Help. Secondary tools live under Create.
+  // then My Gallery, Pricing and Help. Secondary tools live under Create.
   const createLinks = [
     { href: "/editor", label: "Creator Studio", desc: "Your footage, presenter layouts, captions", icon: Video },
     { href: "/generate", label: "Song or Story Video", desc: "AI visuals from a song or a script", icon: Wand2 },
@@ -49,14 +49,14 @@ export function Navbar() {
     { href: "/images", label: "Images", desc: "AI images for scenes and thumbnails", icon: ImageIcon },
   ];
   const topBarLinks = [
-    ...(isAuthenticated ? [{ href: "/gallery", label: "My Videos", icon: Film }] : []),
+    ...(isAuthenticated ? [{ href: "/gallery", label: "My Gallery", icon: Film }] : []),
     { href: "/pricing", label: "Pricing", icon: CreditCard },
     { href: "/support", label: "Help", icon: LifeBuoy },
   ];
   // Account dropdown: account-level pages not in the top bar.
   const accountLinks = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/gallery", label: "My Videos", icon: Film },
+    { href: "/gallery", label: "My Gallery", icon: Film },
     { href: "/prompt-studio", label: "Prompt Studio", icon: Sparkles },
     { href: "/explore", label: "Explore", icon: Compass },
   ];
