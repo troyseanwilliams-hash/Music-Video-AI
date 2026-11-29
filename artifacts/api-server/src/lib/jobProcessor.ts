@@ -10,6 +10,7 @@ import { writeFile, unlink } from "fs/promises";
 import { join } from "path";
 import { hostname, tmpdir } from "os";
 import { logger } from "./logger.js";
+import { setKeepAwakeActive } from "./keepAwake.js";
 import { notifyRenderReady, notifyAdminRenderFailed } from "./renderEmail.js";
 import { ObjectStorageService } from "./objectStorage.js";
 import { downloadLegacySunoAudio } from "./sunoResolver.js";
@@ -5217,6 +5218,7 @@ export async function startJobProcessor(): Promise<void> {
             jobsStarted: processorState.jobsStarted + 1,
           };
           syncProcessorActivity(job.id);
+          setKeepAwakeActive(true);
           inFlightJobIds.add(job.id);
           if (job.claimedAt) activeClaimTokens.set(job.id, new Date(job.claimedAt));
           const stopHeartbeat = startJobHeartbeat(job);
@@ -5241,6 +5243,7 @@ export async function startJobProcessor(): Promise<void> {
               processorBusy = false;
               currentJobPromise = null;
               syncProcessorActivity(null);
+              setKeepAwakeActive(false);
               if (stopping) {
                 isRunning = false;
                 processorState = { ...processorState, state: "stopped" };

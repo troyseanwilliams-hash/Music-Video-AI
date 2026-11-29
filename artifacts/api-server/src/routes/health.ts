@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { HealthCheckResponse } from "@workspace/api-zod";
 import { getJobProcessorHealth } from "../lib/jobProcessor.js";
+import { holdWhileActive } from "../lib/keepAwake.js";
 
 const router: IRouter = Router();
 
@@ -39,6 +40,13 @@ export function buildReadinessResponse(
 router.get("/healthz", (_req, res) => {
   const data = HealthCheckResponse.parse({ status: "ok" });
   res.json(data);
+});
+
+// Held open by the server itself while a render runs (see lib/keepAwake.ts).
+router.get("/internal/keepalive", async (_req, res) => {
+  await holdWhileActive();
+  res.set("Cache-Control", "no-store");
+  res.status(204).end();
 });
 
 router.get("/readyz", async (_req, res) => {
