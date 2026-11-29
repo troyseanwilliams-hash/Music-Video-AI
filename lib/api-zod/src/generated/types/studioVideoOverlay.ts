@@ -67,6 +67,8 @@ export interface StudioVideoOverlay {
      * @maximum 1
      */
   volume: number;
+  /** Silence the main video while this overlay plays. */
+  muteMain?: boolean;
   /**
      * Fraction of frame height; values at or above half the box make a circle or pill.
      * @minimum 0

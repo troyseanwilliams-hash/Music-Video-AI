@@ -28,6 +28,8 @@ export interface VideoOverlay {
   height: number;
   layout: OverlayLayout;
   volume: number;
+  /** Silence the main video while this clip plays, so only the overlay is heard. */
+  muteMain?: boolean;
   cornerRadius: number;
   borderWidth: number;
   borderColor: string;
@@ -166,6 +168,7 @@ export function normalizeOverlay(raw: unknown): VideoOverlay | null {
     height,
     layout,
     volume: isImage ? 0 : clamp(num(o.volume, 0.25), 0, 1),
+    ...(!isImage && o.muteMain === true ? { muteMain: true } : {}),
     cornerRadius: clamp(num(o.cornerRadius, 0), 0, 0.5),
     borderWidth: clamp(num(o.borderWidth, 0), 0, 0.02),
     borderColor: hex(o.borderColor, "#ffffff"),

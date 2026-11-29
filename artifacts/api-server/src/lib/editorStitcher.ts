@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { buildTimedLines, buildAssKaraoke, karaokeFontsDir } from "./lyricTiming.js";
-import { renderEditorLayers, type EditorOverlayInput, type EditorTextCard } from "./editorLayers.js";
+import { mainMuteFilter, mainMuteWindows, renderEditorLayers, type EditorOverlayInput, type EditorTextCard } from "./editorLayers.js";
 import { renderEditorAudioClips, type EditorAudioClipInput } from "./editorAudioClips.js";
 import { renderBrandWatermarks, type BrandWatermarkInput } from "./brandWatermark.js";
 import { clipCaptionCues, renderCaptions } from "./narrationCaptions.js";
@@ -676,6 +676,17 @@ export async function stitchEditorTimeline(
       plannedDurations.length === parts.length
         ? intendedEditorTimelineDuration(plannedDurations)
         : null;
+
+    // 2.5. Video overlays set to mute the main video: silence the main clips'
+    // own sound while they play. Music and narration are added afterwards, so
+    // they keep playing.
+    const muteWindows = mainMuteWindows(input.overlays ?? []);
+    if (muteWindows.length) {
+      const muted = join(dir, "main-muted.mp4");
+      await run(["-y", "-i", current, "-map", "0:v", "-map", "0:a?", "-c:v", "copy",
+        "-af", mainMuteFilter(muteWindows), "-c:a", "aac", "-ar", "48000", "-ac", "2", "-movflags", "+faststart", muted]);
+      current = muted;
+    }
 
     // 3. Music. Mixed music can loop to fill the video. Replacement music is
     // always single-play: when it ends, the remaining footage intentionally

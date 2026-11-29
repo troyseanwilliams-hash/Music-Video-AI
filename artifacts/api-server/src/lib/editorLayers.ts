@@ -187,3 +187,17 @@ export async function renderEditorLayers(options: {
   await Promise.all(chunks.map((path) => rm(path, { force: true })));
   return output;
 }
+
+/** Timeline windows where a video overlay mutes the main video's own sound. */
+export function mainMuteWindows(overlays: { kind?: string; muteMain?: boolean; startSec: number; durationSec: number }[]): [number, number][] {
+  return overlays
+    .filter((o) => o.kind !== "image" && o.muteMain && o.durationSec > 0)
+    .map((o) => [o.startSec, o.startSec + o.durationSec] as [number, number])
+    .sort((a, b) => a[0] - b[0]);
+}
+
+/** ffmpeg audio filter that silences the main audio inside the windows. */
+export function mainMuteFilter(windows: [number, number][]): string {
+  const expr = windows.map(([a, b]) => `between(t,${a.toFixed(3)},${b.toFixed(3)})`).join("+");
+  return `volume=enable='${expr}':volume=0`;
+}

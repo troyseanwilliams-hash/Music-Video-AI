@@ -885,6 +885,17 @@ export default function Editor() {
   }, []);
 
   const totalDuration = segments.reduce((sum, segment) => sum + timelineSegmentDuration(segment), 0);
+  // A video overlay set to mute the main video silences it while the overlay plays,
+  // in the preview exactly as in the export (renderEditorLayers).
+  const previewTimeSec = progress * totalDuration;
+  const overlayMutesMain = overlays.some((o) => o.kind !== "image" && o.muteMain
+    && previewTimeSec >= o.startSec && previewTimeSec < o.startSec + o.durationSec);
+  const overlayMutesMainRef = useRef(false);
+  overlayMutesMainRef.current = overlayMutesMain;
+  useEffect(() => {
+    const v = videoRef.current;
+    if (v) v.muted = overlayMutesMain || musicMutesUnderlying || (!!music && music.mode === "replace");
+  }, [overlayMutesMain, musicMutesUnderlying, music]);
   const remixEstimate = getRemixTimeEstimate({
     durationSeconds: totalDuration,
     segmentCount: segments.length,
@@ -1259,7 +1270,7 @@ export default function Editor() {
       } else {
         startVideo();
       }
-      video.muted = musicMutesUnderlying || (!!music && music.mode === "replace");
+      video.muted = overlayMutesMainRef.current || musicMutesUnderlying || (!!music && music.mode === "replace");
     } else {
       video.pause();
       video.style.display = "none";
@@ -2031,7 +2042,7 @@ export default function Editor() {
         <img ref={transPrevRef} alt="" className="absolute inset-0 h-full w-full object-contain" style={{ display: "none", zIndex: 1 }} />
         <video
           ref={videoRef}
-          muted={musicMutesUnderlying || (!!music && music.mode === "replace")}
+          muted={overlayMutesMain || musicMutesUnderlying || (!!music && music.mode === "replace")}
           playsInline
           onPlay={() => setGuidePreviewPlayed(true)}
           onEnded={() => playingRef.current && advance()}

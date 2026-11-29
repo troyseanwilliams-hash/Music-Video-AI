@@ -141,7 +141,7 @@ export function OverlayPanel({
     const o: VideoOverlay = {
       ...(image ? { kind: "image" as const } : {}),
       id, name: clip.name, objectPath: clip.objectPath, startSec: start, durationSec: dur, trimStart: 0,
-      ...LAYOUT_PRESETS.reactionRight, volume: image ? 0 : 0.25, borderWidth: 0.003, borderColor: "#ffffff",
+      ...LAYOUT_PRESETS.reactionRight, volume: image ? 0 : 1, ...(image ? {} : { muteMain: true }), borderWidth: 0.003, borderColor: "#ffffff",
     };
     if (!image) setSourceDur((m) => ({ ...m, [id]: clip.durationSec }));
     setOverlays((prev) => [...prev, o]);
@@ -401,6 +401,13 @@ export function OverlayPanel({
                     ))}
                   </div>
                   <Slider min={0} max={1} step={0.05} value={[selO.volume]} onValueChange={([v]) => patchO(selO.id, { volume: v ?? 0 })} aria-label="Overlay volume" />
+                  <label className="mt-2 flex items-start gap-2 text-xs">
+                    <input type="checkbox" className="mt-0.5" checked={!!selO.muteMain}
+                      onChange={(e) => patchO(selO.id, { muteMain: e.target.checked })} data-testid="checkbox-overlay-mute-main" />
+                    <span>Mute the main video while this clip plays
+                      <span className="block text-[11px] text-muted-foreground">Only this clip&apos;s sound is heard, in the preview and the export. Music and narration still play.</span>
+                    </span>
+                  </label>
                 </div>}
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

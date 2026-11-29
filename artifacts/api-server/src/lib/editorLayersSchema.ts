@@ -19,6 +19,8 @@ export const VideoOverlaySchema = z.object({
   height: z.number().finite().positive().max(1),
   layout: z.enum(["custom", "reaction", "commentary", "center16x9"]),
   volume: unit.default(0),
+  /** Silence the main video while this overlay plays, so only the overlay is heard. */
+  muteMain: z.boolean().optional(),
   cornerRadius: z.number().finite().min(0).max(0.5).default(0),
   borderWidth: z.number().finite().min(0).max(0.02).default(0),
   borderColor: color.default("#ffffff"),
