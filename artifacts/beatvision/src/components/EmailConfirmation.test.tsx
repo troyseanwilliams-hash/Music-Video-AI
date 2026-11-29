@@ -58,3 +58,9 @@ it("skips the password field when it's already known and signs the person in aft
   expect(onVerified).toHaveBeenCalledOnce();
   expect(back).not.toHaveBeenCalled();
 });
+it("tells people to check Spam when the code email was sent", async () => {
+  await render(true);
+  expect(host.querySelector('[data-testid="spam-folder-tip"]')?.textContent).toMatch(/Spam/);
+  await render(false);
+  expect(host.querySelector('[data-testid="spam-folder-tip"]')).toBeNull();
+});

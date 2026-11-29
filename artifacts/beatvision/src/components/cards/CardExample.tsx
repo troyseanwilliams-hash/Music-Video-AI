@@ -2,10 +2,14 @@ import { useState } from "react";
 import { Play } from "lucide-react";
 import { trackEvent } from "@/lib/analytics";
 
-/** An 18-second video card made in AIBeatSync (public "Example: holiday video card"). */
+/**
+ * An 18-second video card made in AIBeatSync (public "Example: holiday video card",
+ * video 05d9b91d). Served as a 720p static copy (1.7 MB, fast start) so it plays
+ * straight away instead of streaming the 12 MB original through the app server.
+ */
 export const CARD_EXAMPLE = {
-  src: "/api/storage/objects/videos/05d9b91d-7a8a-4b4a-b13b-a472d9076cca.mp4",
-  poster: "/api/storage/objects/thumbnails/05d9b91d-7a8a-4b4a-b13b-a472d9076cca.jpg",
+  src: "/card-example.mp4",
+  poster: "/card-example.jpg",
 };
 
 /** Vertical example video; loads only when someone presses play. */

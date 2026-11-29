@@ -64,6 +64,14 @@ export function EmailConfirmation({ email, emailSent, onBack, knownPassword, onV
       </> : <>
         <p className="break-words text-sm">Account: <strong>{email}</strong></p>
         <p role="status" className="text-sm text-muted-foreground">{message}</p>
+        {emailSent !== false && (
+          <div className="rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-sm" data-testid="spam-folder-tip">
+            <strong className="text-amber-200">Don&rsquo;t see the email within a minute?</strong>{" "}
+            Check your <strong>Spam</strong> or <strong>Junk</strong> folder (and <strong>Promotions</strong> in Gmail). It comes from
+            notifications@aibeatsync.com with the subject &ldquo;Confirm your AIBeatSync email address&rdquo;. If it&rsquo;s there,
+            mark it <strong>Not spam</strong> so future emails reach your inbox.
+          </div>
+        )}
         <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); mutation.mutate("confirm"); }}>
           {!passwordKnown && <div className="space-y-2">
             <Label htmlFor="confirm-email-password">Account password</Label>

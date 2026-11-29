@@ -13,8 +13,8 @@ export interface RouteSeo {
   imageAlt?: string;
 }
 
-/** A frame from the example video card (1080x1920), public on the site. */
-export const CARD_SHARE_IMAGE = `${SITE_ORIGIN}/api/storage/objects/thumbnails/05d9b91d-7a8a-4b4a-b13b-a472d9076cca.jpg`;
+/** A frame from the example video card (720x1280), a static file on the site. */
+export const CARD_SHARE_IMAGE = `${SITE_ORIGIN}/card-example.jpg`;
 
 export const publicRouteSeo: Record<string, RouteSeo> = {
   "/": {
