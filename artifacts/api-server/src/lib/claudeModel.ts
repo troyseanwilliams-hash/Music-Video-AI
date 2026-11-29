@@ -6,6 +6,16 @@ export const CLAUDE_MODEL = "claude-sonnet-5-5";
 /** Used if the provider doesn't offer CLAUDE_MODEL yet (e.g. a proxy lagging behind). */
 export const CLAUDE_FALLBACK_MODEL = "claude-sonnet-4-5";
 
+/** Claude 5 models reject the temperature setting; older ones accept it. */
+export function supportsTemperature(model: string): boolean {
+  return !/^claude-[a-z]+-5/.test(model);
+}
+
+/** `{ temperature }` for models that take it, otherwise nothing. */
+export function temperatureParam(model: string, temperature: number): { temperature?: number } {
+  return supportsTemperature(model) ? { temperature } : {};
+}
+
 /** True when an Anthropic error means "this model (or a setting for it) isn't available". */
 export function isModelUnavailable(err: unknown): boolean {
   const e = err as { status?: number; message?: string } | null;

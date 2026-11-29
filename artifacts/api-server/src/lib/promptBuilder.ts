@@ -14,7 +14,7 @@ import {
   replaceNamedSubjectWithDescription,
   replaceNamedSubjectWithReference,
 } from "./namedSubject.js";
-import { CLAUDE_MODEL, withModelFallback } from "./claudeModel.js";
+import { CLAUDE_MODEL, temperatureParam, withModelFallback } from "./claudeModel.js";
 
 // ── Shared LLM call ──────────────────────────────────────────────────────────
 
@@ -56,7 +56,7 @@ async function callLLM(system: string, user: string, maxTokens = 700, temperatur
         {
           model,
           max_tokens: maxTokens,
-          temperature: Math.min(temperature, 1),
+          ...temperatureParam(model, Math.min(temperature, 1)),
           system,
           messages: [{ role: "user", content: user }],
         },
@@ -81,7 +81,7 @@ async function callLLM(system: string, user: string, maxTokens = 700, temperatur
           body: JSON.stringify({
             model,
             max_tokens: maxTokens,
-            temperature,
+            ...temperatureParam(model, temperature),
             system,
             messages: [{ role: "user", content: user }],
           }),

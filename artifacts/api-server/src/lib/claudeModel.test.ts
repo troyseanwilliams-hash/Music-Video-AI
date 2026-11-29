@@ -1,9 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { CLAUDE_FALLBACK_MODEL, CLAUDE_MODEL, isModelUnavailable, withModelFallback } from "./claudeModel.js";
+import { CLAUDE_FALLBACK_MODEL, CLAUDE_MODEL, isModelUnavailable, temperatureParam, withModelFallback } from "./claudeModel.js";
 
 describe("Claude model", () => {
   it("defaults to Sonnet 5.5", () => {
     expect(CLAUDE_MODEL).toBe("claude-sonnet-5-5");
+  });
+
+  it("leaves temperature off for Claude 5 models", () => {
+    expect(temperatureParam("claude-sonnet-5-5", 0.9)).toEqual({});
+    expect(temperatureParam("claude-opus-5-5", 0.9)).toEqual({});
+    expect(temperatureParam("claude-sonnet-4-5", 0.9)).toEqual({ temperature: 0.9 });
+    expect(temperatureParam("claude-haiku-4-5-20251001", 0.2)).toEqual({ temperature: 0.2 });
   });
 
   it("falls back only when the model isn't available", async () => {

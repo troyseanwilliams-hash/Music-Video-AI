@@ -4,7 +4,7 @@
 
 import { logger } from "./logger.js";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
-import { CLAUDE_MODEL, withModelFallback } from "./claudeModel.js";
+import { CLAUDE_MODEL, temperatureParam, withModelFallback } from "./claudeModel.js";
 
 export interface LyricsRequest {
   theme: string; // what the song is about
@@ -167,7 +167,7 @@ async function viaAnthropic(req: LyricsRequest): Promise<string> {
     // call per song. Override with LYRICS_ANTHROPIC_MODEL when needed.
     model,
     max_tokens: 8192,
-    temperature: req.existingLyrics?.trim() ? 0.25 : 0.9,
+    ...temperatureParam(model, req.existingLyrics?.trim() ? 0.25 : 0.9),
     system: req.existingLyrics?.trim() ? ENHANCE_SYSTEM_PROMPT : SYSTEM_PROMPT,
     messages: [{ role: "user", content: buildUserPrompt(req) }],
   }));
