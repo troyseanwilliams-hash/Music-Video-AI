@@ -15,7 +15,7 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { FREE_EDITOR_EXPORTS_PER_MONTH, EDITOR_OVERAGE_COST, TRIAL_LYRIC_EXPORTS } from "../lib/editorCost.js";
 import { canUseBrandKit, canUseSubtitles, hasPurchasedTopupCredits } from "../lib/paidCreditEntitlement.js";
-import { HOLIDAY_THEME_IDS, isHolidayMusicPath, TRIAL_HOLIDAY_CARDS, TRIAL_HOLIDAY_THEME } from "../lib/holidayCards.js";
+import { HOLIDAY_CARD_CREDITS, HOLIDAY_THEME_IDS, isHolidayMusicPath } from "../lib/holidayCards.js";
 import { holidayCardsMade } from "./holiday.js";
 import { LYRIC_OVERLAY_COST, LYRIC_ALIGN_COST, TRIAL_FREE_ALIGNS } from "../lib/creditCost.js";
 import { MAX_LYRICS_LENGTH } from "../lib/lyricLimits.js";
@@ -469,22 +469,15 @@ router.post("/studio/render", async (req, res) => {
     return;
   }
 
-  // Holiday cards: trial accounts get one, in the classic theme, with the
-  // "Made with AIBeatSync" mark. Any plan or credit pack: unlimited and clean.
+  // Holiday cards: accounts without a plan or credit pack get their first card
+  // free, then pay HOLIDAY_CARD_CREDITS per card from their credits (welcome
+  // credits included), any theme, with a small "www.aibeatsync.com" tag.
+  // Plans and packs: free and clean.
   let holidayMark = false;
-  if (input.holidayCard) {
-    const paid = await canUseBrandKit(db, userRecord);
-    if (!paid) {
-      if (input.holidayCard.theme !== TRIAL_HOLIDAY_THEME) {
-        res.status(403).json({ error: "This theme comes with any plan or credit pack. The free card uses Classic Christmas.", code: "HOLIDAY_THEME_LOCKED" });
-        return;
-      }
-      if (await holidayCardsMade(req.user.id) >= TRIAL_HOLIDAY_CARDS) {
-        res.status(403).json({ error: "Your free holiday card is used. Pick a plan or credit pack to make more, in every theme and without the mark.", code: "HOLIDAY_LIMIT" });
-        return;
-      }
-      holidayMark = true;
-    }
+  let holidayCharge = false;
+  if (input.holidayCard && !(await canUseBrandKit(db, userRecord))) {
+    holidayMark = true;
+    holidayCharge = (await holidayCardsMade(req.user.id)) > 0;
   }
 
   // Your own watermark comes with any plan or credit pack, not the free trial.
@@ -553,7 +546,26 @@ router.post("/studio/render", async (req, res) => {
         }
     }
 
-    if (!fullAccess) {
+    if (holidayMark && !holidayCharge) {
+      // First holiday card is free; it doesn't use a monthly free export either.
+    } else if (holidayCharge) {
+      // Credit-based holiday card: replaces the monthly free-export rule.
+      chargeAmount = (chargeCredits ? chargeAmount : 0) + HOLIDAY_CARD_CREDITS;
+      chargeCredits = true;
+      const userCredits = await loadCredits();
+      if (userCredits.creditsRemaining < chargeAmount) {
+        rejection = {
+          status: 402,
+          body: {
+            error: `A holiday card uses ${chargeAmount} credits (you have ${userCredits.creditsRemaining}). Add a credit pack or pick a plan to make more.`,
+            code: "INSUFFICIENT_CREDITS",
+            creditsRequired: chargeAmount,
+            creditsRemaining: userCredits.creditsRemaining,
+          },
+        };
+        return null;
+      }
+    } else if (!fullAccess) {
       const monthStart = new Date();
       monthStart.setUTCDate(1);
       monthStart.setUTCHours(0, 0, 0, 0);

@@ -3,8 +3,10 @@
  * own photos, theme cards, an optional AI voice and theme music). No AI video
  * generation, so the only per-card cost is the narration.
  *
- * Trial accounts get one card in the classic theme with the "Made with
- * AIBeatSync" mark. Any plan or credit pack: unlimited cards, every theme, clean.
+ * Accounts without a plan or credit pack get their first card free, then pay
+ * HOLIDAY_CARD_CREDITS per card from their credits (welcome credits count), in any theme,
+ * and the video carries a small "www.aibeatsync.com" tag. Any plan or credit
+ * pack: unlimited cards, every theme, clean.
  * Keep in sync with beatvision lib/holidayCards.ts.
  */
 export const HOLIDAY_THEMES = {
@@ -31,9 +33,10 @@ export const HOLIDAY_THEMES = {
 } as const;
 export type HolidayTheme = keyof typeof HOLIDAY_THEMES;
 export const HOLIDAY_THEME_IDS = Object.keys(HOLIDAY_THEMES) as [HolidayTheme, ...HolidayTheme[]];
-/** The one theme trial accounts can use. */
+/** The default theme. */
 export const TRIAL_HOLIDAY_THEME: HolidayTheme = "classic";
-export const TRIAL_HOLIDAY_CARDS = 1;
+/** Credits per card for accounts without a plan or credit pack (~$0.20). The voice is charged separately. */
+export const HOLIDAY_CARD_CREDITS = 10;
 
 export const holidayMusicPath = (theme: HolidayTheme) => `/objects/holiday-music/${theme}.mp3`;
 export const isHolidayMusicPath = (path: string) =>

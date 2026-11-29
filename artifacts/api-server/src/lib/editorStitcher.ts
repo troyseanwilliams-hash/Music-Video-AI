@@ -773,13 +773,14 @@ export async function stitchEditorTimeline(
       current = await renderBrandWatermarks({ current, dir, width: W, height: H, watermarks: creatorMarks, run });
     }
 
-    // 4. Free-tier watermark (drawtext, bottom-right).
+    // 4. Free-tier site tag (drawtext, bottom-right).
     if (input.watermark) {
       const wm = join(dir, "wm.mp4");
-      const text = "Made with AIBeatSync · aibeatsync.com";
+      // Small site tag (Creator Studio uses it for holiday cards on credits).
+      const text = "www.aibeatsync.com";
       const draw =
-        `drawtext=text='${text}':fontcolor=white@0.85:fontsize=${Math.round(H / 28)}:` +
-        `box=1:boxcolor=black@0.35:boxborderw=8:x=w-text_w-24:y=h-text_h-24`;
+        `drawtext=text='${text}':fontcolor=white@0.75:fontsize=${Math.round(Math.min(W, H) / 40)}:` +
+        `box=1:boxcolor=black@0.3:boxborderw=6:x=w-text_w-20:y=h-text_h-20`;
       await run([
         "-y", "-i", current, "-vf", draw,
         "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-refs", "1", "-bf", "0", "-threads", "2", "-pix_fmt", "yuv420p",

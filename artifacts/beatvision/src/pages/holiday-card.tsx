@@ -20,7 +20,7 @@ import {
   type HolidayTheme,
 } from "@/lib/holidayCards";
 
-interface Status { paid: boolean; made: number; remaining: number | null; themes: { id: HolidayTheme; label: string; locked: boolean }[] }
+interface Status { paid: boolean; made: number; firstFree: boolean; cardCredits: number; nextCardCredits: number; creditsRemaining: number; themes: { id: HolidayTheme; label: string; locked: boolean }[] }
 interface Voice { id: string; label: string; previewPath: string }
 interface Photo { id: string; name: string; objectPath: string; preview: string }
 
@@ -215,16 +215,18 @@ export default function HolidayCard() {
   const withVoice = !!voiceId && chars > 0;
   const voiceCredits = withVoice ? Math.max(NARRATION_CREDITS_PER_1000, Math.ceil(chars / 1000) * NARRATION_CREDITS_PER_1000) : 0;
   const themeLocked = !!status?.themes.find((t) => t.id === theme)?.locked;
-  const usedUp = status ? !status.paid && (status.remaining ?? 0) <= 0 : false;
+  const cardCredits = status && !status.paid ? status.cardCredits : 0;
+  const totalCredits = cardCredits + voiceCredits;
+  const usedUp = status ? !status.paid && status.creditsRemaining < totalCredits : false;
   const problems = useMemo(() => {
     const p: string[] = [];
     if (!photos.length) p.push("Add at least one photo.");
     if (!headline.trim()) p.push("Add a greeting.");
     if (withVoice && chars < HOLIDAY_MESSAGE_MIN) p.push(`A spoken message needs at least ${HOLIDAY_MESSAGE_MIN} characters, or choose No voice.`);
     if (themeLocked) p.push("This theme comes with any plan or credit pack.");
-    if (usedUp) p.push("Your free holiday card is used.");
+    if (usedUp) p.push(`This card needs ${totalCredits} credits and you have ${status?.creditsRemaining ?? 0}.`);
     return p;
-  }, [photos.length, headline, withVoice, chars, themeLocked, usedUp]);
+  }, [photos.length, headline, withVoice, chars, themeLocked, usedUp, totalCredits, status?.creditsRemaining]);
 
   async function create() {
     if (problems.length || busy || uploading) return;
@@ -330,9 +332,7 @@ export default function HolidayCard() {
         <p className="mt-1 text-muted-foreground">Your photos, a festive theme, holiday music and a voice reading your message.</p>
         {status && !status.paid && (
           <p className="mt-3 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm" data-testid="text-holiday-trial">
-            {usedUp
-              ? <>You've made your free card. <Link href="/pricing" className="font-semibold text-primary underline">Pick a plan or credit pack</Link> to make more, in every theme and without the AIBeatSync mark.</>
-              : <>Your free card uses the Classic Christmas theme and carries a small "Made with AIBeatSync" mark. Any plan or credit pack unlocks every theme, unlimited cards and no mark.</>}
+            {status.firstFree ? "Your first card is free. After that, each" : "Each"} card uses {status.nextCardCredits} credits (you have {status.creditsRemaining}), plus the voice if you add one. Make as many as your credits allow, in any theme. Cards carry a small "www.aibeatsync.com" tag; <Link href="/pricing" className="font-semibold text-primary underline">any plan or credit pack</Link> makes unlimited cards with no tag.
           </p>
         )}
       </div>
@@ -481,8 +481,8 @@ export default function HolidayCard() {
             </div>
             <p className="text-[11px] text-muted-foreground" data-testid="text-holiday-cost">
               {withVoice
-                ? `${chars}/${HOLIDAY_MESSAGE_MAX} characters · the voice costs ${voiceCredits} credits${subtitlesAllowed ? " · subtitles included" : ""}. Only the voice uses credits.`
-                : "No voice: your card plays with holiday music only and uses no credits."}
+                ? `${chars}/${HOLIDAY_MESSAGE_MAX} characters · the voice costs ${voiceCredits} credits${subtitlesAllowed ? " · subtitles included" : ""}.${cardCredits ? ` This card uses ${totalCredits} credits in all.` : " Only the voice uses credits."}`
+                : cardCredits ? `No voice: your card plays with holiday music only and uses ${cardCredits} credits.` : "No voice: your card plays with holiday music only and uses no credits."}
             </p>
           </section>
 

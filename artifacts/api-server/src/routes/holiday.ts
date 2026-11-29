@@ -1,9 +1,9 @@
 // Holiday video cards: plan status and the shared theme music.
 import { Router } from "express";
 import { and, eq, ne, sql } from "drizzle-orm";
-import { db, jobsTable, usersTable } from "@workspace/db";
+import { db, jobsTable, lockActiveCredits, usersTable } from "@workspace/db";
 import { canUseBrandKit } from "../lib/paidCreditEntitlement.js";
-import { HOLIDAY_THEMES, HOLIDAY_THEME_IDS, holidayMusicPath, TRIAL_HOLIDAY_CARDS, TRIAL_HOLIDAY_THEME, type HolidayTheme } from "../lib/holidayCards.js";
+import { HOLIDAY_THEMES, HOLIDAY_THEME_IDS, holidayMusicPath, HOLIDAY_CARD_CREDITS, type HolidayTheme } from "../lib/holidayCards.js";
 import { synthesizeMusic } from "../lib/narration.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 
@@ -25,11 +25,16 @@ router.get("/holiday/status", async (req, res) => {
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.user.id)).limit(1);
   const paid = await canUseBrandKit(db, user);
   const made = await holidayCardsMade(req.user.id);
+  // Active balance (expired welcome credits are cleared by the lock).
+  const credits = await db.transaction(async (tx) => (await lockActiveCredits(tx, req.user.id))?.creditsRemaining ?? 0);
   res.json({
     paid,
     made,
-    remaining: paid ? null : Math.max(0, TRIAL_HOLIDAY_CARDS - made),
-    themes: HOLIDAY_THEME_IDS.map((id) => ({ id, label: HOLIDAY_THEMES[id].label, locked: !paid && id !== TRIAL_HOLIDAY_THEME })),
+    firstFree: !paid && made === 0,
+    cardCredits: paid || made === 0 ? 0 : HOLIDAY_CARD_CREDITS,
+    nextCardCredits: paid ? 0 : HOLIDAY_CARD_CREDITS,
+    creditsRemaining: credits,
+    themes: HOLIDAY_THEME_IDS.map((id) => ({ id, label: HOLIDAY_THEMES[id].label, locked: false })),
   });
 });
 
