@@ -1,7 +1,8 @@
 import { Resend } from "resend";
 import twilio from "twilio";
 import { logger } from "./logger.js";
-import { adminEmailHtml, detailRow, escapeHtml, unsubscribeUrl, unsubscribeHeaders } from "./emailTemplates.js";
+import { adminEmailHtml, ctaButton, detailRow, detailTable, emailShell, escapeHtml, unsubscribeUrl, unsubscribeHeaders } from "./emailTemplates.js";
+import { giftCredits, giftLabel, type GiftMeta } from "./giftPlans.js";
 import { WELCOME_CREDITS, WELCOME_OFFER_COPY } from "./welcomeOffer.js";
 
 function getSmsClient(): ReturnType<typeof twilio> | null {
@@ -283,13 +284,13 @@ export function sendWelcomeEmail(user: { id: string; email?: string | null; name
 // Notify admin(s) when money is spent (subscription payment or credit top-up).
 export function notifyPayment(p: {
   email?: string | null;
-  kind: "subscription" | "topup";
+  kind: "subscription" | "topup" | "gift";
   amountUsd?: number | null;
   detail?: string | null;
 }): void {
   const adminEmail = process.env.NOTIFY_EMAIL || process.env.ADMIN_EMAIL;
   const amount = p.amountUsd != null ? `$${p.amountUsd.toFixed(2)}` : "—";
-  const kindLabel = p.kind === "subscription" ? "Subscription payment" : "Credit top-up";
+  const kindLabel = p.kind === "subscription" ? "Subscription payment" : p.kind === "gift" ? "Gift plan" : "Credit top-up";
   const resend = getResend();
   if (resend && adminEmail) {
     resend.emails
@@ -343,4 +344,58 @@ export function notifyFeatureRequest(p: { email?: string | null; feature: string
       .then(() => logger.info({ feature: p.feature }, "Feature-request email sent"))
       .catch((err: unknown) => logger.error({ err }, "Failed to send feature-request email"));
   }
+}
+
+/**
+ * Gift plan emails: the code to the buyer and, when they gave an address, the
+ * gift itself to the recipient. Returns whether every email was sent.
+ */
+export async function sendGiftEmails(p: { buyerEmail: string | null; gift: GiftMeta; appUrl: string }): Promise<boolean> {
+  const resend = getResend();
+  if (!resend) return false;
+  const { gift } = p;
+  const label = giftLabel(gift.plan, gift.months);
+  const credits = giftCredits(gift.plan, gift.months).toLocaleString("en-US");
+  const redeemUrl = `${p.appUrl}/gift?code=${encodeURIComponent(gift.code)}`;
+  const codeBox = `<div style="text-align:center;margin:20px 0"><span style="display:inline-block;font-family:monospace;font-size:22px;font-weight:700;letter-spacing:2px;padding:14px 22px;border:2px dashed #a855f7;border-radius:12px">${escapeHtml(gift.code)}</span></div>`;
+  const note = gift.message
+    ? `<p style="font-size:15px;line-height:1.6;white-space:pre-wrap;border-left:3px solid #a855f7;padding-left:12px;color:#333">${escapeHtml(gift.message)}</p>`
+    : "";
+  const what = `${label}: ${credits} credits for AI videos, narration, images, music and video cards, with no charge later.`;
+  const sends: Promise<unknown>[] = [];
+  if (p.buyerEmail) {
+    sends.push(resend.emails.send({
+      from: "AIBeatSync <notifications@aibeatsync.com>",
+      to: p.buyerEmail,
+      subject: `Your AIBeatSync gift code (${label})`,
+      html: emailShell(
+        `<h1 style="font-size:22px;margin:0 0 12px">Thanks for your gift!</h1>` +
+        `<p style="font-size:15px;line-height:1.6">Here's the code for <strong>${escapeHtml(label)}</strong>. ` +
+        (gift.recipientEmail
+          ? `We've also emailed it to ${escapeHtml(gift.recipientEmail)}.`
+          : "Pass it on however you like: in a card, a text or a video card.") + `</p>` +
+        codeBox +
+        detailTable(detailRow("Gift", escapeHtml(what)) + detailRow("Redeem at", escapeHtml(`${p.appUrl}/gift`))),
+      ),
+    }));
+  }
+  if (gift.recipientEmail) {
+    const from = gift.fromName ? escapeHtml(gift.fromName) : "Someone";
+    sends.push(resend.emails.send({
+      from: "AIBeatSync <notifications@aibeatsync.com>",
+      to: gift.recipientEmail,
+      ...(p.buyerEmail ? { replyTo: p.buyerEmail } : {}),
+      subject: `${gift.fromName ? gift.fromName.slice(0, 60) : "Someone"} sent you an AIBeatSync gift 🎁`,
+      html: emailShell(
+        `<h1 style="font-size:22px;margin:0 0 12px">${from} sent you a gift 🎁</h1>` +
+        `<p style="font-size:15px;line-height:1.6">You've been given <strong>${escapeHtml(label)}</strong>: ${credits} credits to turn ideas, photos and music into videos.</p>` +
+        note + codeBox + ctaButton(redeemUrl, "Redeem your gift"),
+        { footerNote: "Create a free account (or sign in) and enter the code. Nothing to pay, now or later." },
+      ),
+    }));
+  }
+  const results = await Promise.allSettled(sends);
+  const ok = results.every((r) => r.status === "fulfilled" && !(r.value as { error?: unknown })?.error);
+  if (!ok) logger.error({ results: results.map((r) => r.status) }, "Some gift emails failed");
+  return ok;
 }

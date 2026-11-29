@@ -29,7 +29,9 @@ export default function Redeem() {
     if (value.length < 2) return;
     setResult({ state: "working" });
     try {
-      const res = await fetch("/api/promo/redeem", {
+      // Gift plan codes (GIFT-XXXX-XXXX-XXXX) work here too.
+      const isGift = value.replace(/[^A-Z0-9]/g, "").startsWith("GIFT");
+      const res = await fetch(isGift ? "/api/gifts/redeem" : "/api/promo/redeem", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -38,6 +40,10 @@ export default function Redeem() {
       const data = await res.json();
       if (!res.ok) {
         setResult({ state: "error", message: data.error || "That code couldn't be redeemed." });
+        return;
+      }
+      if (isGift) {
+        setResult({ state: "success", message: `${data.label} is on your account: ${Number(data.credits).toLocaleString()} credits.`, trialEndsAt: data.until });
         return;
       }
       setResult({ state: "success", message: data.message || "Your free time has been added.", trialEndsAt: data.trialEndsAt });

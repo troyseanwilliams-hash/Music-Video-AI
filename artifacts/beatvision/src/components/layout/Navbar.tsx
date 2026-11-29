@@ -44,7 +44,7 @@ export function Navbar() {
     { href: "/editor", label: "Creator Studio", desc: "Your footage, presenter layouts, captions", icon: Video },
     { href: "/generate", label: "Song or Story Video", desc: "AI visuals from a song or a script", icon: Wand2 },
     { href: "/podcast", label: "Podcast Clips", desc: "Captioned clips from an episode", icon: Mic2 },
-    { href: "/holiday-card", label: "Holiday Video Cards", desc: "Your photos as a narrated holiday card", icon: Gift },
+    { href: "/holiday-card", label: "Video Cards", desc: "Holiday, birthday and Valentine's cards from your photos", icon: Gift },
     { href: "/soundtracks", label: "Music", desc: "Generate songs and instrumentals", icon: Music2 },
     { href: "/images", label: "Images", desc: "AI images for scenes and thumbnails", icon: ImageIcon },
   ];
@@ -201,6 +201,12 @@ export function Navbar() {
                     )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
+                      <Link href="/gift" className="cursor-pointer flex items-center" data-testid="nav-gift">
+                        <Gift className="mr-2 h-4 w-4 text-primary" />
+                        <span>Gift a plan</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
                       <Link href="/partners" className="cursor-pointer flex items-center" data-testid="nav-partners">
                         <Youtube className="mr-2 h-4 w-4 text-red-500" />
                         <span>YouTube Partners</span>
@@ -262,7 +268,7 @@ export function Navbar() {
           <nav aria-label="Mobile" className="container mx-auto px-4 py-3 flex flex-col gap-1">
             {[
               { title: "Create", links: createLinks },
-              { title: "Your account", links: [...topBarLinks, ...(isAuthenticated ? accountLinks.filter((l) => l.href !== "/gallery") : []), { href: "/partners", label: "YouTube Partners", icon: Youtube }] },
+              { title: "Your account", links: [...topBarLinks, ...(isAuthenticated ? accountLinks.filter((l) => l.href !== "/gallery") : []), { href: "/gift", label: "Gift a plan", icon: Gift }, { href: "/partners", label: "YouTube Partners", icon: Youtube }] },
             ].map((group) => (
               <div key={group.title} className="flex flex-col gap-1">
                 <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">

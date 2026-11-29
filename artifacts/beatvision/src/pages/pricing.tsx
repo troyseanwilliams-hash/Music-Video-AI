@@ -408,6 +408,9 @@ export default function Pricing() {
           Subscribe for credits that refresh every billing cycle, or buy a one-time pack that never expires.
           Credits cover music, images, narration and AI video.
         </p>
+        <p className="mt-2 text-sm">
+          <Link href="/gift" className="font-semibold text-primary underline" data-testid="link-pricing-gift">🎁 Gift a plan to a creator</Link>
+        </p>
         <div className="mx-auto mt-3 flex max-w-md items-start gap-2 rounded-2xl border border-primary/40 bg-primary/10 px-4 py-2 text-left text-sm font-medium sm:max-w-2xl" data-testid="text-free-offer">
           <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
           <span className="min-w-0">

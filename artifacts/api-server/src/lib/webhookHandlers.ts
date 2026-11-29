@@ -16,7 +16,8 @@ import {
   getSuiteWebhookSecret,
 } from "./suiteStripeClient.js";
 import { logger } from "./logger.js";
-import { notifyPayment } from "./notifications.js";
+import { notifyPayment, sendGiftEmails } from "./notifications.js";
+import { giftLabel, parseGiftMeta } from "./giftPlans.js";
 import {
   enqueueSuiteOutboxEvent,
   parseAipodCredits,
@@ -775,6 +776,12 @@ export async function handleCheckoutCompleted(
 ): Promise<void> {
   if (session.mode !== "payment") return;
 
+  // Gift plans grant nothing at purchase: email the code (once) and stop.
+  if (parseGiftMeta(session.metadata)) {
+    await handleGiftPurchased(session, stripeOverride);
+    return;
+  }
+
   const customerId =
     typeof session.customer === "string"
       ? session.customer
@@ -825,6 +832,27 @@ export async function handleCheckoutCompleted(
     kind: "topup",
     amountUsd: (fullSession.amount_total ?? 0) / 100,
     detail: `${totalCredits} credits`,
+  });
+}
+
+/** Emails a paid gift's code to the buyer (and recipient). Safe to replay. */
+async function handleGiftPurchased(session: Stripe.Checkout.Session, stripeOverride?: Stripe): Promise<void> {
+  if (session.payment_status !== "paid") return;
+  const piId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+  if (!piId) return;
+  const stripe = stripeOverride ?? (await getUncachableStripeClient());
+  const pi = await stripe.paymentIntents.retrieve(piId);
+  const gift = parseGiftMeta(pi.metadata);
+  if (!gift || pi.metadata["giftEmailed"] === "1") return;
+  const buyerEmail = session.customer_details?.email ?? session.customer_email ?? null;
+  const appUrl = process.env.APP_URL || "https://aibeatsync.com";
+  const sent = await sendGiftEmails({ buyerEmail, gift, appUrl });
+  if (sent) await stripe.paymentIntents.update(piId, { metadata: { giftEmailed: "1" } });
+  notifyPayment({
+    email: buyerEmail,
+    kind: "gift",
+    amountUsd: (session.amount_total ?? 0) / 100,
+    detail: `${giftLabel(gift.plan, gift.months)}${gift.recipientEmail ? ` for ${gift.recipientEmail}` : ""}`,
   });
 }
 

@@ -66,6 +66,10 @@ export interface AnalyticsEventMap {
   gallery_images_uploaded: { count: number };
   partner_application_sent: { subscribers: string };
   partner_channel_clicked: { channel: string };
+  gift_page_opened: { from: string };
+  gift_checkout_started: { plan: string; months: number };
+  gift_purchased: { plan: string; months: number };
+  gift_redeemed: { label: string };
   export_completed: { export_type: "montage" };
   export_downloaded: { export_type: "video" | "soundtrack" | "podcast" };
   soundtrack_sent_to_video: { destination: "generate" | "montage" };

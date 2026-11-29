@@ -12,6 +12,7 @@ import { db, pool, usersTable, creditsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import { startMediaRetentionSweep } from "./lib/mediaRetention.js";
+import { startGiftExpirySweep } from "./lib/giftRedeem.js";
 
 async function fixAdminCredits(): Promise<void> {
   const email = process.env.ADMIN_EMAIL?.toLowerCase().trim();
@@ -46,6 +47,7 @@ const runProcessor =
   process.env.RUN_JOB_PROCESSOR === "true";
 let shuttingDown = false;
 const stopMediaRetentionSweep = startMediaRetentionSweep();
+const stopGiftExpirySweep = startGiftExpirySweep();
 
 const server = app.listen(port, (err) => {
   if (err) {
@@ -173,6 +175,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
     server.closeIdleConnections?.();
   });
   stopMediaRetentionSweep();
+  stopGiftExpirySweep();
   const stopProcessor = runProcessor
     ? stopJobProcessor(boundedTimeout)
     : Promise.resolve({ drained: true, activeJobIds: [] as string[] });
