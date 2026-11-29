@@ -14,6 +14,26 @@ export const MONTAGE_MAX_RESOLUTION = "1080p";
 /** Only implemented, shipped functionality belongs here. Do not add backdated entries. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-28-narration-subtitles-brand",
+    date: "November 28, 2026",
+    isoDate: "2026-11-28",
+    title: "Narration, timed subtitles, cards and your own brand",
+    summary:
+      "Creator Studio can now narrate your video, caption it in time with the voice, add designed cards, and stamp your channel's watermark. Story videos on the Generate page get the same subtitles.",
+    items: [
+      { heading: "AI narration and voiceover", body: "Open the Audio tab and write a script with one of 38 AI voices, or record or upload your own voice. Choose where it starts and how long it plays. Other audio is lowered while it speaks, or muted if you prefer." },
+      { heading: "Subtitles timed to the voice", body: "Tick Add subtitles timed to the voice before creating a narration. Each line appears as it is spoken, in the preview and the export, and moves with the clip. Story videos on Generate get them too. Starter, Pro and Studio plans." },
+      { heading: "Title and info cards", body: "In the Overlay tab, add title, data, big-number, name-bar and credit cards. Pick a colour set or your own colours, preview them, and place them at the playhead." },
+      { heading: "Your watermark", body: "Stamp your channel name or logo in any corner, at the size and strength you choose. It shows in the preview and on every frame of the export. Any plan or credit pack." },
+      { heading: "Brand kit", body: "Save your watermark, card colours and default narrator voice to your account so every new project starts with them. Any plan or credit pack." },
+    ],
+    links: [
+      { label: "Open Creator Studio", href: "/editor" },
+      { label: "Make a narrated story video", href: "/generate?guide=narration" },
+      { label: "See plans", href: "/pricing" },
+    ],
+  },
+  {
     id: "2026-11-09-montage-commentary",
     date: "November 9, 2026",
     isoDate: "2026-11-09",

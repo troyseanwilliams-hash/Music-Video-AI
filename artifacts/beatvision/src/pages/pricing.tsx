@@ -627,6 +627,14 @@ export default function Pricing() {
                   </li>
                   <li className="flex items-start gap-2">
                     <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                    <span>38 narration voices, with subtitles timed to the voice</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                    <span>Your own watermark and brand kit</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
                     <span>Clean, watermark-free 1080p exports</span>
                   </li>
                   <li className="flex items-start gap-2">
@@ -676,7 +684,7 @@ export default function Pricing() {
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">One-time</p>
             <h2 id="packs-heading" className="mt-1 text-2xl font-bold mb-2">Credit packs</h2>
             <p className="text-muted-foreground">
-              Pay once, no subscription. A pack unlocks the full site while you have pack credits; they never expire and stack with any plan.
+              Pay once, no subscription. A pack unlocks the full site while you have pack credits, including your own watermark and brand kit; they never expire and stack with any plan.
             </p>
             <div className="mx-auto mt-4 flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-medium sm:inline-flex sm:rounded-full">
               <span className="text-primary font-semibold">15% off your first pack</span>

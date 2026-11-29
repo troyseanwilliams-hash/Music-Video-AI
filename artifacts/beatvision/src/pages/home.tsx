@@ -14,6 +14,7 @@ import {
   Download,
   Sparkles,
   CheckCircle2,
+  BadgeCheck,
 } from "lucide-react";
 import { AuroraBackground } from "@/components/AuroraBackground";
 import { useSEO } from "@/hooks/useSEO";
@@ -65,6 +66,30 @@ const STEPS = [
   { title: "Export and post", desc: "Vertical or widescreen, up to 1080p, ready for TikTok, Reels, Shorts and YouTube.", icon: Download },
 ] as const;
 
+// New Creator Studio tools (November 2026). Keep plan notes in sync with the pricing page.
+const STUDIO_NEW = [
+  {
+    title: "AI narration in 38 voices",
+    desc: "Type a script and pick a voice, or record or upload your own voiceover. The music lowers while it speaks.",
+    icon: Mic2,
+  },
+  {
+    title: "Subtitles timed to the voice",
+    desc: "Each line appears as the narrator says it, in Creator Studio and in story videos. Starter, Pro and Studio plans.",
+    icon: ScrollText,
+  },
+  {
+    title: "Title and info cards",
+    desc: "Title, data, big-number, name-bar and credit cards in your colours, placed right on the timeline.",
+    icon: Palette,
+  },
+  {
+    title: "Your watermark and brand kit",
+    desc: "Stamp your channel name or logo on every video and save your colours and voice. Any plan or credit pack.",
+    icon: BadgeCheck,
+  },
+] as const;
+
 const GALLERY = ["/sample1.mp4", "/sample2.mp4", "/sample3.mp4"] as const;
 
 const FAQ = [
@@ -83,6 +108,10 @@ const FAQ = [
   {
     q: "Can I put myself on screen?",
     a: "Yes. Add your recording in Creator Studio and pick a presenter layout: a corner circle, a corner window, split screen, or stacked for Shorts.",
+  },
+  {
+    q: "Can I add narration and subtitles?",
+    a: "Yes. Write a script and pick one of 38 AI voices, or record your own voiceover. On Starter, Pro and Studio plans, subtitles are timed to the voice automatically.",
   },
   {
     q: "Which formats can I export?",
@@ -250,6 +279,33 @@ export default function Home() {
               <div className="absolute inset-6 rounded-xl border border-white/10 bg-black/30" />
               <div className="absolute bottom-4 left-6 right-24 h-6 rounded-md bg-black/60" />
               <div className="absolute bottom-4 right-4 h-24 w-24 rounded-full border-2 border-white/80 bg-gradient-to-br from-white/30 to-white/5" />
+            </div>
+          </div>
+        </section>
+
+        {/* New: narration, subtitles, cards and brand */}
+        <section className="border-b border-white/5 bg-black py-14 md:py-20" data-testid="section-studio-new">
+          <div className="container mx-auto max-w-5xl px-4">
+            <div className="mb-8 text-center">
+              <span className="mb-3 inline-block rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary">New in Creator Studio</span>
+              <h2 className="mb-2 text-3xl font-extrabold tracking-tight md:text-4xl">Narrate it, caption it, brand it</h2>
+              <p className="mx-auto max-w-2xl text-white/65">Everything a faceless or story channel needs, in one editor.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {STUDIO_NEW.map((f) => (
+                <div key={f.title} className="flex gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                  <f.icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                  <div>
+                    <h3 className="mb-1 font-semibold">{f.title}</h3>
+                    <p className="text-sm text-white/65">{f.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-8 text-center">
+              <Link href={studioHref} onClick={() => trackCTA("studio_new", "open_editor", "Try the new tools")} data-testid="link-studio-new-try">
+                <Button className="rounded-full bg-white text-black hover:bg-white/90">Try the new tools <ArrowRight className="ml-1 h-4 w-4" /></Button>
+              </Link>
             </div>
           </div>
         </section>

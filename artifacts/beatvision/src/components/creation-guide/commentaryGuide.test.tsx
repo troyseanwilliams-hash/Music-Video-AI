@@ -43,9 +43,9 @@ describe("commentary guide content", () => {
     expect(walkthrough).not.toContain("main video is never changed");
   });
   it("has a single dated release that links to real routes", () => {
-    expect(RELEASE_NOTES).toHaveLength(1);
-    expect(RELEASE_NOTES[0].date).toBe("November 9, 2026");
-    for (const l of RELEASE_NOTES[0].links) expect(l.href).toMatch(/^\/(editor|tutorial\/script-to-video)/);
+    const commentary = RELEASE_NOTES.find((n) => n.id === "2026-11-09-montage-commentary")!;
+    expect(commentary.date).toBe("November 9, 2026");
+    for (const l of commentary.links) expect(l.href).toMatch(/^\/(editor|tutorial\/script-to-video)/);
   });
 });
 

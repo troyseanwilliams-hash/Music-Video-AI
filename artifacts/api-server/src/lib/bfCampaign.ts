@@ -20,12 +20,14 @@ export function bfVariantFor(subscriptionStatus: string | null | undefined): BfV
 export function bfSubject(variant: BfVariant): string {
   return variant === "offer"
     ? "Black Friday: 40% off + make YouTube-style videos with a presenter"
-    : "New in AIBeatSync: presenter layouts, narration and your own watermark";
+    : "New in AIBeatSync: presenter layouts, narration with subtitles, and your own watermark";
 }
 
 const FEATURES: [string, string][] = [
-  ["Narration and voiceover:", "add an AI narrator or record your own voice right on the timeline"],
-  ["Your own watermark:", "stamp your channel name or logo on every frame"],
+  ["AI narration in 38 voices:", "type a script and pick a voice, or record your own, right on the timeline"],
+  ["Subtitles timed to the voice:", "each line appears as it is spoken (Starter, Pro and Studio plans)"],
+  ["Title and info cards:", "title, data, big-number and name-bar cards in your colours"],
+  ["Your watermark and brand kit:", "stamp your channel name or logo on every frame and save your look"],
   ["Smarter prompts:", "describe your idea and AI writes a detailed scene plan for you"],
   ["Smoother AI video:", "scenes now move naturally from the images you approve"],
   ["More videos per credit:", "our value engine is now the default"],
