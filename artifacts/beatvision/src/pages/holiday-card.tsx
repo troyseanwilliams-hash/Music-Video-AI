@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Gift, ImagePlus, Loader2, Lock, Play, Pause, Sparkles, X } from "lucide-react";
+import { Gift, ImagePlus, Images, Loader2, Lock, Play, Pause, Sparkles, Wand2, X } from "lucide-react";
+import { GENERATED_IMAGE_CREDITS_PER_VISUAL } from "@/lib/creditPricing";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useSEO } from "@/hooks/useSEO";
@@ -79,6 +80,11 @@ export default function HolidayCard() {
   const [previewing, setPreviewing] = useState(false);
   const previewRef = useRef<HTMLAudioElement | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [source, setSource] = useState<"upload" | "ai" | "library">("upload");
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiCount, setAiCount] = useState(2);
+  const [aiBusy, setAiBusy] = useState<string | null>(null);
+  const [library, setLibrary] = useState<{ id: string; objectPath: string }[] | null>(null);
   const editedHeadline = useRef(false);
   const editedClosing = useRef(false);
 
@@ -107,7 +113,6 @@ export default function HolidayCard() {
 
   async function addPhotos(files: FileList | null) {
     const list = Array.from(files ?? []).filter((f) => /^image\/(png|jpeg|webp)$/.test(f.type));
-    const room = HOLIDAY_MAX_PHOTOS - photos.length;
     if (!list.length) return;
     if (list.length > room) toast({ title: `Up to ${HOLIDAY_MAX_PHOTOS} photos`, description: `Only the first ${Math.max(0, room)} were added.` });
     for (const file of list.slice(0, Math.max(0, room))) {
@@ -120,6 +125,56 @@ export default function HolidayCard() {
       } finally {
         setUploading((n) => n - 1);
       }
+    }
+  }
+
+  const room = HOLIDAY_MAX_PHOTOS - photos.length;
+  const addAsset = (objectPath: string, name: string) =>
+    setPhotos((p) => (p.length >= HOLIDAY_MAX_PHOTOS || p.some((x) => x.objectPath === objectPath) ? p : [...p, { id: crypto.randomUUID(), name, objectPath, preview: storageUrl(objectPath) }]));
+
+  async function openLibrary() {
+    setSource("library");
+    if (library) return;
+    try {
+      const d = await fetch("/api/image-assets?limit=60", { credentials: "include" }).then((r) => r.json());
+      setLibrary(Array.isArray(d.assets) ? d.assets.map((a: { id: string; objectPath: string }) => ({ id: a.id, objectPath: a.objectPath })) : []);
+    } catch {
+      setLibrary([]);
+    }
+  }
+
+  async function createImages() {
+    const count = Math.min(aiCount, room);
+    if (!aiPrompt.trim() || count < 1 || aiBusy) return;
+    setAiBusy("Starting…");
+    try {
+      const res = await fetch("/api/image-packs", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: aiPrompt.trim(), style: "realistic", imageCount: count, aspectRatio: portrait ? "9:16" : "16:9" }),
+      });
+      const job = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(job?.error || "Images could not be started.");
+      const deadline = Date.now() + 8 * 60_000;
+      let status = job.status as string;
+      while (status !== "ready" && status !== "failed" && Date.now() < deadline) {
+        setAiBusy(status === "pending_approval" ? "Waiting for a quick review…" : "Creating your images…");
+        await new Promise((r) => setTimeout(r, 3000));
+        const poll = await fetch(`/api/jobs/${job.id}`, { credentials: "include" }).then((r) => r.json()).catch(() => null);
+        status = poll?.status ?? poll?.job?.status ?? status;
+      }
+      if (status !== "ready") throw new Error(status === "failed" ? "The images could not be made. Any credits for them are refunded." : "Your images are still being made. They will appear under From my images when ready.");
+      const d = await fetch(`/api/image-assets?jobId=${job.id}`, { credentials: "include" }).then((r) => r.json());
+      const made = (Array.isArray(d.assets) ? d.assets : []) as { objectPath: string }[];
+      made.forEach((a, i) => addAsset(a.objectPath, `AI image ${i + 1}`));
+      setLibrary(null);
+      trackEvent("holiday_card_images", { count: made.length });
+      toast({ title: `${made.length} image${made.length === 1 ? "" : "s"} added`, description: "They're also saved in your Images library." });
+    } catch (err) {
+      toast({ title: "Images not created", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
+    } finally {
+      setAiBusy(null);
     }
   }
 
@@ -305,9 +360,57 @@ export default function HolidayCard() {
                 </button>
               )}
             </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant={source === "upload" ? "default" : "outline"} onClick={() => { setSource("upload"); fileRef.current?.click(); }} disabled={room <= 0} data-testid="button-holiday-source-upload">
+                <ImagePlus className="mr-1 h-3.5 w-3.5" /> Upload your photos
+              </Button>
+              <Button type="button" size="sm" variant={source === "ai" ? "default" : "outline"} onClick={() => setSource("ai")} disabled={room <= 0} data-testid="button-holiday-source-ai">
+                <Wand2 className="mr-1 h-3.5 w-3.5" /> Create with AI
+              </Button>
+              <Button type="button" size="sm" variant={source === "library" ? "default" : "outline"} onClick={() => void openLibrary()} disabled={room <= 0} data-testid="button-holiday-source-library">
+                <Images className="mr-1 h-3.5 w-3.5" /> From my images
+              </Button>
+            </div>
+            {source === "ai" && (
+              <div className="mt-3 space-y-2 rounded-lg border border-border/60 p-3" data-testid="panel-holiday-ai">
+                <Textarea value={aiPrompt} rows={2} maxLength={500} onChange={(e) => setAiPrompt(e.target.value)}
+                  placeholder="A golden retriever in a Santa hat by a glowing Christmas tree, cozy living room"
+                  data-testid="input-holiday-ai-prompt" />
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <label className="flex items-center gap-1">Images
+                    <select value={aiCount} onChange={(e) => setAiCount(Number(e.target.value))} className="h-8 rounded-md border border-border/60 bg-background px-2" data-testid="select-holiday-ai-count">
+                      {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </label>
+                  <Button type="button" size="sm" onClick={() => void createImages()} disabled={!aiPrompt.trim() || !!aiBusy || room <= 0} data-testid="button-holiday-ai-create">
+                    {aiBusy ? <><Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> {aiBusy}</> : <>Create images · {Math.min(aiCount, Math.max(room, 0)) * GENERATED_IMAGE_CREDITS_PER_VISUAL} credits</>}
+                  </Button>
+                </div>
+                <p className="text-[11px] text-muted-foreground">Describe a festive scene. Don't name real people; AI images are made-up scenes, not photos of your family.</p>
+              </div>
+            )}
+            {source === "library" && (
+              <div className="mt-3 rounded-lg border border-border/60 p-3" data-testid="panel-holiday-library">
+                {!library ? <Loader2 className="h-4 w-4 animate-spin" /> : library.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">No images yet. Create some with AI or upload your photos.</p>
+                ) : (
+                  <div className="grid max-h-64 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-6">
+                    {library.map((a) => {
+                      const picked = photos.some((p) => p.objectPath === a.objectPath);
+                      return (
+                        <button key={a.id} type="button" onClick={() => addAsset(a.objectPath, "My image")} disabled={picked || room <= 0}
+                          className={`relative aspect-square overflow-hidden rounded-md border ${picked ? "border-primary opacity-50" : "border-border/60"}`}>
+                          <img src={storageUrl(a.objectPath)} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
             <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden"
               onChange={(e) => { const f = e.target.files; void addPhotos(f).finally(() => { if (fileRef.current) fileRef.current.value = ""; }); }} />
-            <p className="mt-1 text-[11px] text-muted-foreground">Use photos you took or have permission to use. They play in order.</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Use photos you took or have permission to use. Pictures play in the order shown.</p>
           </section>
 
           <section className="space-y-3">
