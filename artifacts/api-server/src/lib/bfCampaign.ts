@@ -1,5 +1,5 @@
-// Black Friday 2026, Email 1. Two versions: free and trial users get the
-// BLACKFRIDAY40 offer; paying subscribers (who can't use a new-subscription
+// Cyber Monday 2026, Email 1. Two versions: free and trial users get the
+// CYBERMONDAY40 offer; paying subscribers (who can't use a new-subscription
 // code) get the feature news without it. Every email carries a one-click
 // unsubscribe link and the business mailing address (CAN-SPAM).
 import { escapeHtml } from "./emailTemplates.js";
@@ -7,8 +7,8 @@ import { escapeHtml } from "./emailTemplates.js";
 export const BF_CAMPAIGN_ID = "bf2026-email1";
 export const BF_FROM = "Your friends at AIBeatSync <notifications@aibeatsync.com>";
 export const BF_MAILING_ADDRESS = "AIBeatSync · 945 Ironwood Dr · Carmel, IN 46033";
-/** The offer ends Tue Dec 1, 2026, 11:59 pm Eastern (Stripe code expires then too). */
-export const BF_ENDS_AT = new Date("2026-12-02T04:59:59Z");
+/** The offer ends Wed Dec 2, 2026, 11:59 pm Eastern (Stripe code expires then too). */
+export const BF_ENDS_AT = new Date("2026-12-03T04:59:59Z");
 
 export type BfVariant = "offer" | "subscriber";
 
@@ -19,7 +19,7 @@ export function bfVariantFor(subscriptionStatus: string | null | undefined): BfV
 
 export function bfSubject(variant: BfVariant): string {
   return variant === "offer"
-    ? "Black Friday: 40% off + make YouTube-style videos with a presenter"
+    ? "Cyber Monday: 40% off + make YouTube-style videos with a presenter"
     : "New in AIBeatSync: presenter layouts, narration with subtitles, and your own watermark";
 }
 
@@ -35,17 +35,17 @@ const FEATURES: [string, string][] = [
 ];
 
 export function bfLink(variant: BfVariant): string {
-  return `https://aibeatsync.com/editor?utm_source=email&utm_medium=email&utm_campaign=bf2026&utm_content=email1_${variant}`;
+  return `https://aibeatsync.com/editor?utm_source=email&utm_medium=email&utm_campaign=cybermonday2026&utm_content=email1_${variant}`;
 }
 
 export function bfEmailHtml(opts: { variant: BfVariant; unsubUrl: string; firstName?: string | null }): string {
   const name = opts.firstName?.trim() ? escapeHtml(opts.firstName.trim().slice(0, 40)) : "there";
   const li = ([b, t]: [string, string]) => `<li style="margin:0 0 8px"><strong>${b}</strong> ${t}</li>`;
   const offer = opts.variant === "offer"
-    ? `<div style="margin:20px 0;padding:16px 18px;border-radius:12px;background:#1f1a33;border:1px solid #4b3a8a"><strong style="color:#fff">Black Friday: 40% off your first 3 months of any plan.</strong> Use code <strong style="color:#c9b6ff;letter-spacing:1px">BLACKFRIDAY40</strong> at checkout, through Tuesday, Dec 1.</div>`
+    ? `<div style="margin:20px 0;padding:16px 18px;border-radius:12px;background:#1f1a33;border:1px solid #4b3a8a"><strong style="color:#fff">Cyber Monday: 40% off your first 3 months of any plan.</strong> Use code <strong style="color:#c9b6ff;letter-spacing:1px">CYBERMONDAY40</strong> at checkout, through Wednesday, Dec 2.</div>`
     : `<div style="margin:20px 0;padding:16px 18px;border-radius:12px;background:#1f1a33;border:1px solid #4b3a8a"><strong style="color:#fff">Thanks for being a subscriber.</strong> Everything above is already in your plan. Open Creator Studio and try it.</div>`;
   const preview = opts.variant === "offer"
-    ? "Presenter layouts, narration, your own watermark. 40% off through Tuesday."
+    ? "Presenter layouts, narration with subtitles, your own watermark. 40% off through Wednesday."
     : "Presenter layouts, narration and your own watermark are in your plan now.";
   return `<!doctype html><html><body style="margin:0;background:#0b0b10;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#e8e8ef">
 <div style="display:none;max-height:0;overflow:hidden">${preview}</div>
@@ -75,7 +75,7 @@ export function bfEmailText(variant: BfVariant, unsubUrl: string): string {
     ...FEATURES.map(([b, t]) => `- ${b} ${t}`),
     "",
     variant === "offer"
-      ? "Black Friday: 40% off your first 3 months of any plan. Use code BLACKFRIDAY40 at checkout, through Tuesday, Dec 1."
+      ? "Cyber Monday: 40% off your first 3 months of any plan. Use code CYBERMONDAY40 at checkout, through Wednesday, Dec 2."
       : "Thanks for being a subscriber. Everything above is already in your plan.",
     "",
     `Make your first presenter video: ${bfLink(variant)}`,

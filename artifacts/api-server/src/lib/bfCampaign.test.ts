@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { BF_MAILING_ADDRESS, bfEmailHtml, bfEmailText, bfSubject, bfVariantFor } from "./bfCampaign.js";
 
-describe("Black Friday email", () => {
+describe("Cyber Monday email", () => {
   it("gives paying subscribers the news without a new-customer code", () => {
     expect(bfVariantFor("active")).toBe("subscriber");
     expect(bfVariantFor("past_due")).toBe("subscriber");
     for (const s of ["none", "trial", "trialing", "cancelled", null]) expect(bfVariantFor(s)).toBe("offer");
-    expect(bfEmailHtml({ variant: "subscriber", unsubUrl: "u" })).not.toContain("BLACKFRIDAY40");
-    expect(bfEmailHtml({ variant: "offer", unsubUrl: "u" })).toContain("BLACKFRIDAY40");
+    expect(bfEmailHtml({ variant: "subscriber", unsubUrl: "u" })).not.toContain("CYBERMONDAY40");
+    expect(bfEmailHtml({ variant: "offer", unsubUrl: "u" })).toContain("CYBERMONDAY40");
     expect(bfSubject("offer")).toContain("40%");
     expect(bfSubject("subscriber")).not.toContain("40%");
   });
