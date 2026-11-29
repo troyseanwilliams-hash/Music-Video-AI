@@ -59,8 +59,8 @@ function useImage(src: string | null): HTMLImageElement | null {
   return img;
 }
 
-function CardPreview({ theme, kind, headline, sub, portrait, bg = "glow", photo = null, scale = 0.25, className = "w-full rounded-lg border border-border/60", testId }: {
-  theme: HolidayTheme; kind: "intro" | "outro"; headline: string; sub: string; portrait: boolean;
+function CardPreview({ theme, kind, headline, sub, portrait, site = false, bg = "glow", photo = null, scale = 0.25, className = "w-full rounded-lg border border-border/60", testId }: {
+  theme: HolidayTheme; kind: "intro" | "outro"; headline: string; sub: string; portrait: boolean; site?: boolean;
   bg?: CardBackground; photo?: HTMLImageElement | null; scale?: number; className?: string; testId?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -72,8 +72,8 @@ function CardPreview({ theme, kind, headline, sub, portrait, bg = "glow", photo 
     canvas.width = W * scale;
     canvas.height = H * scale;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    drawHolidayCard(ctx, theme, kind, { headline, sub }, W, H, bg, photo);
-  }, [theme, kind, headline, sub, portrait, bg, photo, scale]);
+    drawHolidayCard(ctx, theme, kind, { headline, sub, site }, W, H, bg, photo);
+  }, [theme, kind, headline, sub, site, portrait, bg, photo, scale]);
   return <canvas ref={ref} className={className} data-testid={testId ?? `preview-holiday-${kind}`} />;
 }
 
@@ -124,6 +124,8 @@ export default function HolidayCard() {
   const [pickedLine, setPickedLine] = useState<GreetingLine | null>(null);
   const generatedMessage = useRef("");
 
+  // Cards made without a plan or credit pack show "aibeatsync.com" on the final card.
+  const siteTag = !!status && !status.paid;
   const subtitlesAllowed = !!user && (user.isAdmin || user.subscriptionStatus === "active");
 
   useEffect(() => {
@@ -274,7 +276,7 @@ export default function HolidayCard() {
       const sub = from.trim() ? `from ${from.trim()}` : "";
       const [introPath, outroPath] = await Promise.all([
         renderHolidayCardFile(theme, "intro", { headline: headline.trim(), sub }, portrait, background, bgPhoto).then(uploadFile),
-        renderHolidayCardFile(theme, "outro", { headline: closing.trim() || HOLIDAY_LOOKS[theme].closing, sub: from.trim() ? `Love, ${from.trim()}` : "" }, portrait, background, bgPhoto).then(uploadFile),
+        renderHolidayCardFile(theme, "outro", { headline: closing.trim() || HOLIDAY_LOOKS[theme].closing, sub: from.trim() ? `Love, ${from.trim()}` : "", site: siteTag }, portrait, background, bgPhoto).then(uploadFile),
       ]);
 
       let voice: { objectPath: string; sec: number; captions?: { s: number; e: number; t: string }[]; captionsOn?: boolean } | null = null;
@@ -376,7 +378,7 @@ export default function HolidayCard() {
         <p className="mt-1 text-muted-foreground">Holidays, birthdays and Valentine's Day: your photos, a theme with its own music, and a voice reading your message.</p>
         {status && !status.paid && (
           <p className="mt-3 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm" data-testid="text-holiday-trial">
-            {status.firstFree ? "Your first card is free. After that, each" : "Each"} card uses {status.nextCardCredits} credits (you have {status.creditsRemaining}), plus the voice if you add one. Make as many as your credits allow, in any theme. Cards carry a small "www.aibeatsync.com" tag; <Link href="/pricing" className="font-semibold text-primary underline">any plan or credit pack</Link> makes unlimited cards with no tag.
+            {status.firstFree ? "Your first card is free. After that, each" : "Each"} card uses {status.nextCardCredits} credits (you have {status.creditsRemaining}), plus the voice if you add one. Make as many as your credits allow, in any theme. The closing card shows a small &ldquo;aibeatsync.com&rdquo;; <Link href="/pricing" className="font-semibold text-primary underline">any plan or credit pack</Link> makes unlimited cards without it.
           </p>
         )}
       </div>
@@ -602,7 +604,7 @@ export default function HolidayCard() {
           <h2 className="text-sm font-semibold">Preview</h2>
           <CardPreview theme={theme} kind="intro" headline={headline || HOLIDAY_LOOKS[theme].headline} sub={from.trim() ? `from ${from.trim()}` : ""} portrait={portrait} bg={background} photo={bgPhoto} />
           <p className="text-center text-[11px] text-muted-foreground">Your photos play here, with music{withVoice || (recordMode && ownTake) ? " and your message" : ""}.</p>
-          <CardPreview theme={theme} kind="outro" headline={closing || HOLIDAY_LOOKS[theme].closing} sub={from.trim() ? `Love, ${from.trim()}` : ""} portrait={portrait} bg={background} photo={bgPhoto} />
+          <CardPreview theme={theme} kind="outro" headline={closing || HOLIDAY_LOOKS[theme].closing} sub={from.trim() ? `Love, ${from.trim()}` : ""} site={siteTag} portrait={portrait} bg={background} photo={bgPhoto} />
         </aside>
       </div>
     </div>

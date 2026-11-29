@@ -474,8 +474,8 @@ router.post("/studio/render", async (req, res) => {
 
   // Holiday cards: accounts without a plan or credit pack get their first card
   // free, then pay HOLIDAY_CARD_CREDITS per card from their credits (welcome
-  // credits included), any theme, with a small "www.aibeatsync.com" tag.
-  // Plans and packs: free and clean.
+  // credits included), any theme. The site name sits on the final card only
+  // (drawn by the page); nothing is burned over the video. Plans and packs: free.
   let holidayMark = false;
   let holidayCharge = false;
   if (input.holidayCard && !(await canUseBrandKit(db, userRecord))) {
@@ -640,7 +640,7 @@ router.post("/studio/render", async (req, res) => {
       orientation: input.orientation,
       // Free-tier Remix exports carry the "Made with AIBeatSync" watermark; only
       // Pro/Studio (and admins) render clean. Same rule as the video generator.
-      watermark: watermarkEditor || holidayMark,
+      watermark: watermarkEditor,
       chargeCredits,
       chargeAmount,
       lyricsText: input.lyricsText?.trim() || null,

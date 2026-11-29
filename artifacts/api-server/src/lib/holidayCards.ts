@@ -5,8 +5,8 @@
  *
  * Accounts without a plan or credit pack get their first card free, then pay
  * HOLIDAY_CARD_CREDITS per card from their credits (welcome credits count), in any theme,
- * and the video carries a small "www.aibeatsync.com" tag. Any plan or credit
- * pack: unlimited cards, every theme, clean.
+ * and the final card shows a small "aibeatsync.com" (nothing over the video).
+ * Any plan or credit pack: unlimited cards, every theme, clean.
  * Keep in sync with beatvision lib/holidayCards.ts.
  */
 export const HOLIDAY_THEMES = {

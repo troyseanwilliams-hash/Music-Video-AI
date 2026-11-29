@@ -251,7 +251,7 @@ function drawBackground(
 /** Draws the title (kind "intro") or closing card for a theme and background. */
 export function drawHolidayCard(
   ctx: CanvasRenderingContext2D, theme: HolidayTheme, kind: "intro" | "outro",
-  lines: { headline: string; sub: string }, W: number, H: number,
+  lines: { headline: string; sub: string; site?: boolean }, W: number, H: number,
   bg: CardBackground = "glow", photo?: CanvasImageSource | null,
 ) {
   const look = HOLIDAY_LOOKS[theme];
@@ -279,10 +279,19 @@ export function drawHolidayCard(
     fitFont(ctx, lines.sub, "italic", serif, Math.round(unit * 0.055), maxW);
     ctx.fillText(lines.sub, W / 2, H * 0.45 + unit * 0.17);
   }
+  // Cards made without a plan: a small site name on the final card only.
+  if (lines.site) {
+    ctx.save();
+    ctx.globalAlpha = 0.7;
+    ctx.fillStyle = look.text;
+    ctx.font = `${Math.round(unit * 0.03)}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
+    ctx.fillText("aibeatsync.com", W / 2, H - m - unit * 0.05);
+    ctx.restore();
+  }
 }
 
 export async function renderHolidayCardFile(
-  theme: HolidayTheme, kind: "intro" | "outro", lines: { headline: string; sub: string }, portrait: boolean,
+  theme: HolidayTheme, kind: "intro" | "outro", lines: { headline: string; sub: string; site?: boolean }, portrait: boolean,
   bg: CardBackground = "glow", photo?: CanvasImageSource | null,
 ): Promise<File> {
   const { W, H } = holidayFrame(portrait);
