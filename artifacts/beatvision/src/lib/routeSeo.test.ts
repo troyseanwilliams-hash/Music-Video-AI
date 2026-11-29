@@ -37,3 +37,18 @@ describe("route SEO", () => {
     }
   });
 });
+describe("route link-preview images", () => {
+  it("gives the card page its own preview image and keeps the default elsewhere", () => {
+    const shell = `<head><title>Home</title><meta property="og:image" content="https://aibeatsync.com/opengraph.jpg" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="720" />
+    <meta property="og:image:alt" content="Default" /><meta name="twitter:image" content="https://aibeatsync.com/opengraph.jpg" /></head>`;
+    const card = renderRouteHtml(shell, publicRouteSeo["/holiday-card"]);
+    expect(card).toContain(publicRouteSeo["/holiday-card"].image);
+    expect(card).not.toContain("opengraph.jpg");
+    expect(card).not.toContain("og:image:width");
+    const pricing = renderRouteHtml(shell, publicRouteSeo["/pricing"]);
+    expect(pricing).toContain("opengraph.jpg");
+    expect(pricing).toContain("og:image:width");
+  });
+});

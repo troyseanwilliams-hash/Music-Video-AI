@@ -27,7 +27,7 @@ type SignupValidationCategory =
   | "password_too_short";
 
 export default function Register() {
-  const { register } = useAuth();
+  const { register, login } = useAuth();
   const [location, setLocation] = useLocation();
   const authLocation =
     location.includes("?")
@@ -106,7 +106,8 @@ export default function Register() {
       setIsSuccess(true);
       metaCompleteRegistration();
       setEmailSent(result.emailSent);
-      setPassword("");
+      // The password stays in memory only until the email code is confirmed,
+      // so the person isn't asked to type it twice more.
       setConfirmPassword("");
     } catch (err) {
       if (isAuthTransportError(err)) {
@@ -125,6 +126,13 @@ export default function Register() {
   if (emailSent !== null) return <EmailConfirmation
     email={email.trim()}
     emailSent={emailSent}
+    knownPassword={password}
+    onVerified={async () => {
+      const result = await login(email.trim(), password);
+      setPassword("");
+      if (result.requiresEmailVerification || result.requiresTwoFactor) throw new Error("Sign in to continue");
+      setLocation(authIntent.returnTo);
+    }}
     onBack={() => setLocation(buildAuthUrl("/login", authIntent))}
   />;
 

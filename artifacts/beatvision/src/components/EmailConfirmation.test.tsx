@@ -46,3 +46,15 @@ it("keeps incorrect-code errors visible and returns to sign-in only after confir
   await act(async () => host.querySelector("button")!.click());
   expect(back).toHaveBeenCalledOnce();
 });
+it("skips the password field when it's already known and signs the person in after the code", async () => {
+  const onVerified = vi.fn(async () => {});
+  await act(async () => root.render(<QueryClientProvider client={client}><EmailConfirmation email="fixture@example.invalid" emailSent knownPassword="secret-pass" onBack={back} onVerified={onVerified} /></QueryClientProvider>));
+  expect(host.querySelector('input[type="password"]')).toBeNull();
+  const codeInput = host.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]')!;
+  expect(codeInput).toBeTruthy();
+  api.mockResolvedValueOnce({ verified: true });
+  await submit();
+  expect(api).toHaveBeenCalledWith(expect.objectContaining({ action: "confirm", password: "secret-pass" }), expect.anything());
+  expect(onVerified).toHaveBeenCalledOnce();
+  expect(back).not.toHaveBeenCalled();
+});

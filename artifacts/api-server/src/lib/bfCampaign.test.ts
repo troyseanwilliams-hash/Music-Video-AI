@@ -37,3 +37,17 @@ describe("holiday cards in the email", () => {
     expect(text("offer", "u")).toContain("Your first card is free.");
   });
 });
+
+describe("BF email reflects the current card features", () => {
+  it("mentions recording your own voice, the new occasions, and no outdated mark wording", () => {
+    for (const variant of ["offer", "subscriber"] as const) {
+      const html = bfEmailHtml({ variant, unsubUrl: "u" });
+      const text = bfEmailText(variant, "u");
+      for (const body of [html, text]) {
+        expect(body).toContain("record your own voice");
+        expect(body).toMatch(/birthdays or Valentine/);
+        expect(body).not.toContain("AIBeatSync mark");
+      }
+    }
+  });
+});

@@ -85,8 +85,8 @@ export default function Login() {
     try {
       const result = await login(email, password, requiresTwoFactor ? code : undefined);
       if (result.requiresEmailVerification) {
+        // Keep the password in memory so confirming the code signs them in.
         setRequiresEmailVerification(true);
-        setPassword("");
         return;
       }
       if (result.requiresTwoFactor) {
@@ -107,6 +107,14 @@ export default function Login() {
 
   if (requiresEmailVerification) return <EmailConfirmation
     email={email.trim()}
+    knownPassword={password}
+    onVerified={async () => {
+      const result = await login(email, password);
+      if (result.requiresTwoFactor) { setRequiresEmailVerification(false); setRequiresTwoFactor(true); return; }
+      setPassword("");
+      if (result.requiresEmailVerification) throw new Error("Sign in to continue");
+      setLocation(authIntent.returnTo);
+    }}
     onBack={() => { setRequiresEmailVerification(false); setPassword(""); setCode(""); setError(null); }}
   />;
 

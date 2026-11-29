@@ -6,8 +6,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MailCheck, Loader2 } from "lucide-react";
 
-export function EmailConfirmation({ email, emailSent, onBack }: { email: string; emailSent?: boolean; onBack: () => void }) {
-  const [password, setPassword] = useState("");
+/**
+ * knownPassword: the password the person just typed (sign-up or sign-in), so
+ * they aren't asked for it again. onVerified: after the code is accepted, sign
+ * them in and carry on; if that fails they fall back to the sign-in button.
+ */
+export function EmailConfirmation({ email, emailSent, onBack, knownPassword, onVerified }: {
+  email: string; emailSent?: boolean; onBack: () => void;
+  knownPassword?: string; onVerified?: () => Promise<void>;
+}) {
+  const [password, setPassword] = useState(knownPassword ?? "");
+  const passwordKnown = !!knownPassword;
+  const [signingIn, setSigningIn] = useState(false);
+  const [signInFailed, setSignInFailed] = useState(false);
   const [code, setCode] = useState("");
   const [verified, setVerified] = useState(false);
   const [cooldown, setCooldown] = useState(emailSent === undefined ? 0 : 60);
@@ -24,7 +35,13 @@ export function EmailConfirmation({ email, emailSent, onBack }: { email: string;
     mutationFn: (action: EmailConfirmationInput["action"]) => confirmAccountEmail({ action, email, password, ...(action === "confirm" ? { code } : {}) }, { credentials: "include" }),
     onSuccess: (result) => {
       if (result.verified) {
-        setVerified(true); setPassword(""); setCode("");
+        setVerified(true); setCode("");
+        if (onVerified) {
+          setSigningIn(true);
+          onVerified().catch(() => setSignInFailed(true)).finally(() => { setSigningIn(false); setPassword(""); });
+        } else {
+          setPassword("");
+        }
       } else {
         setCooldown(60);
         setMessage(result.emailSent ? "A new code was sent. Only the newest code will work." : "We couldn’t send the email. Wait one minute and try again. If this continues, contact support.");
@@ -36,16 +53,22 @@ export function EmailConfirmation({ email, emailSent, onBack }: { email: string;
       <MailCheck className="h-9 w-9 text-primary" />
       <h1 className="text-2xl font-bold">{verified ? "Email confirmed" : "Confirm your email"}</h1>
       {verified ? <>
-        <p>Your email address is confirmed. Sign in to start using your account.</p>
-        <Button onClick={onBack}>Continue to sign in</Button>
+        {signingIn ? (
+          <p className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Signing you in…</p>
+        ) : onVerified && !signInFailed ? (
+          <p>You're all set. Taking you back…</p>
+        ) : <>
+          <p>Your email address is confirmed. Sign in to start using your account.</p>
+          <Button onClick={onBack}>Continue to sign in</Button>
+        </>}
       </> : <>
         <p className="break-words text-sm">Account: <strong>{email}</strong></p>
         <p role="status" className="text-sm text-muted-foreground">{message}</p>
         <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); mutation.mutate("confirm"); }}>
-          <div className="space-y-2">
+          {!passwordKnown && <div className="space-y-2">
             <Label htmlFor="confirm-email-password">Account password</Label>
             <Input id="confirm-email-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={1024} required />
-          </div>
+          </div>}
           <div className="space-y-2">
             <Label htmlFor="confirm-email-code">8-digit email code</Label>
             <Input id="confirm-email-code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{8}" maxLength={8} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} required />
@@ -58,7 +81,7 @@ export function EmailConfirmation({ email, emailSent, onBack }: { email: string;
           <Button className="w-full" variant="outline" type="button" disabled={mutation.isPending || cooldown > 0 || !password} onClick={() => mutation.mutate("resend")}>
             {cooldown > 0 ? `Resend available in ${cooldown}s` : "Resend confirmation code"}
           </Button>
-          <p className="text-xs text-muted-foreground">Enter your account password to resend a code. You can return to this step by signing in again. If you entered the wrong email, go back and sign up with the correct address.</p>
+          <p className="text-xs text-muted-foreground">{passwordKnown ? "" : "Enter your account password to resend a code. "}You can return to this step by signing in again. If you entered the wrong email, go back and sign up with the correct address.</p>
         </form>
         <Button variant="link" className="px-0" disabled={mutation.isPending} onClick={onBack}>Back to sign in</Button>
       </>}

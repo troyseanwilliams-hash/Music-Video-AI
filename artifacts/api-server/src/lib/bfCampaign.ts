@@ -35,7 +35,12 @@ const FEATURES: [string, string][] = [
 ];
 
 const holidayNote = (variant: BfVariant) =>
-  variant === "offer" ? "Your first card is free." : "Make as many as you like with your plan, in every theme.";
+  variant === "offer"
+    ? "Your first card is free. After that each card is 10 credits, and new accounts start with 150 free credits."
+    : "Make as many as you like with your plan, in every theme.";
+
+/** What a card is, in one paragraph (shared by the HTML and text versions). */
+const HOLIDAY_PITCH = "Add a few family photos (or let AI create them), pick a theme (Christmas, Hanukkah, New Year, birthdays or Valentine's Day) and a background, then choose one of our ready-made messages, funny or heartfelt, or write your own. A warm AI voice reads it over festive music, or record your own voice right in your browser and we'll add captions of what you say. It's ready to text or post to family and friends in minutes.";
 
 export function bfHolidayLink(variant: BfVariant): string {
   return `https://aibeatsync.com/holiday-card?utm_source=email&utm_medium=email&utm_campaign=cybermonday2026&utm_content=email1_holiday_${variant}`;
@@ -52,11 +57,11 @@ export function bfEmailHtml(opts: { variant: BfVariant; unsubUrl: string; firstN
   const name = opts.firstName?.trim() ? escapeHtml(opts.firstName.trim().slice(0, 40)) : "there";
   const li = ([b, t]: [string, string]) => `<li style="margin:0 0 8px"><strong>${b}</strong> ${t}</li>`;
   const offer = opts.variant === "offer"
-    ? `<div style="margin:20px 0;padding:16px 18px;border-radius:12px;background:#1f1a33;border:1px solid #4b3a8a"><strong style="color:#fff">Cyber Monday: 40% off your first 3 months of any plan.</strong> Unlock every card theme, unlimited cards without the AIBeatSync mark, and everything else. Use code <strong style="color:#c9b6ff;letter-spacing:1px">CYBERMONDAY40</strong> at checkout, through Wednesday, Dec 2.</div>`
+    ? `<div style="margin:20px 0;padding:16px 18px;border-radius:12px;background:#1f1a33;border:1px solid #4b3a8a"><strong style="color:#fff">Cyber Monday: 40% off your first 3 months of any plan.</strong> Plans include unlimited cards with no aibeatsync.com tag, plus everything below. Use code <strong style="color:#c9b6ff;letter-spacing:1px">CYBERMONDAY40</strong> at checkout, through Wednesday, Dec 2.</div>`
     : `<div style="margin:20px 0;padding:16px 18px;border-radius:12px;background:#1f1a33;border:1px solid #4b3a8a"><strong style="color:#fff">Thanks for being a subscriber.</strong> Holiday cards in every theme, and everything below, are already in your plan.</div>`;
   const preview = opts.variant === "offer"
-    ? "Add family photos, write a message, pick a voice. Your first holiday card is free, and plans are 40% off through Wednesday."
-    : "Add family photos, write a message, pick a voice. Make as many holiday cards as you like with your plan.";
+    ? "Add family photos, write a message, then pick a voice or record your own. Your first card is free, and plans are 40% off through Wednesday."
+    : "Add family photos, write a message, then pick a voice or record your own. Make as many cards as you like with your plan.";
   return `<!doctype html><html><body style="margin:0;background:#0b0b10;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#e8e8ef">
 <div style="display:none;max-height:0;overflow:hidden">${preview}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0b10"><tr><td align="center" style="padding:24px 12px">
@@ -67,7 +72,7 @@ export function bfEmailHtml(opts: { variant: BfVariant; unsubUrl: string; firstN
 <p style="margin:0 0 14px">Hi ${name},</p>
 <p style="margin:0 0 14px">This year, send a card that talks. <strong style="color:#fff">AIBeatSync now makes holiday video cards.</strong></p>
 <a href="${bfHolidayLink(opts.variant)}" style="display:block;margin:0 0 14px"><img src="${BF_HOLIDAY_IMAGE}" width="504" alt="A holiday video card: a Merry Christmas title, family photos by the tree, and a closing message" style="display:block;width:100%;max-width:504px;height:auto;border-radius:12px;border:1px solid #7a1020"></a>
-<p style="margin:0 0 14px">Add a few family photos (or let AI create them), pick a festive theme, and choose one of our ready-made messages, funny or heartfelt, or write your own. A natural voice reads it over holiday music, with subtitles, ready to text or post to family and friends in minutes.</p>
+<p style="margin:0 0 14px">${HOLIDAY_PITCH}</p>
 <p style="margin:0 0 14px">${holidayNote(opts.variant)}</p>
 <p style="margin:20px 0;text-align:center"><a href="${bfHolidayLink(opts.variant)}" style="display:inline-block;background:#b3122b;background:linear-gradient(90deg,#b3122b,#7a1020);color:#fff;text-decoration:none;font-weight:700;padding:14px 26px;border-radius:999px">Make your holiday card &rarr;</a></p>
 ${offer}
@@ -86,13 +91,13 @@ export function bfEmailText(variant: BfVariant, unsubUrl: string): string {
   return [
     "This year, send a card that talks. AIBeatSync now makes holiday video cards.",
     "",
-    "Add a few family photos (or let AI create them), pick a festive theme, and choose one of our ready-made messages, funny or heartfelt, or write your own. A natural voice reads it over holiday music, with subtitles.",
+    HOLIDAY_PITCH,
     "",
     holidayNote(variant),
     `Make your holiday card: ${bfHolidayLink(variant)}`,
     "",
     variant === "offer"
-      ? "Cyber Monday: 40% off your first 3 months of any plan. Unlock every card theme and unlimited cards without the AIBeatSync mark. Use code CYBERMONDAY40 at checkout, through Wednesday, Dec 2."
+      ? "Cyber Monday: 40% off your first 3 months of any plan. Plans include unlimited cards with no aibeatsync.com tag, plus everything else. Use code CYBERMONDAY40 at checkout, through Wednesday, Dec 2."
       : "Thanks for being a subscriber. Holiday cards in every theme are already in your plan.",
     "",
     "Also new: videos with a presenter. Drop in a recording of yourself and pick a layout.",

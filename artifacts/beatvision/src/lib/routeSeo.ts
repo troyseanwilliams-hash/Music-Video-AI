@@ -8,7 +8,13 @@ export interface RouteSeo {
   description: string;
   path: string;
   noindex?: boolean;
+  /** Link-preview image (absolute URL); defaults to SHARE_IMAGE. */
+  image?: string;
+  imageAlt?: string;
 }
+
+/** A frame from the example video card (1080x1920), public on the site. */
+export const CARD_SHARE_IMAGE = `${SITE_ORIGIN}/api/storage/objects/thumbnails/05d9b91d-7a8a-4b4a-b13b-a472d9076cca.jpg`;
 
 export const publicRouteSeo: Record<string, RouteSeo> = {
   "/": {
@@ -30,6 +36,18 @@ export const publicRouteSeo: Record<string, RouteSeo> = {
     path: "/generate",
     title: "AI Music Video Generator | AIBeatSync",
     description: "Upload a track and create a music video with AIBeatSync. Build visual scenes from your ideas, explore styles and sync your video to the sound of your music.",
+  },
+  "/holiday-card": {
+    path: "/holiday-card",
+    title: "Holiday, Birthday & Valentine's Video Cards | AIBeatSync",
+    description: "Turn your photos into a narrated video card in minutes, for the holidays, birthdays or Valentine's Day. Pick a theme, write a message, choose a voice or record your own. Your first card is free.",
+    image: CARD_SHARE_IMAGE,
+    imageAlt: "A video card: family photos with a Merry Christmas title and a narrated message",
+  },
+  "/gift": {
+    path: "/gift",
+    title: "Gift an AIBeatSync Plan | AIBeatSync",
+    description: "Give a creator 1, 3 or 12 months of AIBeatSync Starter or Pro. One payment, a gift code by email, and nothing renews.",
   },
   "/pricing": {
     path: "/pricing",
@@ -140,11 +158,11 @@ export function applyRouteSeo(seo: RouteSeo, doc: Document = document): void {
   upsertMeta("property", "og:title", seo.title);
   upsertMeta("property", "og:description", seo.description);
   upsertMeta("property", "og:url", canonical);
-  upsertMeta("property", "og:image", SHARE_IMAGE);
+  upsertMeta("property", "og:image", seo.image ?? SHARE_IMAGE);
   upsertMeta("property", "og:type", "website");
   upsertMeta("name", "twitter:title", seo.title);
   upsertMeta("name", "twitter:description", seo.description);
-  upsertMeta("name", "twitter:image", SHARE_IMAGE);
+  upsertMeta("name", "twitter:image", seo.image ?? SHARE_IMAGE);
   upsertMeta("name", "twitter:card", "summary_large_image");
 }
 
@@ -160,5 +178,10 @@ export function renderRouteHtml(html: string, seo: RouteSeo): string {
     .replace(/(<meta property="og:title" content=")[^"]*(")/, `$1${escape(seo.title)}$2`)
     .replace(/(<meta property="og:description" content=")[^"]*(")/, `$1${escape(seo.description)}$2`)
     .replace(/(<meta name="twitter:title" content=")[^"]*(")/, `$1${escape(seo.title)}$2`)
-    .replace(/(<meta name="twitter:description" content=")[^"]*(")/, `$1${escape(seo.description)}$2`);
+    .replace(/(<meta name="twitter:description" content=")[^"]*(")/, `$1${escape(seo.description)}$2`)
+    .replace(/(<meta property="og:image" content=")[^"]*(")/, `$1${escape(seo.image ?? SHARE_IMAGE)}$2`)
+    .replace(/(<meta name="twitter:image" content=")[^"]*(")/, `$1${escape(seo.image ?? SHARE_IMAGE)}$2`)
+    // A route's own image has its own size; drop the default image's dimensions.
+    .replace(/\s*<meta property="og:image:(?:width|height)" content="[^"]*" \/>/g, seo.image ? "" : "$&")
+    .replace(/(<meta (?:property="og:image:alt"|name="twitter:image:alt") content=")[^"]*(")/g, (m, a, b) => seo.imageAlt ? `${a}${escape(seo.imageAlt)}${b}` : m);
 }
