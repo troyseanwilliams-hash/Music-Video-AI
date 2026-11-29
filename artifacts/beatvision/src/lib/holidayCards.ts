@@ -29,6 +29,10 @@ export const HOLIDAY_LOOKS: Record<HolidayTheme, HolidayLook> = {
 export const HOLIDAY_THEME_IDS = Object.keys(HOLIDAY_LOOKS) as HolidayTheme[];
 
 export const HOLIDAY_MESSAGE_MIN = 40;
+/** Credits for using your own recorded voice (mirrors api-server lib/holidayCards.ts). */
+export const HOLIDAY_RECORDED_VOICE_CREDITS = 5;
+/** Longest voice recording, in seconds. */
+export const HOLIDAY_RECORDING_MAX_SEC = 90;
 export const HOLIDAY_MESSAGE_MAX = 600;
 export const HOLIDAY_MAX_PHOTOS = 12;
 export const INTRO_SEC = 4;
@@ -67,27 +71,29 @@ function fitFont(ctx: CanvasRenderingContext2D, text: string, style: string, fam
   return size;
 }
 
-/** Draws the title (kind "intro") or closing card for a theme. */
-export function drawHolidayCard(
-  ctx: CanvasRenderingContext2D, theme: HolidayTheme, kind: "intro" | "outro",
-  lines: { headline: string; sub: string }, W: number, H: number,
-) {
-  const look = HOLIDAY_LOOKS[theme];
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, look.bg[0]);
-  g.addColorStop(1, look.bg[1]);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
+/** Background styles a card can use; each takes its colours from the theme. */
+export type CardBackground = "glow" | "bokeh" | "plaid" | "night" | "photo";
+export const CARD_BACKGROUNDS: { id: CardBackground; label: string }[] = [
+  { id: "glow", label: "Classic glow" },
+  { id: "bokeh", label: "Bokeh lights" },
+  { id: "plaid", label: "Plaid" },
+  { id: "night", label: "Snowy night" },
+  { id: "photo", label: "Your photo" },
+];
 
-  const rand = seeded(kind === "intro" ? 7 : 13);
+function sparkleColor(look: HolidayLook, i: number): string {
+  return look.sparkle === "lights" ? [look.accent, "#ff6b5a", "#7ee08a", "#ffd76a"][i % 4]!
+    : look.sparkle === "confetti" ? ["#ffd23f", "#ff5d8f", "#3ec1d3", "#7ee08a", "#ffffff"][i % 5]!
+    : look.sparkle === "hearts" ? (i % 3 ? "#ffc2d1" : "#ffffff")
+    : "#ffffff";
+}
+
+function drawSparkles(ctx: CanvasRenderingContext2D, look: HolidayLook, rand: () => number, W: number, H: number, count: number) {
   const unit = Math.min(W, H);
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < count; i++) {
     const x = rand() * W, y = rand() * H, r = (0.002 + rand() * 0.006) * unit;
     ctx.globalAlpha = 0.25 + rand() * 0.55;
-    ctx.fillStyle = look.sparkle === "lights" ? [look.accent, "#ff6b5a", "#7ee08a", "#ffd76a"][i % 4]!
-      : look.sparkle === "confetti" ? ["#ffd23f", "#ff5d8f", "#3ec1d3", "#7ee08a", "#ffffff"][i % 5]!
-      : look.sparkle === "hearts" ? (i % 3 ? "#ffc2d1" : "#ffffff")
-      : "#ffffff";
+    ctx.fillStyle = sparkleColor(look, i);
     ctx.beginPath();
     if (look.sparkle === "confetti") {
       // Little tilted paper strips.
@@ -115,6 +121,142 @@ export function drawHolidayCard(
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+}
+
+function fillGradient(ctx: CanvasRenderingContext2D, top: string, bottom: string, W: number, H: number) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, top);
+  g.addColorStop(1, bottom);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawBackground(
+  ctx: CanvasRenderingContext2D, look: HolidayLook, bg: CardBackground, kind: "intro" | "outro",
+  W: number, H: number, photo?: CanvasImageSource | null,
+) {
+  const rand = seeded(kind === "intro" ? 7 : 13);
+  const unit = Math.min(W, H);
+  if (bg === "bokeh") {
+    fillGradient(ctx, look.bg[1], "#05030a", W, H);
+    // Big soft out-of-focus lights.
+    for (let i = 0; i < 34; i++) {
+      const x = rand() * W, y = rand() * H, r = (0.04 + rand() * 0.12) * unit;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const c = i % 3 === 0 ? look.accent : sparkleColor(look, i);
+      g.addColorStop(0, c);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = 0.18 + rand() * 0.3;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (bg === "plaid") {
+    ctx.fillStyle = look.bg[1];
+    ctx.fillRect(0, 0, W, H);
+    const band = unit * 0.16;
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = look.bg[0];
+    for (let x = -band / 2; x < W; x += band * 2) ctx.fillRect(x, 0, band, H);
+    for (let y = -band / 2; y < H; y += band * 2) ctx.fillRect(0, y, W, band);
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = look.accent;
+    const line = Math.max(2, unit * 0.006);
+    for (let x = band / 2; x < W; x += band * 2) ctx.fillRect(x - line / 2, 0, line, H);
+    for (let y = band / 2; y < H; y += band * 2) ctx.fillRect(0, y - line / 2, W, line);
+    ctx.globalAlpha = 1;
+  } else if (bg === "night") {
+    fillGradient(ctx, "#0b1530", look.bg[1], W, H);
+    // Stars, a moon and snowy hills.
+    for (let i = 0; i < 120; i++) {
+      ctx.globalAlpha = 0.3 + rand() * 0.6;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(rand() * W, rand() * H * 0.6, (0.001 + rand() * 0.003) * unit, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 0.9;
+    const moon = ctx.createRadialGradient(W * 0.78, H * 0.16, 0, W * 0.78, H * 0.16, unit * 0.16);
+    moon.addColorStop(0, "#fffbe8");
+    moon.addColorStop(0.45, "#fff3c4");
+    moon.addColorStop(0.5, "rgba(255,243,196,0.25)");
+    moon.addColorStop(1, "rgba(255,243,196,0)");
+    ctx.fillStyle = moon;
+    ctx.beginPath();
+    ctx.arc(W * 0.78, H * 0.16, unit * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    const hills: [number, string][] = [[0.78, "#c9d6ea"], [0.86, "#e4ecf7"], [0.93, "#ffffff"]];
+    for (const [level, color] of hills) {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      const bumps = 4;
+      ctx.lineTo(0, H * level);
+      for (let b = 0; b < bumps; b++) {
+        const x0 = (W / bumps) * b, x1 = (W / bumps) * (b + 1);
+        ctx.quadraticCurveTo((x0 + x1) / 2, H * level - unit * (0.04 + rand() * 0.06), x1, H * level);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Falling snow.
+    for (let i = 0; i < 80; i++) {
+      ctx.globalAlpha = 0.5 + rand() * 0.5;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(rand() * W, rand() * H, (0.002 + rand() * 0.005) * unit, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (bg === "photo" && photo) {
+    // Cover-fit the photo, blurred by drawing it tiny and scaling it back up.
+    const iw = (photo as { width: number }).width || 1, ih = (photo as { height: number }).height || 1;
+    const small = document.createElement("canvas");
+    small.width = Math.max(8, Math.round(W / 28));
+    small.height = Math.max(8, Math.round(H / 28));
+    const sctx = small.getContext("2d");
+    if (sctx) {
+      const scale = Math.max(small.width / iw, small.height / ih);
+      sctx.drawImage(photo, (small.width - iw * scale) / 2, (small.height - ih * scale) / 2, iw * scale, ih * scale);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(small, 0, 0, W, H);
+    }
+    ctx.globalAlpha = 0.55;
+    fillGradient(ctx, look.bg[0], look.bg[1], W, H);
+    ctx.globalAlpha = 1;
+    drawSparkles(ctx, look, rand, W, H, 50);
+  } else {
+    fillGradient(ctx, look.bg[0], look.bg[1], W, H);
+    drawSparkles(ctx, look, rand, W, H, 90);
+  }
+
+  // Busy backgrounds get a soft panel behind the words so they stay readable.
+  if (bg === "bokeh" || bg === "plaid" || bg === "photo") {
+    const pw = W * 0.84, ph = unit * 0.42, px = (W - pw) / 2, py = H * 0.45 - unit * 0.15;
+    ctx.globalAlpha = bg === "plaid" ? 0.78 : 0.55;
+    ctx.fillStyle = look.bg[1];
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") ctx.roundRect(px, py, pw, ph, unit * 0.04);
+    else ctx.rect(px, py, pw, ph);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+}
+
+/** Draws the title (kind "intro") or closing card for a theme and background. */
+export function drawHolidayCard(
+  ctx: CanvasRenderingContext2D, theme: HolidayTheme, kind: "intro" | "outro",
+  lines: { headline: string; sub: string }, W: number, H: number,
+  bg: CardBackground = "glow", photo?: CanvasImageSource | null,
+) {
+  const look = HOLIDAY_LOOKS[theme];
+  const unit = Math.min(W, H);
+  drawBackground(ctx, look, bg, kind, W, H, photo);
 
   // Thin frame in the accent colour.
   const m = unit * 0.045;
@@ -141,6 +283,7 @@ export function drawHolidayCard(
 
 export async function renderHolidayCardFile(
   theme: HolidayTheme, kind: "intro" | "outro", lines: { headline: string; sub: string }, portrait: boolean,
+  bg: CardBackground = "glow", photo?: CanvasImageSource | null,
 ): Promise<File> {
   const { W, H } = holidayFrame(portrait);
   const canvas = document.createElement("canvas");
@@ -148,7 +291,7 @@ export async function renderHolidayCardFile(
   canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Your browser could not draw the card.");
-  drawHolidayCard(ctx, theme, kind, lines, W, H);
+  drawHolidayCard(ctx, theme, kind, lines, W, H, bg, photo);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("Your browser could not save the card.");
   return new File([blob], `holiday-${kind}.png`, { type: "image/png" });

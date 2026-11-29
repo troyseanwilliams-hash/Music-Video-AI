@@ -45,6 +45,13 @@ export const HOLIDAY_THEME_IDS = Object.keys(HOLIDAY_THEMES) as [HolidayTheme, .
 export const TRIAL_HOLIDAY_THEME: HolidayTheme = "classic";
 /** Credits per card for accounts without a plan or credit pack (~$0.20). The voice is charged separately. */
 export const HOLIDAY_CARD_CREDITS = 10;
+/** Credits for a card voiced with the person's own recording (any account but admins). */
+export const HOLIDAY_RECORDED_VOICE_CREDITS = 5;
+
+/** True when a card's voice clip is the person's own recording (an upload), not AI narration. */
+export function isRecordedVoice(clip: { role?: string; objectPath: string }, userId: string): boolean {
+  return clip.role === "voice" && clip.objectPath.startsWith(`/objects/uploads/${userId}/`);
+}
 
 export const holidayMusicPath = (theme: HolidayTheme) => `/objects/holiday-music/${theme}.mp3`;
 export const isHolidayMusicPath = (path: string) =>

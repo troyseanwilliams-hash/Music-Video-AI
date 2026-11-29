@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useSEO } from "@/hooks/useSEO";
 import { CardExampleVideo, CardHowItWorks } from "@/components/cards/CardExample";
+import { VoiceRecorder, type Recording } from "@/components/cards/VoiceRecorder";
 import { buildAuthUrl } from "@/lib/authIntent";
 import { trackEvent } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import { probeAudioDuration } from "@/components/montage/audioClipTypes";
 import { normalizeCaptions } from "@/components/montage/captions";
 import { storageUrl } from "@/components/montage/overlayTypes";
 import {
+  CARD_BACKGROUNDS, type CardBackground, HOLIDAY_RECORDED_VOICE_CREDITS, HOLIDAY_RECORDING_MAX_SEC,
   drawHolidayCard, HOLIDAY_LOOKS, HOLIDAY_MAX_PHOTOS, HOLIDAY_MESSAGE_MAX, HOLIDAY_MESSAGE_MIN, HOLIDAY_THEME_IDS,
   holidayFrame, holidayTimeline, renderHolidayCardFile, TRIAL_HOLIDAY_THEME, VOICE_START_SEC, INTRO_SEC, OUTRO_SEC,
   type HolidayTheme,
@@ -26,6 +28,8 @@ interface Voice { id: string; label: string; previewPath: string }
 interface Photo { id: string; name: string; objectPath: string; preview: string }
 
 const NARRATION_CREDITS_PER_1000 = 11;
+/** The voice menu value for recording your own voice. */
+const RECORD_VOICE = "__record";
 
 async function uploadFile(file: File): Promise<string> {
   const res = await fetch("/api/storage/uploads/request-url", {
@@ -41,20 +45,36 @@ async function uploadFile(file: File): Promise<string> {
   return objectPath as string;
 }
 
-function CardPreview({ theme, kind, headline, sub, portrait }: { theme: HolidayTheme; kind: "intro" | "outro"; headline: string; sub: string; portrait: boolean }) {
+/** Loads an image for drawing on a canvas (null while loading or on error). */
+function useImage(src: string | null): HTMLImageElement | null {
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    setImg(null);
+    if (!src) return;
+    const el = new Image();
+    el.onload = () => setImg(el);
+    el.src = src;
+    return () => { el.onload = null; };
+  }, [src]);
+  return img;
+}
+
+function CardPreview({ theme, kind, headline, sub, portrait, bg = "glow", photo = null, scale = 0.25, className = "w-full rounded-lg border border-border/60", testId }: {
+  theme: HolidayTheme; kind: "intro" | "outro"; headline: string; sub: string; portrait: boolean;
+  bg?: CardBackground; photo?: HTMLImageElement | null; scale?: number; className?: string; testId?: string;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
     const { W, H } = holidayFrame(portrait);
-    const scale = 0.25;
     canvas.width = W * scale;
     canvas.height = H * scale;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    drawHolidayCard(ctx, theme, kind, { headline, sub }, W, H);
-  }, [theme, kind, headline, sub, portrait]);
-  return <canvas ref={ref} className="w-full rounded-lg border border-border/60" data-testid={`preview-holiday-${kind}`} />;
+    drawHolidayCard(ctx, theme, kind, { headline, sub }, W, H, bg, photo);
+  }, [theme, kind, headline, sub, portrait, bg, photo, scale]);
+  return <canvas ref={ref} className={className} data-testid={testId ?? `preview-holiday-${kind}`} />;
 }
 
 export default function HolidayCard() {
@@ -76,7 +96,11 @@ export default function HolidayCard() {
   })();
   const [theme, setTheme] = useState<HolidayTheme>(startTheme);
   const [portrait, setPortrait] = useState(true);
+  const [background, setBackground] = useState<CardBackground>("glow");
+  const [recording, setRecording] = useState<Recording | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const firstPhoto = useImage(photos[0]?.preview ?? null);
+  const bgPhoto = background === "photo" ? firstPhoto : null;
   const [uploading, setUploading] = useState(0);
   const [headline, setHeadline] = useState(HOLIDAY_LOOKS[startTheme].headline);
   const [from, setFrom] = useState("");
@@ -218,21 +242,25 @@ export default function HolidayCard() {
   }
 
   const chars = message.trim().length;
-  const withVoice = !!voiceId && chars > 0;
+  const recordMode = voiceId === RECORD_VOICE;
+  const withVoice = !!voiceId && !recordMode && chars > 0;
   const voiceCredits = withVoice ? Math.max(NARRATION_CREDITS_PER_1000, Math.ceil(chars / 1000) * NARRATION_CREDITS_PER_1000) : 0;
+  const recordCredits = recordMode && recording && !user?.isAdmin ? HOLIDAY_RECORDED_VOICE_CREDITS : 0;
   const themeLocked = !!status?.themes.find((t) => t.id === theme)?.locked;
   const cardCredits = status && !status.paid ? status.cardCredits : 0;
-  const totalCredits = cardCredits + voiceCredits;
+  const totalCredits = cardCredits + voiceCredits + recordCredits;
   const usedUp = status ? !status.paid && status.creditsRemaining < totalCredits : false;
   const problems = useMemo(() => {
     const p: string[] = [];
     if (!photos.length) p.push("Add at least one photo.");
     if (!headline.trim()) p.push("Add a greeting.");
     if (withVoice && chars < HOLIDAY_MESSAGE_MIN) p.push(`A spoken message needs at least ${HOLIDAY_MESSAGE_MIN} characters, or choose No voice.`);
+    if (recordMode && !recording) p.push("Record your message, or pick another voice.");
+    if (background === "photo" && !photos.length) p.push("The Your photo background uses your first photo. Add a photo first.");
     if (themeLocked) p.push("This theme comes with any plan or credit pack.");
     if (usedUp) p.push(`This card needs ${totalCredits} credits and you have ${status?.creditsRemaining ?? 0}.`);
     return p;
-  }, [photos.length, headline, withVoice, chars, themeLocked, usedUp, totalCredits, status?.creditsRemaining]);
+  }, [photos.length, headline, withVoice, chars, themeLocked, usedUp, totalCredits, status?.creditsRemaining, recordMode, recording, background]);
 
   async function create() {
     if (problems.length || busy || uploading) return;
@@ -240,12 +268,17 @@ export default function HolidayCard() {
       setBusy("Drawing your cards…");
       const sub = from.trim() ? `from ${from.trim()}` : "";
       const [introPath, outroPath] = await Promise.all([
-        renderHolidayCardFile(theme, "intro", { headline: headline.trim(), sub }, portrait).then(uploadFile),
-        renderHolidayCardFile(theme, "outro", { headline: closing.trim() || HOLIDAY_LOOKS[theme].closing, sub: from.trim() ? `Love, ${from.trim()}` : "" }, portrait).then(uploadFile),
+        renderHolidayCardFile(theme, "intro", { headline: headline.trim(), sub }, portrait, background, bgPhoto).then(uploadFile),
+        renderHolidayCardFile(theme, "outro", { headline: closing.trim() || HOLIDAY_LOOKS[theme].closing, sub: from.trim() ? `Love, ${from.trim()}` : "" }, portrait, background, bgPhoto).then(uploadFile),
       ]);
 
       let voice: { objectPath: string; sec: number; captions?: { s: number; e: number; t: string }[] } | null = null;
-      if (withVoice) {
+      if (recordMode && recording) {
+        setBusy("Uploading your voice…");
+        const ext = recording.type.includes("mp4") ? "m4a" : recording.type.includes("ogg") ? "ogg" : "webm";
+        const objectPath = await uploadFile(new File([recording.blob], `my-voice.${ext}`, { type: recording.type }));
+        voice = { objectPath, sec: recording.sec };
+      } else if (withVoice) {
         setBusy("Recording the voice…");
         const res = await fetch("/api/narrations", {
           method: "POST",
@@ -310,7 +343,7 @@ export default function HolidayCard() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || `Your card could not be started (${res.status}).`);
-      trackEvent("holiday_card_created", { theme, photos: photos.length, voice: withVoice, paid: !!status?.paid });
+      trackEvent("holiday_card_created", { theme, photos: photos.length, voice: withVoice, paid: !!status?.paid, background, recorded: recordMode && !!recording });
       setLocation(`/jobs/${data.job.id}`);
     } catch (err) {
       toast({ title: "Card not created", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
@@ -370,6 +403,19 @@ export default function HolidayCard() {
               <Button type="button" size="sm" variant={portrait ? "default" : "outline"} onClick={() => setPortrait(true)} data-testid="button-holiday-portrait">Phone (9:16)</Button>
               <Button type="button" size="sm" variant={!portrait ? "default" : "outline"} onClick={() => setPortrait(false)} data-testid="button-holiday-landscape">Widescreen (16:9)</Button>
             </div>
+            <h3 className="mb-2 mt-4 text-xs font-semibold">Background</h3>
+            <div className="grid grid-cols-5 gap-2" data-testid="holiday-backgrounds">
+              {CARD_BACKGROUNDS.map((b) => (
+                <button key={b.id} type="button" onClick={() => setBackground(b.id)}
+                  className={`overflow-hidden rounded-lg border text-left ${background === b.id ? "border-primary ring-2 ring-primary/40" : "border-border/60"}`}
+                  data-testid={`button-holiday-bg-${b.id}`}>
+                  <CardPreview theme={theme} kind="intro" headline={HOLIDAY_LOOKS[theme].headline} sub="" portrait bg={b.id}
+                    photo={b.id === "photo" ? firstPhoto : null} scale={0.08} className="block aspect-[9/16] w-full" testId={`preview-bg-${b.id}`} />
+                  <span className="block truncate px-1 py-1 text-center text-[10px] sm:text-[11px]">{b.label}</span>
+                </button>
+              ))}
+            </div>
+            {background === "photo" && <p className="mt-1 text-[11px] text-muted-foreground">Uses your first photo, softly blurred behind the greeting.</p>}
           </section>
 
           <section>
@@ -483,14 +529,20 @@ export default function HolidayCard() {
               <select aria-label="Voice" value={voiceId} onChange={(e) => { previewRef.current?.pause(); setPreviewing(false); setVoiceId(e.target.value); }}
                 className="h-9 min-w-[12rem] flex-1 rounded-md border border-border/60 bg-background px-2 text-sm" data-testid="select-holiday-voice">
                 <option value="">No voice (music only)</option>
+                <option value={RECORD_VOICE}>🎙 Record my own voice (+{HOLIDAY_RECORDED_VOICE_CREDITS} credits)</option>
                 {voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
               </select>
-              <Button type="button" size="sm" variant="outline" onClick={togglePreview} disabled={!voiceId}>
+              <Button type="button" size="sm" variant="outline" onClick={togglePreview} disabled={!voiceId || recordMode}>
                 {previewing ? <Pause className="mr-1 h-3.5 w-3.5" /> : <Play className="mr-1 h-3.5 w-3.5" />} {previewing ? "Stop" : "Hear voice"}
               </Button>
             </div>
+            {recordMode && (
+              <VoiceRecorder maxSec={HOLIDAY_RECORDING_MAX_SEC} value={recording} onChange={setRecording} script={message} />
+            )}
             <p className="text-[11px] text-muted-foreground" data-testid="text-holiday-cost">
-              {withVoice
+              {recordMode
+                ? `Your own voice adds ${HOLIDAY_RECORDED_VOICE_CREDITS} credits${cardCredits ? `; this card uses ${cardCredits + HOLIDAY_RECORDED_VOICE_CREDITS} credits in all` : ""}. Your recording plays over the photos, with the holiday music underneath.`
+                : withVoice
                 ? `${chars}/${HOLIDAY_MESSAGE_MAX} characters · the voice costs ${voiceCredits} credits${subtitlesAllowed ? " · subtitles included" : ""}.${cardCredits ? ` This card uses ${totalCredits} credits in all.` : " Only the voice uses credits."}`
                 : cardCredits ? `No voice: your card plays with holiday music only and uses ${cardCredits} credits.` : "No voice: your card plays with holiday music only and uses no credits."}
             </p>
@@ -509,9 +561,9 @@ export default function HolidayCard() {
 
         <aside className="space-y-3">
           <h2 className="text-sm font-semibold">Preview</h2>
-          <CardPreview theme={theme} kind="intro" headline={headline || HOLIDAY_LOOKS[theme].headline} sub={from.trim() ? `from ${from.trim()}` : ""} portrait={portrait} />
-          <p className="text-center text-[11px] text-muted-foreground">Your photos play here, with music{withVoice ? " and your message" : ""}.</p>
-          <CardPreview theme={theme} kind="outro" headline={closing || HOLIDAY_LOOKS[theme].closing} sub={from.trim() ? `Love, ${from.trim()}` : ""} portrait={portrait} />
+          <CardPreview theme={theme} kind="intro" headline={headline || HOLIDAY_LOOKS[theme].headline} sub={from.trim() ? `from ${from.trim()}` : ""} portrait={portrait} bg={background} photo={bgPhoto} />
+          <p className="text-center text-[11px] text-muted-foreground">Your photos play here, with music{withVoice || (recordMode && recording) ? " and your message" : ""}.</p>
+          <CardPreview theme={theme} kind="outro" headline={closing || HOLIDAY_LOOKS[theme].closing} sub={from.trim() ? `Love, ${from.trim()}` : ""} portrait={portrait} bg={background} photo={bgPhoto} />
         </aside>
       </div>
     </div>

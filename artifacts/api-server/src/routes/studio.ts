@@ -15,7 +15,7 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { FREE_EDITOR_EXPORTS_PER_MONTH, EDITOR_OVERAGE_COST, TRIAL_LYRIC_EXPORTS } from "../lib/editorCost.js";
 import { canUseBrandKit, canUseSubtitles, hasPurchasedTopupCredits } from "../lib/paidCreditEntitlement.js";
-import { HOLIDAY_CARD_CREDITS, HOLIDAY_THEME_IDS, isHolidayMusicPath } from "../lib/holidayCards.js";
+import { HOLIDAY_CARD_CREDITS, HOLIDAY_RECORDED_VOICE_CREDITS, HOLIDAY_THEME_IDS, isHolidayMusicPath, isRecordedVoice } from "../lib/holidayCards.js";
 import { holidayCardsMade } from "./holiday.js";
 import { LYRIC_OVERLAY_COST, LYRIC_ALIGN_COST, TRIAL_FREE_ALIGNS } from "../lib/creditCost.js";
 import { MAX_LYRICS_LENGTH } from "../lib/lyricLimits.js";
@@ -599,6 +599,27 @@ router.post("/studio/render", async (req, res) => {
           };
           return null;
         }
+      }
+    }
+
+    // A card voiced with the person's own recording adds a small fee.
+    const recordedVoice = !!input.holidayCard && !isAdmin
+      && (input.audioClips ?? []).some((clip) => isRecordedVoice(clip, userId));
+    if (recordedVoice) {
+      chargeAmount = (chargeCredits ? chargeAmount : 0) + HOLIDAY_RECORDED_VOICE_CREDITS;
+      chargeCredits = true;
+      const userCredits = await loadCredits();
+      if (userCredits.creditsRemaining < chargeAmount) {
+        rejection = {
+          status: 402,
+          body: {
+            error: `This card uses ${chargeAmount} credits with your recorded voice (you have ${userCredits.creditsRemaining}). Add a credit pack, or pick an AI voice or no voice.`,
+            code: "INSUFFICIENT_CREDITS",
+            creditsRequired: chargeAmount,
+            creditsRemaining: userCredits.creditsRemaining,
+          },
+        };
+        return null;
       }
     }
 
