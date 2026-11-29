@@ -19,7 +19,6 @@ import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 
-type AudioResult = { prompt: string; genre: string; mood: string; bpm: number | null; tags: string[]; source: string };
 type LyricsResult = { lyrics: string; source: string };
 type AudioAnalysis = { durationSeconds: number; analysisReceipt: string; bpm?: number | null; mood?: string | null; sections?: unknown[] };
 type SelectedPlanningAudio = { title: string; objectPath: string; analysis: AudioAnalysis };
@@ -33,6 +32,7 @@ type SceneBuilderResult = {
   source: string;
   exactToAudio?: boolean;
   plannerFingerprint?: string;
+  durationSeconds?: number;
 };
 
 const MAX_CREATIVE_PROMPT_LENGTH = 12_000;
@@ -95,18 +95,6 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
 // string is both the label (truncated for display) and the full prompt
 // inserted on click — the untruncated text also shows as a hover tooltip
 // (see Chips below) so nothing is hidden from the user before they commit to it.
-const AUDIO_SAMPLES = [
-  "dreamy lo-fi beat for a rainy night study session, mellow and nostalgic",
-  "epic cinematic orchestral build for a movie trailer",
-  "warm deep house groove, late-night rooftop, 122 BPM",
-  "gritty boom-bap hip-hop with dusty vinyl and upright bass",
-  "ethereal ambient pads for meditation, slow and weightless",
-  "retro 80s synthwave, neon and chrome, driving arpeggios",
-  "upbeat pop anthem with a big sing-along chorus, 118 BPM",
-  "smooth R&B groove, warm electric piano, soulful and intimate",
-  "high-energy EDM festival drop, pulsing sidechained bass",
-  "sunny afrobeats with layered percussion and a groovy bassline",
-];
 const VIDEO_SAMPLES = [
   "a lone astronaut discovering a glowing forest on an alien planet at dusk",
   "neon-soaked cyberpunk street in the rain, reflections everywhere",
@@ -154,19 +142,18 @@ function PresetMenu({ items, onPick, label = "Need inspiration?" }: { items: str
   );
 }
 
+const VIDEO_LENGTHS = [30, 60, 90, 120, 180, 240, 300];
+const formatLength = (sec: number) => (sec < 60 ? `${sec} seconds` : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")} min`);
+
 export default function PromptStudio() {
   const { user, isAuthenticated, isLoading } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   // Audio tab
-  const [audioDesc, setAudioDesc] = useState("");
-  const [audioBusy, setAudioBusy] = useState(false);
-  const [audioRes, setAudioRes] = useState<AudioResult | null>(null);
 
   // Video scene builder
   const [story, setStory] = useState("");
-  const [sceneCount, setSceneCount] = useState(6);
-  const [autoSceneCount, setAutoSceneCount] = useState(true);
+  const [videoLength, setVideoLength] = useState<number | "auto">("auto");
   const [hasReferenceImage, setHasReferenceImage] = useState(false);
   const [sceneBusy, setSceneBusy] = useState(false);
   const [sceneRes, setSceneRes] = useState<SceneBuilderResult | null>(null);
@@ -191,13 +178,6 @@ export default function PromptStudio() {
   const fail = (err: unknown) =>
     toast({ title: "Couldn't build that", description: err instanceof Error ? err.message : "Try again", variant: "destructive" });
 
-  async function buildAudio() {
-    if (audioDesc.trim().length < 2) return;
-    setAudioBusy(true);
-    try {
-      setAudioRes(await postJSON<AudioResult>("/api/prompt/audio", { description: audioDesc }));
-    } catch (err) { fail(err); } finally { setAudioBusy(false); }
-  }
   async function buildScenes() {
     if (story.trim().length < 2) return;
     setSceneBusy(true);
@@ -207,9 +187,7 @@ export default function PromptStudio() {
         ...(planningAudio ? {
           audioObjectPath: planningAudio.objectPath,
           audioAnalysis: planningAudio.analysis,
-        } : { sceneCount: autoSceneCount
-          ? Math.max(3, Math.min(12, Math.round(story.trim().split(/\s+/).length / 45) || 3))
-          : sceneCount }),
+        } : videoLength === "auto" ? {} : { durationSeconds: videoLength }),
         hasReferenceImage,
       }));
     } catch (err) { fail(err); } finally { setSceneBusy(false); }
@@ -374,52 +352,16 @@ export default function PromptStudio() {
           Prompt
         </h1>
         <p className="text-muted-foreground mt-2 text-sm sm:text-base max-w-xl mx-auto">
-          Describe what you want in plain words — we'll turn it into a ready-to-use prompt. The music and video
-          scene builders are free; writing full lyrics costs {LYRICS_BUILD_COST} credits.
+          Describe your video idea and how long it should be — we'll write a scene for every part of it. The
+          scene writer is free; writing full lyrics costs {LYRICS_BUILD_COST} credits.
         </p>
       </div>
 
-      <Tabs defaultValue="audio" className="w-full">
-        <TabsList className="grid h-auto w-full grid-cols-3">
-          <TabsTrigger value="audio"><Music2 className="mr-1.5 h-4 w-4" /> Music</TabsTrigger>
+      <Tabs defaultValue="video" className="w-full">
+        <TabsList className="grid h-auto w-full grid-cols-2">
           <TabsTrigger value="video"><Film className="mr-1.5 h-4 w-4" /> Video</TabsTrigger>
           <TabsTrigger value="lyrics"><FileText className="mr-1.5 h-4 w-4" /> Lyrics</TabsTrigger>
         </TabsList>
-
-        {/* Audio */}
-        <TabsContent value="audio" className="space-y-4 pt-4">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <label className="text-sm font-medium">Describe the vibe</label>
-            <PresetMenu items={AUDIO_SAMPLES} onPick={setAudioDesc} label="Need inspiration?" />
-          </div>
-          <Textarea
-            value={audioDesc}
-            onChange={(e) => setAudioDesc(e.target.value)}
-            placeholder="e.g. dreamy lofi beat for a rainy night study session, mellow and nostalgic"
-            className="min-h-[90px]"
-          />
-          <Button onClick={buildAudio} disabled={audioBusy || audioDesc.trim().length < 2} className="bg-gradient-electric text-white border-0">
-            {audioBusy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Building…</> : <><Wand2 className="mr-2 h-4 w-4" /> Build music prompt</>}
-          </Button>
-
-          {audioRes && (
-            <div className="rounded-xl border border-border/60 bg-secondary/30 p-4 space-y-3">
-              <p className="text-sm leading-relaxed">{audioRes.prompt}</p>
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                {audioRes.genre && <span className="rounded-full bg-primary/15 border border-primary/20 px-2 py-0.5">{audioRes.genre}</span>}
-                {audioRes.mood && <span className="rounded-full bg-primary/15 border border-primary/20 px-2 py-0.5">{audioRes.mood}</span>}
-                {audioRes.bpm && <span className="rounded-full bg-primary/15 border border-primary/20 px-2 py-0.5">{audioRes.bpm} BPM</span>}
-                {audioRes.tags.map((t) => <span key={t} className="rounded-full bg-secondary px-2 py-0.5 text-muted-foreground">{t}</span>)}
-              </div>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <CopyButton text={audioRes.prompt} />
-                <Button size="sm" onClick={() => setLocation(`/soundtracks?prompt=${encodeURIComponent(audioRes.prompt)}`)}>
-                  Use in Music <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </div>
-          )}
-        </TabsContent>
 
         {/* Video scene builder */}
         <TabsContent value="video" className="space-y-4 pt-4">
@@ -517,29 +459,21 @@ export default function PromptStudio() {
 
           <div className="grid gap-3 rounded-xl border border-border/60 bg-secondary/20 p-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                <input
-                  type="checkbox"
-                  checked={autoSceneCount}
-                  onChange={(event) => setAutoSceneCount(event.target.checked)}
-                  className="h-4 w-4 rounded border-border accent-primary"
-                />
-                Recommend the scene count
-              </label>
-              {!autoSceneCount && (
-                <div className="flex items-center gap-2">
-                  <label htmlFor="scene-count" className="text-xs text-muted-foreground">Scenes</label>
-                  <Input
-                    id="scene-count"
-                    type="number"
-                    min={2}
-                    max={20}
-                    value={sceneCount}
-                    onChange={(event) => setSceneCount(Math.max(2, Math.min(20, Number(event.target.value) || 2)))}
-                    className="h-9 w-24"
-                  />
-                </div>
-              )}
+              <label htmlFor="video-length" className="text-sm font-medium">Video length</label>
+              <select
+                id="video-length"
+                value={videoLength}
+                disabled={!!planningAudio}
+                onChange={(event) => { setVideoLength(event.target.value === "auto" ? "auto" : Number(event.target.value)); setSceneRes(null); }}
+                className="h-9 w-full rounded-md border border-border/60 bg-background px-2 text-sm"
+                data-testid="select-video-length"
+              >
+                <option value="auto">From my description (or 1 minute)</option>
+                {VIDEO_LENGTHS.map((sec) => <option key={sec} value={sec}>{formatLength(sec)}</option>)}
+              </select>
+              <p className="text-xs text-muted-foreground">
+                {planningAudio ? "Using the length of your music." : "We write one scene for every 10 seconds, so the story fills the whole video."}
+              </p>
             </div>
             <div>
               <label className="flex cursor-pointer items-start gap-2 text-sm font-medium">
@@ -577,7 +511,7 @@ export default function PromptStudio() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold">
-                    {sceneRes.mode === "narrative" ? "Editable narrative story" : `${sceneRes.scenes.length} editable image prompts`}
+                    {sceneRes.mode === "narrative" ? "Editable narrative story" : `${sceneRes.scenes.length} editable scenes${sceneRes.durationSeconds ? ` · ${formatLength(sceneRes.durationSeconds)}` : ""}`}
                   </h3>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {sceneRes.mode === "narrative"

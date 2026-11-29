@@ -45,7 +45,7 @@ export function promptProviderAvailable(): "anthropic" | "openai" | "template" {
 }
 
 // Returns the model's text, or null if no key is set / the call fails.
-async function callLLM(system: string, user: string, maxTokens = 700, temperature = 0.9): Promise<{ text: string; source: string } | null> {
+async function callLLM(system: string, user: string, maxTokens = 700, temperature = 0.9, timeoutMs = 30_000): Promise<{ text: string; source: string } | null> {
   try {
     if (integrationAnthropicAvailable()) {
       // Imported lazily: the client module throws at import time when the
@@ -59,7 +59,7 @@ async function callLLM(system: string, user: string, maxTokens = 700, temperatur
           system,
           messages: [{ role: "user", content: user }],
         },
-        { timeout: 30_000 },
+        { timeout: timeoutMs },
       );
       const text = message.content
         .filter((block) => block.type === "text")
@@ -82,7 +82,7 @@ async function callLLM(system: string, user: string, maxTokens = 700, temperatur
           system,
           messages: [{ role: "user", content: user }],
         }),
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) throw new Error(`Anthropic ${res.status}: ${(await res.text()).slice(0, 200)}`);
       const data = (await res.json()) as { content?: { text?: string }[] };
@@ -104,7 +104,7 @@ async function callLLM(system: string, user: string, maxTokens = 700, temperatur
             { role: "user", content: user },
           ],
         }),
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) throw new Error(`OpenAI ${res.status}: ${(await res.text()).slice(0, 200)}`);
       const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
@@ -608,4 +608,82 @@ export async function replaceNamedSubjectInScript(
     characterDescription,
     source: out?.source ?? "template",
   };
+}
+
+
+// ---------------------------------------------------------------------------
+// Timed scene writer: turns a short idea ("a 3 minute movie about a sick dog")
+// into one distinct scene per video segment, in story order.
+
+const TIMED_SCENES_SYSTEM = `You are a screenwriter and storyboard artist for short AI-generated videos.
+You receive a story idea, the total video length and a numbered list of time segments. Write the story so it fills the whole running time, with one scene per segment.
+Return ONLY valid JSON in exactly this shape:
+{"scenes":[{"title":"short scene title","imagePrompt":"what this segment shows"}]}
+
+Rules:
+- Return exactly the requested number of scenes, in order, one for each segment.
+- Build a real story arc across the segments: opening and setup, rising action, a turning point, climax and resolution. Pace it to the running time.
+- Every scene must show something new: a different moment, action, setting, angle or emotional beat. Never repeat or paraphrase the story idea as a scene.
+- Each imagePrompt is 25-45 words, concrete and visual: the subject and what they are doing, the setting, then lighting, mood and composition. It describes one moment and one location that can be animated for about 10 seconds.
+- Keep recurring characters consistent: give the main character the same short visible description in every scene they appear in (for example "a scruffy golden retriever with a red collar").
+- No dialogue, captions, on-screen text, camera brand names or provider names.
+- Keep it safe for standard image and video checks: no gore, nudity, weapons used on people or self-harm; show illness, sadness or danger with gentle, non-graphic imagery. Keep minors fully clothed, supervised and safe.
+- If a reference image will be attached, write "use the attached reference image for the character" in scenes where the main character appears, instead of describing their face, hair or clothing.
+
+Return no markdown and no extra keys.`;
+
+export interface TimedScene {
+  title: string;
+  imagePrompt: string;
+}
+
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+
+/** Finds a length written in the idea, e.g. "3 minutes", "90 seconds", "2 min". */
+export function parseRequestedLengthSeconds(text: string): number | null {
+  const m = /\b(\d+(?:\.\d+)?)\s*-?\s*(minutes?|mins?|seconds?|secs?)\b/i.exec(text);
+  if (!m) return null;
+  const n = Number(m[1]);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.round(/^m/i.test(m[2]!) ? n * 60 : n);
+}
+
+export async function writeTimedScenes(input: {
+  story: string;
+  segments: { startTime: number; duration: number }[];
+  hasReferenceImage?: boolean;
+  style?: string;
+}): Promise<{ scenes: TimedScene[]; source: string } | null> {
+  const count = input.segments.length;
+  if (count < 1) return null;
+  const total = input.segments.reduce((sum, seg) => Math.max(sum, seg.startTime + seg.duration), 0);
+  const segmentList = input.segments
+    .map((seg, i) => `${i + 1}. ${clock(seg.startTime)}-${clock(seg.startTime + seg.duration)}`)
+    .join("\n");
+  const out = await callLLM(
+    TIMED_SCENES_SYSTEM,
+    [
+      `Story idea:\n${input.story.trim()}`,
+      `Total length: ${clock(total)} (${Math.round(total)} seconds).`,
+      `Visual style: ${input.style || "cinematic"}.`,
+      `Reference image will be attached: ${input.hasReferenceImage ? "yes" : "no"}.`,
+      `Write exactly ${count} scenes for these segments:\n${segmentList}`,
+    ].join("\n\n"),
+    Math.min(8000, 300 + count * 110),
+    0.8,
+    90_000,
+  );
+  const parsed = out ? extractJson<{ scenes?: unknown }>(out.text) : null;
+  const raw = Array.isArray(parsed?.scenes) ? parsed!.scenes : [];
+  if (raw.length < count) return null;
+  const maxPrompt = Math.max(120, Math.min(420, Math.floor((MAX_SCENE_SCRIPT_LENGTH - count * 8) / count)));
+  const scenes = raw.slice(0, count).map((item, i) => {
+    const rec = item && typeof item === "object" ? item as Record<string, unknown> : {};
+    const imagePrompt = compactSceneText(rec.imagePrompt, maxPrompt, "").replace(/\n/g, " ");
+    return { title: compactSceneText(rec.title, 60, `Scene ${i + 1}`), imagePrompt };
+  });
+  if (scenes.some((sc) => sc.imagePrompt.length < 20)) return null;
+  // Reject output that just repeats one scene.
+  if (new Set(scenes.map((sc) => sc.imagePrompt.toLowerCase())).size < Math.ceil(count * 0.8)) return null;
+  return { scenes, source: out!.source };
 }

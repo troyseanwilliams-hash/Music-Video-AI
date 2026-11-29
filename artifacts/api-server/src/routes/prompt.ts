@@ -9,9 +9,14 @@ import {
   MAX_SCENE_SCRIPT_LENGTH,
   replaceNamedSubjectInScript,
   promptProviderAvailable,
+  parseRequestedLengthSeconds,
+  writeTimedScenes,
 } from "../lib/promptBuilder.js";
 import { generateLyrics, lyricsProviderAvailable } from "../lib/lyricsGen.js";
-import { planShots, shotPlanFingerprint } from "../lib/shotPlan.js";
+import { hasNumberedImagePackScript, planShots, shotPlanFingerprint } from "../lib/shotPlan.js";
+
+/** Longest video the scene writer plans without a music track (10 minutes). */
+const MAX_TIMED_VIDEO_SECONDS = 600;
 import { verifyAudioAnalysisReceipt } from "../lib/audioAnalysisReceipt.js";
 import { db, creditsTable, lockActiveCredits, splitCreditDebit, activeWelcomeRefund } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
@@ -153,6 +158,8 @@ const SceneBuilderBody = z.object({
 const VideoSceneListBody = z.object({
   story: z.string().trim().min(2).max(MAX_SCENE_SCRIPT_LENGTH),
   sceneCount: z.number().int().min(2).max(MAX_SCENE_BUILDER_SCENES).default(6),
+  /** Wanted video length; one scene is written for each 10-second segment. */
+  durationSeconds: z.number().int().min(10).max(MAX_TIMED_VIDEO_SECONDS).optional(),
   hasReferenceImage: z.boolean().optional(),
   style: z.string().trim().max(40).optional(),
   audioObjectPath: z.string().startsWith("/objects/").optional(),
@@ -197,20 +204,52 @@ router.post("/prompt/video-scenes", async (req: Request, res: Response) => {
       });
       return;
     }
-    const plan = planShots({
-      prompt: story,
+    // Length: the analysed track, else the length asked for (field or text,
+    // e.g. "a 3 minute movie"), else the scene count.
+    const askedSeconds = parsed.data.durationSeconds ?? parseRequestedLengthSeconds(story);
+    const requestedDuration = verifiedAnalysis
+      ? "full"
+      : String(Math.min(MAX_TIMED_VIDEO_SECONDS, askedSeconds ?? sceneCount * 10));
+    const planInput = {
       style: style || "cinematic",
       hasCharacterReference: Boolean(hasReferenceImage),
       // A verified track is planned across its real full duration, yielding the
       // exact one-image-per-render-segment count and timings Generate will use.
-      requestedDuration: verifiedAnalysis ? "full" : String(sceneCount * 10),
-      generationMode: "narrative",
+      requestedDuration,
+      generationMode: "narrative" as const,
       analysis: verifiedAnalysis as never,
-    });
+    };
+    const base = planShots({ prompt: story, ...planInput });
+    const segments = base.shots.map((shot) => ({
+      startTime: shot.startTime,
+      duration: Math.min(base.clipDurationSec, base.targetOutputDuration - shot.startTime),
+    }));
+
+    // Write a distinct scene for every segment, then plan that numbered script
+    // the same way Generate will, so timings and the fingerprint line up.
+    let plan = base;
+    let written: { title: string; imagePrompt: string }[] | null = null;
+    let source = "generate-planner";
+    const draft = hasNumberedImagePackScript(story)
+      ? null
+      : await writeTimedScenes({ story, segments, hasReferenceImage, style });
+    if (draft) {
+      const script = draft.scenes.map((sc, i) => `${i + 1}. ${sc.imagePrompt}`).join("\n");
+      if (script.length <= MAX_SCENE_SCRIPT_LENGTH) {
+        const replanned = planShots({ prompt: script, ...planInput });
+        if (replanned.shots.length === base.shots.length) {
+          plan = replanned;
+          written = draft.scenes;
+          source = draft.source;
+        }
+      }
+    }
+    if (!written) logger.warn({ scenes: base.shots.length }, "Timed scene writer unavailable; using planner prompts");
+
     const scenes = plan.shots.map((shot, index) => ({
       number: index + 1,
-      title: shot.label,
-      imagePrompt: shot.prompt,
+      title: written?.[index]?.title ?? shot.label,
+      imagePrompt: written?.[index]?.imagePrompt ?? shot.prompt,
       startTime: shot.startTime,
       duration: Math.min(plan.clipDurationSec, plan.targetOutputDuration - shot.startTime),
     }));
@@ -219,10 +258,11 @@ router.post("/prompt/video-scenes", async (req: Request, res: Response) => {
       scenes,
       script: scenes.map((scene) => `${scene.number}. ${scene.imagePrompt}`).join("\n"),
       sceneCount: scenes.length,
+      durationSeconds: plan.targetOutputDuration,
       exactToAudio: Boolean(verifiedAnalysis),
       plannerFingerprint: shotPlanFingerprint(plan),
       hasReferenceImage: Boolean(hasReferenceImage),
-      source: "generate-planner",
+      source,
     });
   } catch (err) {
     logger.error({ err }, "Video scene list build failed");
