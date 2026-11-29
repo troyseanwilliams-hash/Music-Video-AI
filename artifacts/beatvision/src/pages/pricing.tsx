@@ -29,6 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { track, trackEvent } from "@/lib/analytics";
 import { GENERATED_IMAGE_CREDITS_PER_VISUAL } from "@/lib/creditPricing";
 import { FREE_OFFER_COPY } from "@/lib/freeOffer";
+import { CYBER_MONDAY, cyberMondayLive } from "@/lib/cyberMonday";
 import { notifyGenerateCreditReturn } from "@/lib/generateCreditCheckout";
 import {
   Check,
@@ -100,7 +101,7 @@ const TIER_ICONS: Record<string, typeof Zap> = {
 
 export default function Pricing() {
   const [, setLocation] = useLocation();
-  const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -411,6 +412,12 @@ export default function Pricing() {
         <p className="mt-2 text-sm">
           <Link href="/gift" className="font-semibold text-primary underline" data-testid="link-pricing-gift">🎁 Gift a plan to a creator</Link>
         </p>
+        {cyberMondayLive(Date.now(), user?.subscriptionStatus) && (
+          <div className="mx-auto mt-3 max-w-md rounded-2xl border-2 border-dashed border-[#ffd23f] bg-[#5b2a86]/30 px-4 py-3 text-sm sm:max-w-2xl" data-testid="text-cyber-monday">
+            <strong className="text-foreground">{CYBER_MONDAY.headline}.</strong>{" "}
+            Enter <span className="font-mono font-bold tracking-wider">{CYBER_MONDAY.code}</span> in the promo code box at checkout. Ends Wednesday, Dec 2 at 11:59 PM Eastern.
+          </div>
+        )}
         <div className="mx-auto mt-3 flex max-w-md items-start gap-2 rounded-2xl border border-primary/40 bg-primary/10 px-4 py-2 text-left text-sm font-medium sm:max-w-2xl" data-testid="text-free-offer">
           <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
           <span className="min-w-0">

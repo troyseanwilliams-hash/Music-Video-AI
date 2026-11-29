@@ -19,6 +19,7 @@ import Editor from "@/pages/editor";
 import HolidayCard from "@/pages/holiday-card";
 import Partners from "@/pages/partners";
 import GiftPage from "@/pages/gift";
+import { CyberMondayBanner } from "@/components/promo/CyberMondayBanner";
 import Dashboard from "@/pages/dashboard";
 import Gallery from "@/pages/gallery";
 import Soundtracks from "@/pages/soundtracks";
@@ -125,6 +126,7 @@ function Router() {
       <RouteMetadata />
       <ScrollToTop />
       {!isChannelLanding && <Navbar />}
+      {!isChannelLanding && <CyberMondayBanner />}
       {!isAuthPage && !isChannelLanding && <CreationGuide />}
       <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col outline-none">
         <Switch>

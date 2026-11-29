@@ -14,11 +14,12 @@ import {
   replaceNamedSubjectWithDescription,
   replaceNamedSubjectWithReference,
 } from "./namedSubject.js";
+import { CLAUDE_MODEL, withModelFallback } from "./claudeModel.js";
 
 // ── Shared LLM call ──────────────────────────────────────────────────────────
 
 function anthropicModel(): string {
-  return process.env.PROMPT_ANTHROPIC_MODEL ?? process.env.LYRICS_ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001";
+  return process.env.PROMPT_ANTHROPIC_MODEL ?? process.env.LYRICS_ANTHROPIC_MODEL ?? CLAUDE_MODEL;
 }
 function openaiModel(): string {
   return process.env.PROMPT_OPENAI_MODEL ?? process.env.LYRICS_OPENAI_MODEL ?? "gpt-4o-mini";
@@ -34,7 +35,7 @@ function integrationAnthropicAvailable(): boolean {
 // Scene planning quality is model-sensitive and calls are short; match the
 // lyrics default unless PROMPT_ANTHROPIC_MODEL overrides it.
 function integrationAnthropicModel(): string {
-  return process.env.PROMPT_ANTHROPIC_MODEL ?? process.env.LYRICS_ANTHROPIC_MODEL ?? "claude-sonnet-4-5";
+  return process.env.PROMPT_ANTHROPIC_MODEL ?? process.env.LYRICS_ANTHROPIC_MODEL ?? CLAUDE_MODEL;
 }
 
 export function promptProviderAvailable(): "anthropic" | "openai" | "template" {
@@ -51,16 +52,16 @@ async function callLLM(system: string, user: string, maxTokens = 700, temperatur
       // Imported lazily: the client module throws at import time when the
       // integration isn't provisioned (tests, local dev without it).
       const { anthropic: integrationAnthropic } = await import("@workspace/integrations-anthropic-ai");
-      const message = await integrationAnthropic.messages.create(
+      const message = await withModelFallback(integrationAnthropicModel(), (model) => integrationAnthropic.messages.create(
         {
-          model: integrationAnthropicModel(),
+          model,
           max_tokens: maxTokens,
           temperature: Math.min(temperature, 1),
           system,
           messages: [{ role: "user", content: user }],
         },
         { timeout: timeoutMs },
-      );
+      ));
       const text = message.content
         .filter((block) => block.type === "text")
         .map((block) => (block as { text: string }).text)
@@ -68,23 +69,27 @@ async function callLLM(system: string, user: string, maxTokens = 700, temperatur
         .trim();
       if (text) return { text, source: "anthropic" };
     } else if (process.env.ANTHROPIC_API_KEY) {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "x-api-key": process.env.ANTHROPIC_API_KEY,
-          "anthropic-version": "2023-06-01",
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          model: anthropicModel(),
-          max_tokens: maxTokens,
-          temperature,
-          system,
-          messages: [{ role: "user", content: user }],
-        }),
-        signal: AbortSignal.timeout(timeoutMs),
+      const apiKey = process.env.ANTHROPIC_API_KEY;
+      const res = await withModelFallback(anthropicModel(), async (model) => {
+        const r = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "x-api-key": apiKey,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            model,
+            max_tokens: maxTokens,
+            temperature,
+            system,
+            messages: [{ role: "user", content: user }],
+          }),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (!r.ok) throw new Error(`Anthropic ${r.status}: ${(await r.text()).slice(0, 200)}`);
+        return r;
       });
-      if (!res.ok) throw new Error(`Anthropic ${res.status}: ${(await res.text()).slice(0, 200)}`);
       const data = (await res.json()) as { content?: { text?: string }[] };
       const text = data.content?.map((b) => b.text ?? "").join("").trim();
       if (text) return { text, source: "anthropic" };

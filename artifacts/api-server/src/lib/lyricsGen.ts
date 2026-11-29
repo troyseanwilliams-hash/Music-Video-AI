@@ -4,6 +4,7 @@
 
 import { logger } from "./logger.js";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { CLAUDE_MODEL, withModelFallback } from "./claudeModel.js";
 
 export interface LyricsRequest {
   theme: string; // what the song is about
@@ -161,15 +162,15 @@ function buildUserPrompt(req: LyricsRequest): string {
 // ── Providers ────────────────────────────────────────────────────────────────
 
 async function viaAnthropic(req: LyricsRequest): Promise<string> {
-  const message = await anthropic.messages.create({
+  const message = await withModelFallback(process.env.LYRICS_ANTHROPIC_MODEL ?? CLAUDE_MODEL, (model) => anthropic.messages.create({
     // Lyrics quality is very model-sensitive, and it is one short, infrequent
     // call per song. Override with LYRICS_ANTHROPIC_MODEL when needed.
-    model: process.env.LYRICS_ANTHROPIC_MODEL ?? "claude-sonnet-4-5",
+    model,
     max_tokens: 8192,
     temperature: req.existingLyrics?.trim() ? 0.25 : 0.9,
     system: req.existingLyrics?.trim() ? ENHANCE_SYSTEM_PROMPT : SYSTEM_PROMPT,
     messages: [{ role: "user", content: buildUserPrompt(req) }],
-  });
+  }));
   const text = message.content
     .filter((block) => block.type === "text")
     .map((block) => block.text)
