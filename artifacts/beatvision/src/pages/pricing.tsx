@@ -791,7 +791,7 @@ export default function Pricing() {
                 `AI image generation: ${GENERATED_IMAGE_CREDITS_PER_VISUAL} credits per generated image, limited only by your credit balance.`,
                 "Credit-based beat-synced AI music videos and narrative, story-led videos for long-form YouTube content.",
                 "AI Music: paid plans include a monthly number of instrumentals (shown on each plan). Additional instrumentals and vocal songs use credits.",
-                "AI Narration: 3 credits per started 1,000 script characters, 3-credit minimum. An AI-generated music bed is included.",
+                "AI Narration: 11 credits per started 1,000 script characters, 11-credit minimum. An AI-generated music bed is included.",
                 "Use your own background music at no extra music-generation charge: choose music from AIBeatSync, upload audio, import a Suno song, or use voice only.",
                 "Generation costs vary by model, length and settings, so credit packs do not map to a fixed number of clips.",
               ],
@@ -803,6 +803,7 @@ export default function Pricing() {
                 "Unlimited clean Creator Studio exports during your trial and while subscribed. Expired non-paid accounts get 10 free exports per calendar month, then 15 credits each.",
                 "Trial karaoke lyric-burn exports cost credits; Auto-sync aligns cost credits per run. Paid subscribers retain their plan's Creator Studio features.",
                 "All paid plans include TikTok/Shorts teaser cuts, Spotify Canvas exports, and watermark-free 1080p Full HD downloads.",
+                "Your own watermark and brand kit (logo or channel name, card colours, default narrator voice) come with every paid plan and with credit packs. They are not part of the free trial.",
               ],
             },
             {

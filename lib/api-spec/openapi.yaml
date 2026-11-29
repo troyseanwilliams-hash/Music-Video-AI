@@ -1781,6 +1781,21 @@ components:
             y: { type: number, minimum: 0, maximum: 1 }
             width: { type: number, exclusiveMinimum: 0, maximum: 1 }
             height: { type: number, exclusiveMinimum: 0, maximum: 1 }
+        card: { $ref: '#/components/schemas/StudioOverlayCard' }
+    StudioOverlayCard:
+      type: object
+      additionalProperties: false
+      required: [template, fields, bg, accent, text]
+      description: Studio card source (title, data, big number, name bar or credit tag). The overlay image is the rendered card.
+      properties:
+        template: { type: string, enum: [title, data, number, namebar, credit] }
+        fields:
+          type: object
+          maxProperties: 12
+          additionalProperties: { type: string, maxLength: 300 }
+        bg: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        accent: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        text: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
     StudioTextCard:
       type: object
       additionalProperties: false

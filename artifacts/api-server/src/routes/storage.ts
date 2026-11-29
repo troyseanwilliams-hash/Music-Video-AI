@@ -120,6 +120,12 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
       }
     }
 
+    // Brand kits are only read through /api/brand-kit by their owner.
+    if (wildcardPath.startsWith("brand-kits/")) {
+      res.status(404).json({ error: "Object not found" });
+      return;
+    }
+
     // Image packs remain private unless explicitly published. A public row is
     // the ACL; knowing an opaque path alone never grants access.
     if (

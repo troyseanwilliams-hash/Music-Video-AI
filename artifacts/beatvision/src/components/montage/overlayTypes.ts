@@ -1,3 +1,4 @@
+import { normalizeCard, type CardSpec } from "./cards";
 export const MAX_TIMELINE_SEC = 1800;
 export const MAX_OVERLAYS = 100;
 export const MAX_TEXT_CARDS = 100;
@@ -11,6 +12,8 @@ export type OverlayKind = "video" | "image";
 export const IMAGE_OVERLAY_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 
 export interface VideoOverlay {
+  /** Set when this image overlay is a Studio card; keeps its text so it can be edited. */
+  card?: CardSpec;
   id: string;
   /** Omitted means "video" (legacy manifests). Images hold a still for durationSec. */
   kind?: OverlayKind;
@@ -168,6 +171,7 @@ export function normalizeOverlay(raw: unknown): VideoOverlay | null {
     borderColor: hex(o.borderColor, "#ffffff"),
     ...(o.fit === "cover" ? { fit: "cover" as const } : {}),
     ...normalizeContentFrame(o.contentFrame),
+    ...(isImage && normalizeCard(o.card) ? { card: normalizeCard(o.card)! } : {}),
   };
 }
 

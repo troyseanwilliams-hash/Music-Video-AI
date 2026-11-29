@@ -11,11 +11,11 @@ import {
   audioClipId, DEFAULT_VOICE_CLIP_VOLUME, MAX_AUDIO_CLIPS, MIN_AUDIO_CLIP_SEC, probeAudioDuration, type AudioClip,
 } from "./audioClipTypes";
 
-// Mirrors api-server lib/narration.ts (MIN/MAX_SCRIPT_CHARS, 3 credits per 1,000 characters, minimum 3).
+// Mirrors api-server lib/narration.ts (MIN/MAX_SCRIPT_CHARS, 11 credits per 1,000 characters, minimum 11).
 export const MIN_NARRATION_CHARS = 40;
 export const MAX_NARRATION_CHARS = 39_000;
 export function narrationCredits(chars: number): number {
-  return Math.max(3, Math.ceil(chars / 1000) * 3);
+  return Math.max(11, Math.ceil(chars / 1000) * 11);
 }
 
 /** Strips codec parameters ("audio/webm;codecs=opus" -> "audio/webm") so uploads match the allowed types. */
@@ -66,8 +66,11 @@ interface Voice { id: string; label: string; previewPath: string; isDefault?: bo
 type Busy = null | "generating" | "recording" | "uploading";
 
 export function NarrationPanel({
-  clips, setClips, setSelectedId, playheadSec, totalDuration, uploadFile, onSourceDuration,
+  clips, setClips, setSelectedId, playheadSec, totalDuration, uploadFile, onSourceDuration, defaultVoiceId, onSaveDefaultVoice,
 }: {
+  /** The creator's saved narrator voice (brand kit). */
+  defaultVoiceId?: string | null;
+  onSaveDefaultVoice?: (voiceId: string) => Promise<void>;
   clips: AudioClip[];
   setClips: Dispatch<SetStateAction<AudioClip[]>>;
   setSelectedId: (id: string | null) => void;
@@ -85,6 +88,11 @@ export function NarrationPanel({
   const [progress, setProgress] = useState(0);
   const [previewing, setPreviewing] = useState(false);
   const [recordSec, setRecordSec] = useState(0);
+  const [siteDefaultVoice, setSiteDefaultVoice] = useState("");
+  // Prefer the creator's saved voice once both it and the voice list are known.
+  useEffect(() => {
+    if (defaultVoiceId && voices.some((v) => v.id === defaultVoiceId) && (!voiceId || voiceId === siteDefaultVoice)) setVoiceId(defaultVoiceId);
+  }, [defaultVoiceId, voices, siteDefaultVoice]); // eslint-disable-line react-hooks/exhaustive-deps
   const [startText, setStartText] = useState("");
   const [lengthText, setLengthText] = useState("");
   const [mix, setMix] = useState<NarrationMix>("duck");
@@ -108,6 +116,7 @@ export function NarrationPanel({
         if (!alive.current || !data) return;
         setVoices(data.voices);
         setVoiceId((v) => v || data.defaultVoiceId);
+        setSiteDefaultVoice(data.defaultVoiceId);
       })
       .catch(() => {});
     return () => {
@@ -367,6 +376,15 @@ export function NarrationPanel({
           <Button type="button" size="sm" variant="outline" onClick={togglePreview} disabled={!voiceId} data-testid="button-preview-voice">
             {previewing ? <Pause className="mr-1 h-3.5 w-3.5" /> : <Play className="mr-1 h-3.5 w-3.5" />} {previewing ? "Stop" : "Hear voice"}
           </Button>
+          {onSaveDefaultVoice && voiceId && voiceId !== defaultVoiceId && (
+            <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs"
+              onClick={() => void onSaveDefaultVoice(voiceId)
+                .then(() => toast({ title: "Default voice saved to your brand kit" }))
+                .catch((err: unknown) => toast({ title: "Voice not saved", description: err instanceof Error ? err.message : "Try again.", variant: "destructive" }))}
+              data-testid="button-save-default-voice">
+              Make my default
+            </Button>
+          )}
         </div>
         {tooLong && chars >= MIN_NARRATION_CHARS && (
           <p className="text-[11px] text-amber-300" data-testid="text-narration-too-long">

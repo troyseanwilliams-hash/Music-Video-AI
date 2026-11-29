@@ -3,10 +3,10 @@ import { baseAudioMime, estimateSpeechSec, makeVoiceClip, narrationCredits } fro
 import { normalizeAudioClip, serializeAudioClips } from "./audioClipTypes";
 
 describe("Creator Studio narration", () => {
-  it("prices narration like the server: 3 credits per 1,000 characters, minimum 3", () => {
-    expect(narrationCredits(40)).toBe(3);
-    expect(narrationCredits(1000)).toBe(3);
-    expect(narrationCredits(1001)).toBe(6);
+  it("prices narration like the server: 11 credits per 1,000 characters, minimum 11", () => {
+    expect(narrationCredits(40)).toBe(11);
+    expect(narrationCredits(1000)).toBe(11);
+    expect(narrationCredits(1001)).toBe(22);
   });
   it("strips codec parameters from recorder types", () => {
     expect(baseAudioMime("audio/webm;codecs=opus")).toBe("audio/webm");

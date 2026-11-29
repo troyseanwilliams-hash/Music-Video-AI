@@ -5,7 +5,7 @@ const MODEL_ID = "eleven_turbo_v2_5";
 export const MIN_SCRIPT_CHARS = 40;
 export const MAX_SCRIPT_CHARS = 39_000;
 export const MUSIC_CREDITS = 0;
-export const NARRATION_CREDITS_PER_1000 = 3;
+export const NARRATION_CREDITS_PER_1000 = 11;
 export const NARRATION_MUSIC_SOURCES = ["none", "generated", "soundtrack", "upload", "suno"] as const;
 export type NarrationMusicSource = typeof NARRATION_MUSIC_SOURCES[number];
 
@@ -41,10 +41,38 @@ export const NARRATION_VOICES = [
   { id: "Q6w2fb9DypZ5oeNk3R95", label: "Gravelly veteran — male" },
   { id: "n7EhCDLzUbXsnnXcuC5a", label: "Playful quirky — female" },
   { id: "o7l3uDPo9s9vhmimPYUa", label: "Executive authoritative — female" },
+  { id: "auq43ws1oslv0tO4BDa7", label: "Adam Stone — smooth deep British, male" },
+  { id: "J2FGlQG8Gd7x8uEDt2H8", label: "The Pharaoh — audiobook narrator, male" },
+  { id: "QuzlkGvsGTSxjYyGssV4", label: "Jerry B. — warm storyteller, male" },
+  { id: "enzbGixeo55iqn1QxbbC", label: "Jon — calm presence, male" },
+  { id: "mkrzc6Zmz8alRK0wX5dd", label: "Jason Pike — Australian, male" },
+  { id: "l4Coq6695JDX9xtLqXDE", label: "Lauren — empathetic, female" },
+  { id: "tQ4MEZFJOzsahSEEZtHK", label: "Ivanna — soft and intimate, female" },
+  { id: "hpp4J3VqNfWAUOO0d1Us", label: "Bella — bright professional, female" },
+  { id: "EXAVITQu4vr4xnSDxMaL", label: "Sarah — mature, reassuring, female" },
+  { id: "FGY2WhTYpPnrIDTdsKH5", label: "Laura — quirky enthusiast, female" },
+  { id: "Xb7hH8MSUJpSbSDYk0k2", label: "Alice — clear British educator, female" },
+  { id: "XrExE9yKIg1WjnnlVkGX", label: "Matilda — knowledgeable, female" },
+  { id: "cgSgspJ2msm6clMCkdW9", label: "Jessica — playful, warm, female" },
+  { id: "pFZP5JQG7iQjIQuC4Bku", label: "Lily — velvety British, female" },
+  { id: "SAz9YHcvj6GT2YYXdXww", label: "River — relaxed, neutral" },
+  { id: "CwhRBWXzGAHq8TQ4Fs17", label: "Roger — laid-back, male" },
+  { id: "IKne3meq5aSn9XLyUdCD", label: "Charlie — energetic Australian, male" },
+  { id: "JBFqnCBsd6RMkjVDRZzb", label: "George — British storyteller, male" },
+  { id: "N2lVS1w4EtoT3dr4eOWO", label: "Callum — husky trickster, male" },
+  { id: "SOYHLrjzK2X1ezoPC6cr", label: "Harry — fierce, male" },
+  { id: "TX3LPaxmHKxFdv7VOQHJ", label: "Liam — social media creator, male" },
+  { id: "bIHbv24MWmeRgasZH58o", label: "Will — relaxed optimist, male" },
+  { id: "cjVigY5qzO86Huf0OWal", label: "Eric — smooth, trustworthy, male" },
+  { id: "iP95p4xoKVk53GoZ742B", label: "Chris — down-to-earth, male" },
+  { id: "nPczCjzI2devNBz1zQrb", label: "Brian — deep, comforting, male" },
+  { id: "onwK4e9ZLuTAKqWW03F9", label: "Daniel — British broadcaster, male" },
+  { id: "pNInz6obpgDQGcFmaJgB", label: "Adam — firm, male" },
+  { id: "pqHfZKP75CvOlQylNhV4", label: "Bill — wise, mature, male" },
 ] as const;
 
 export function narrationCost(scriptLength: number, includeMusic: boolean | NarrationMusicSource = false): number {
-  const narration = Math.max(3, Math.ceil(scriptLength / 1000) * NARRATION_CREDITS_PER_1000);
+  const narration = Math.max(NARRATION_CREDITS_PER_1000, Math.ceil(scriptLength / 1000) * NARRATION_CREDITS_PER_1000);
   const source = typeof includeMusic === "string"
     ? includeMusic
     : includeMusic ? "generated" : "none";

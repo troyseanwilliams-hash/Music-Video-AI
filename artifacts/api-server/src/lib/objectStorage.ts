@@ -356,6 +356,15 @@ export class ObjectStorageService {
   }
 
   // Persist an AI-generated song so it can feed the generator like an upload.
+  /** A creator's brand kit (watermark, colours, voice) as private JSON. */
+  async uploadBrandKit(userId: string, json: string): Promise<string> {
+    const objectEntityPath = `${this.getPrivateObjectDir()}/brand-kits/${userId}.json`;
+    const { bucketName, objectName } = parseObjectPath(objectEntityPath);
+    const file = objectStorageClient.bucket(bucketName).file(objectName);
+    await writeBufferAbortable(file, Buffer.from(json, "utf8"), { metadata: { contentType: "application/json" }, resumable: false });
+    return `/objects/brand-kits/${userId}.json`;
+  }
+
   async uploadAudioBuffer(buffer: Buffer, songId: string, ext = "mp3", userId?: string): Promise<string> {
     const privateObjectDir = this.getPrivateObjectDir();
     const ownerPrefix = userId ? `${userId}/` : "";

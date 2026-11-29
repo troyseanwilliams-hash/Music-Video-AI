@@ -3,7 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
-import { BadgeCheck, ImageIcon, Loader2, Type, Upload } from "lucide-react";
+import { BadgeCheck, ImageIcon, Loader2, Lock, Type, Upload } from "lucide-react";
+import { Link } from "wouter";
 import { storageUrl } from "./overlayTypes";
 
 export type WatermarkPosition = "top-left" | "top-right" | "bottom-left" | "bottom-right";
@@ -97,16 +98,21 @@ const POSITIONS: { id: WatermarkPosition; label: string }[] = [
 ];
 
 export function BrandWatermarkPanel({
-  watermark, setWatermark, uploadFile,
+  watermark, setWatermark, uploadFile, saved = null, onSaveDefault, locked = false,
 }: {
   watermark: BrandWatermark | null;
   setWatermark: (wm: BrandWatermark | null) => void;
   uploadFile: (file: File) => Promise<string>;
+  /** The watermark saved in the creator's brand kit. */
+  saved?: BrandWatermark | null;
+  /** Saves a watermark to the creator's brand kit (their account). */
+  onSaveDefault?: (wm: BrandWatermark) => Promise<void>;
+  /** Free trial accounts see what the feature does and where to get it. */
+  locked?: boolean;
 }) {
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const [saved, setSaved] = useState<BrandWatermark | null>(() => loadSavedWatermark());
   const wm = watermark;
   const on = !!wm;
   const patch = (p: Partial<BrandWatermark>) => setWatermark({ ...(wm ?? DEFAULT_TEXT_WATERMARK), ...p });
@@ -125,6 +131,21 @@ export function BrandWatermarkPanel({
     } finally {
       setUploading(false);
     }
+  }
+
+  if (locked) {
+    return (
+      <section className="mb-4 rounded-xl border border-border/60 bg-secondary/20 p-4" data-testid="panel-brand-watermark-locked">
+        <h3 className="flex items-center gap-2 text-sm font-semibold"><Lock className="h-4 w-4 text-primary" /> Your watermark and brand kit</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Stamp your channel name or logo on every video, and save your colours and narrator voice to your account.
+          Included with any plan or credit pack.
+        </p>
+        <Button asChild size="sm" className="mt-3" data-testid="button-brand-kit-unlock">
+          <Link href="/pricing">See plans and credit packs</Link>
+        </Button>
+      </section>
+    );
   }
 
   const savedMatches = !!saved && JSON.stringify(saved) === JSON.stringify(serializeBrandWatermark(wm));
@@ -193,7 +214,14 @@ export function BrandWatermarkPanel({
             <Button
               type="button" size="sm" variant="outline"
               disabled={!serializeBrandWatermark(wm) || savedMatches}
-              onClick={() => { const s = serializeBrandWatermark(wm); storeSavedWatermark(s); setSaved(s); toast({ title: "Watermark saved", description: "Turn it on in any project with one click." }); }}
+              onClick={() => {
+                const s = serializeBrandWatermark(wm);
+                if (!s) return;
+                storeSavedWatermark(s);
+                (onSaveDefault ? onSaveDefault(s) : Promise.resolve())
+                  .then(() => toast({ title: "Watermark saved to your brand kit", description: "New projects start with it, and it's one click in any project." }))
+                  .catch((err: unknown) => toast({ title: "Watermark not saved", description: err instanceof Error ? err.message : "Try again.", variant: "destructive" }));
+              }}
               data-testid="button-save-default-watermark"
             >
               {savedMatches ? "Saved as my watermark" : "Save as my watermark"}

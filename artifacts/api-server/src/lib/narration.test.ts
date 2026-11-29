@@ -16,19 +16,19 @@ import { resolveMusic } from "../routes/narration.js";
 
 describe("AIBeatSync narration contract", () => {
   it("charges three credits per started 1,000 characters, minimum three", () => {
-    expect(narrationCost(MIN_SCRIPT_CHARS)).toBe(3);
-    expect(narrationCost(1_000)).toBe(3);
-    expect(narrationCost(1_001)).toBe(6);
-    expect(narrationCost(MAX_SCRIPT_CHARS)).toBe(117);
+    expect(narrationCost(MIN_SCRIPT_CHARS)).toBe(11);
+    expect(narrationCost(1_000)).toBe(11);
+    expect(narrationCost(1_001)).toBe(22);
+    expect(narrationCost(MAX_SCRIPT_CHARS)).toBe(429);
   });
 
   it("includes ElevenLabs music in the narration price without a separate surcharge", () => {
-    expect(narrationCost(40, true)).toBe(3);
-    expect(narrationCost(1_001, true)).toBe(6);
-    expect(narrationCost(40, "generated")).toBe(3);
-    expect(narrationCost(40, "soundtrack")).toBe(3);
-    expect(narrationCost(40, "upload")).toBe(3);
-    expect(narrationCost(40, "suno")).toBe(3);
+    expect(narrationCost(40, true)).toBe(11);
+    expect(narrationCost(1_001, true)).toBe(22);
+    expect(narrationCost(40, "generated")).toBe(11);
+    expect(narrationCost(40, "soundtrack")).toBe(11);
+    expect(narrationCost(40, "upload")).toBe(11);
+    expect(narrationCost(40, "suno")).toBe(11);
   });
 
   it("parses explicit music sources while retaining includeMusic compatibility", () => {

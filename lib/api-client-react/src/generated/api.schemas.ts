@@ -99,6 +99,33 @@ export type StudioVideoOverlayContentFrame = {
   height: number;
 };
 
+export type StudioOverlayCardTemplate = typeof StudioOverlayCardTemplate[keyof typeof StudioOverlayCardTemplate];
+
+
+export const StudioOverlayCardTemplate = {
+  title: 'title',
+  data: 'data',
+  number: 'number',
+  namebar: 'namebar',
+  credit: 'credit',
+} as const;
+
+export type StudioOverlayCardFields = {[key: string]: string};
+
+/**
+ * Studio card source (title, data, big number, name bar or credit tag). The overlay image is the rendered card.
+ */
+export interface StudioOverlayCard {
+  template: StudioOverlayCardTemplate;
+  fields: StudioOverlayCardFields;
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
+  bg: string;
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
+  accent: string;
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
+  text: string;
+}
+
 export interface StudioVideoOverlay {
   /** Omitted for legacy video overlays. Images display for durationSec with no audio or source trim. */
   kind?: StudioVideoOverlayKind;
@@ -172,6 +199,7 @@ export interface StudioVideoOverlay {
   fit?: StudioVideoOverlayFit;
   /** Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame. */
   contentFrame?: StudioVideoOverlayContentFrame;
+  card?: StudioOverlayCard;
 }
 
 export interface StudioTextCard {

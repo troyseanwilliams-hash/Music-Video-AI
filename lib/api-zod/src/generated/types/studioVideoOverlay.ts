@@ -5,6 +5,7 @@
  * BeatVision AI API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { StudioOverlayCard } from './studioOverlayCard';
 import type { StudioVideoOverlayContentFrame } from './studioVideoOverlayContentFrame';
 import type { StudioVideoOverlayFit } from './studioVideoOverlayFit';
 import type { StudioVideoOverlayKind } from './studioVideoOverlayKind';
@@ -83,4 +84,5 @@ export interface StudioVideoOverlay {
   fit?: StudioVideoOverlayFit;
   /** Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame. */
   contentFrame?: StudioVideoOverlayContentFrame;
+  card?: StudioOverlayCard;
 }

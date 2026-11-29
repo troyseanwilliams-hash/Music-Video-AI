@@ -67,6 +67,8 @@ import { OverlayPanel } from "@/components/montage/OverlayPanel";
 import { OverlayTimeline } from "@/components/montage/OverlayTimeline";
 import { AudioClipPanel } from "@/components/montage/AudioClipPanel";
 import { NarrationPanel } from "@/components/montage/NarrationPanel";
+import { CardPanel } from "@/components/montage/CardPanel";
+import { useBrandKit } from "@/components/montage/brandKit";
 import { BrandWatermarkPanel, BrandWatermarkPreview, normalizeBrandWatermark, serializeBrandWatermark, type BrandWatermark } from "@/components/montage/BrandWatermarkPanel";
 import { AudioClipPlayer } from "@/components/montage/AudioClipPlayer";
 import { AudioClipTimeline } from "@/components/montage/AudioClipTimeline";
@@ -394,6 +396,7 @@ export default function Editor() {
   const [musicMutesUnderlying, setMusicMutesUnderlying] = useState(false);
   // The creator's own watermark (channel name or logo) for the whole video.
   const [brandWatermark, setBrandWatermark] = useState<BrandWatermark | null>(null);
+  const brandKitApplied = useRef(false);
   // Narration and voiceover clips lower (duck) the video and soundtrack.
   const [voiceDuckLevel, setVoiceDuckLevel] = useState(1);
   const [selectedAudioClipId, setSelectedAudioClipId] = useState<string | null>(null);
@@ -442,6 +445,14 @@ export default function Editor() {
   const [beatsPerPhoto, setBeatsPerPhoto] = useState(2);
   // Saved projects store only durable object paths, never temporary browser URLs.
   const [currentProject, setCurrentProject] = useState<ProjectSummary | null>(null);
+  // The creator's brand kit (watermark, card colours, narrator voice).
+  const { kit: brandKit, save: saveBrandKit } = useBrandKit(isAuthenticated);
+  // A new, unsaved project starts with the creator's saved watermark.
+  useEffect(() => {
+    if (brandKitApplied.current || !brandKit) return;
+    brandKitApplied.current = true;
+    if (brandKit.watermark && !currentProject) setBrandWatermark((wm) => wm ?? brandKit.watermark ?? null);
+  }, [brandKit, currentProject]);
   const [savedManifest, setSavedManifest] = useState<string | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [projectsOpen, setProjectsOpen] = useState(false);
@@ -708,6 +719,9 @@ export default function Editor() {
   const packAccess = !!user && !user.isAdmin && user.subscriptionStatus !== "active" && !trialActive
     && statsData?.hasPurchasedCredits === true;
   const creditPricedAccess = trialActive || packAccess;
+  // Your own watermark and the saved brand kit come with any plan or credit pack, not the free trial.
+  // Mirrors api-server canUseBrandKit.
+  const brandKitAccess = !!user && (user.isAdmin || user.subscriptionStatus === "active" || statsData?.hasPurchasedCredits === true);
   const fullAccess = !!user && (user.isAdmin || user.subscriptionStatus === "active" || trialActive || packAccess);
 
   // Free-Remix quota (only relevant for non-subscribers after trial).
@@ -1804,7 +1818,7 @@ export default function Editor() {
         ...(overlays.length ? { overlays } : {}),
         ...(textCards.length ? { textCards } : {}),
         ...(audioClips.length ? { audioClips: serializeAudioClips(audioClips) } : {}),
-        ...(serializeBrandWatermark(brandWatermark) ? { brandWatermark: serializeBrandWatermark(brandWatermark) } : {}),
+        ...(brandKitAccess && serializeBrandWatermark(brandWatermark) ? { brandWatermark: serializeBrandWatermark(brandWatermark) } : {}),
       };
       const res = await fetch("/api/studio/render", {
         method: "POST",
@@ -2040,7 +2054,7 @@ export default function Editor() {
           onChangeText={(id, patch) => setTextCards((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)))}
         />
         <div className="pointer-events-none absolute inset-0 z-30" style={{ containerType: "size" }}>
-          <BrandWatermarkPreview watermark={brandWatermark} />
+          <BrandWatermarkPreview watermark={brandKitAccess ? brandWatermark : null} />
         </div>
         <AudioClipPlayer
           onUnderlyingMuteChange={setMusicMutesUnderlying}
@@ -2408,7 +2422,28 @@ export default function Editor() {
         </EditorTabPanel>
 
         <EditorTabPanel tab="overlay" active={activeTab}>
-      <BrandWatermarkPanel watermark={brandWatermark} setWatermark={setBrandWatermark} uploadFile={presignAndUpload} />
+      <BrandWatermarkPanel
+        watermark={brandWatermark}
+        setWatermark={setBrandWatermark}
+        uploadFile={presignAndUpload}
+        saved={brandKit?.watermark ?? null}
+        onSaveDefault={(wm) => saveBrandKit({ watermark: wm })}
+        locked={!brandKitAccess}
+      />
+      {segments.length > 0 && (
+        <CardPanel
+          overlays={overlays}
+          setOverlays={setOverlays}
+          selectedId={selectedOverlayId}
+          setSelectedId={setSelectedOverlayId}
+          playheadSec={progress * totalDuration}
+          totalDuration={totalDuration}
+          orientation={orientation}
+          uploadFile={presignAndUpload}
+          brandColors={brandKit?.colors ?? null}
+          onSaveBrandColors={brandKitAccess ? (colors) => saveBrandKit({ colors }) : undefined}
+        />
+      )}
       {(segments.length > 0 || overlays.length > 0 || textCards.length > 0) && (
         <OverlayPanel
           overlays={overlays}
@@ -2782,6 +2817,8 @@ export default function Editor() {
           totalDuration={totalDuration}
           uploadFile={presignAndUpload}
           onSourceDuration={recordAudioSourceDuration}
+          defaultVoiceId={brandKit?.voiceId ?? null}
+          onSaveDefaultVoice={brandKitAccess ? (voiceId) => saveBrandKit({ voiceId }) : undefined}
         />
       </div>
       {(segments.length > 0 || audioClips.length > 0) && (

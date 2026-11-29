@@ -36,6 +36,21 @@ export async function hasPurchasedTopupCredits(exec: Executor, userId: string): 
 }
 
 /**
+ * Your own watermark and the saved brand kit: any paid plan or a purchased
+ * credit pack (while purchased credits remain), and admins. Not the free trial.
+ */
+export async function canUseBrandKit(
+  exec: Executor,
+  user: { id?: string | null; email?: string | null; subscriptionStatus?: string | null } | null | undefined,
+): Promise<boolean> {
+  if (!user?.id) return false;
+  const admin = process.env.ADMIN_EMAIL;
+  if (admin && user.email?.toLowerCase() === admin.toLowerCase()) return true;
+  if (user.subscriptionStatus === "active") return true;
+  return hasPurchasedTopupCredits(exec, user.id);
+}
+
+/**
  * Entitlement to spend credits on generation: an active subscription, an
  * unexpired trial, OR purchased top-up credits.
  */

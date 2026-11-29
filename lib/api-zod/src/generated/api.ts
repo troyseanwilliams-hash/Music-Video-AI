@@ -2250,6 +2250,11 @@ export const createStudioProjectBodyManifestOverlaysItemContentFrameWidthMax = 1
 export const createStudioProjectBodyManifestOverlaysItemContentFrameHeightExclusiveMin = 0;
 export const createStudioProjectBodyManifestOverlaysItemContentFrameHeightMax = 1;
 
+export const createStudioProjectBodyManifestOverlaysItemCardFieldsMaxOne = 300;
+
+export const createStudioProjectBodyManifestOverlaysItemCardBgRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const createStudioProjectBodyManifestOverlaysItemCardAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const createStudioProjectBodyManifestOverlaysItemCardTextRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
 export const createStudioProjectBodyManifestOverlaysMax = 100;
 
 export const createStudioProjectBodyManifestTextCardsItemIdMax = 100;
@@ -2354,7 +2359,14 @@ export const CreateStudioProjectBody = zod.object({
   "y": zod.number().min(createStudioProjectBodyManifestOverlaysItemContentFrameYMin).max(createStudioProjectBodyManifestOverlaysItemContentFrameYMax),
   "width": zod.number().gt(createStudioProjectBodyManifestOverlaysItemContentFrameWidthExclusiveMin).max(createStudioProjectBodyManifestOverlaysItemContentFrameWidthMax),
   "height": zod.number().gt(createStudioProjectBodyManifestOverlaysItemContentFrameHeightExclusiveMin).max(createStudioProjectBodyManifestOverlaysItemContentFrameHeightMax)
-}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.')
+}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.'),
+  "card": zod.object({
+  "template": zod.enum(['title', 'data', 'number', 'namebar', 'credit']),
+  "fields": zod.record(zod.string(), zod.string().max(createStudioProjectBodyManifestOverlaysItemCardFieldsMaxOne)),
+  "bg": zod.string().regex(createStudioProjectBodyManifestOverlaysItemCardBgRegExp),
+  "accent": zod.string().regex(createStudioProjectBodyManifestOverlaysItemCardAccentRegExp),
+  "text": zod.string().regex(createStudioProjectBodyManifestOverlaysItemCardTextRegExp)
+}).optional().describe('Studio card source (title, data, big number, name bar or credit tag). The overlay image is the rendered card.')
 })).max(createStudioProjectBodyManifestOverlaysMax).optional(),
   "textCards": zod.array(zod.object({
   "id": zod.string().min(1).max(createStudioProjectBodyManifestTextCardsItemIdMax),
@@ -2481,6 +2493,11 @@ export const createStudioProjectResponseManifestOverlaysItemContentFrameWidthMax
 export const createStudioProjectResponseManifestOverlaysItemContentFrameHeightExclusiveMin = 0;
 export const createStudioProjectResponseManifestOverlaysItemContentFrameHeightMax = 1;
 
+export const createStudioProjectResponseManifestOverlaysItemCardFieldsMaxOne = 300;
+
+export const createStudioProjectResponseManifestOverlaysItemCardBgRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const createStudioProjectResponseManifestOverlaysItemCardAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const createStudioProjectResponseManifestOverlaysItemCardTextRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
 export const createStudioProjectResponseManifestOverlaysMax = 100;
 
 export const createStudioProjectResponseManifestTextCardsItemIdMax = 100;
@@ -2586,7 +2603,14 @@ export const CreateStudioProjectResponse = zod.object({
   "y": zod.number().min(createStudioProjectResponseManifestOverlaysItemContentFrameYMin).max(createStudioProjectResponseManifestOverlaysItemContentFrameYMax),
   "width": zod.number().gt(createStudioProjectResponseManifestOverlaysItemContentFrameWidthExclusiveMin).max(createStudioProjectResponseManifestOverlaysItemContentFrameWidthMax),
   "height": zod.number().gt(createStudioProjectResponseManifestOverlaysItemContentFrameHeightExclusiveMin).max(createStudioProjectResponseManifestOverlaysItemContentFrameHeightMax)
-}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.')
+}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.'),
+  "card": zod.object({
+  "template": zod.enum(['title', 'data', 'number', 'namebar', 'credit']),
+  "fields": zod.record(zod.string(), zod.string().max(createStudioProjectResponseManifestOverlaysItemCardFieldsMaxOne)),
+  "bg": zod.string().regex(createStudioProjectResponseManifestOverlaysItemCardBgRegExp),
+  "accent": zod.string().regex(createStudioProjectResponseManifestOverlaysItemCardAccentRegExp),
+  "text": zod.string().regex(createStudioProjectResponseManifestOverlaysItemCardTextRegExp)
+}).optional().describe('Studio card source (title, data, big number, name bar or credit tag). The overlay image is the rendered card.')
 })).max(createStudioProjectResponseManifestOverlaysMax).optional(),
   "textCards": zod.array(zod.object({
   "id": zod.string().min(1).max(createStudioProjectResponseManifestTextCardsItemIdMax),
@@ -2728,6 +2752,11 @@ export const getStudioProjectResponseManifestOverlaysItemContentFrameWidthMax = 
 export const getStudioProjectResponseManifestOverlaysItemContentFrameHeightExclusiveMin = 0;
 export const getStudioProjectResponseManifestOverlaysItemContentFrameHeightMax = 1;
 
+export const getStudioProjectResponseManifestOverlaysItemCardFieldsMaxOne = 300;
+
+export const getStudioProjectResponseManifestOverlaysItemCardBgRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getStudioProjectResponseManifestOverlaysItemCardAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getStudioProjectResponseManifestOverlaysItemCardTextRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
 export const getStudioProjectResponseManifestOverlaysMax = 100;
 
 export const getStudioProjectResponseManifestTextCardsItemIdMax = 100;
@@ -2833,7 +2862,14 @@ export const GetStudioProjectResponse = zod.object({
   "y": zod.number().min(getStudioProjectResponseManifestOverlaysItemContentFrameYMin).max(getStudioProjectResponseManifestOverlaysItemContentFrameYMax),
   "width": zod.number().gt(getStudioProjectResponseManifestOverlaysItemContentFrameWidthExclusiveMin).max(getStudioProjectResponseManifestOverlaysItemContentFrameWidthMax),
   "height": zod.number().gt(getStudioProjectResponseManifestOverlaysItemContentFrameHeightExclusiveMin).max(getStudioProjectResponseManifestOverlaysItemContentFrameHeightMax)
-}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.')
+}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.'),
+  "card": zod.object({
+  "template": zod.enum(['title', 'data', 'number', 'namebar', 'credit']),
+  "fields": zod.record(zod.string(), zod.string().max(getStudioProjectResponseManifestOverlaysItemCardFieldsMaxOne)),
+  "bg": zod.string().regex(getStudioProjectResponseManifestOverlaysItemCardBgRegExp),
+  "accent": zod.string().regex(getStudioProjectResponseManifestOverlaysItemCardAccentRegExp),
+  "text": zod.string().regex(getStudioProjectResponseManifestOverlaysItemCardTextRegExp)
+}).optional().describe('Studio card source (title, data, big number, name bar or credit tag). The overlay image is the rendered card.')
 })).max(getStudioProjectResponseManifestOverlaysMax).optional(),
   "textCards": zod.array(zod.object({
   "id": zod.string().min(1).max(getStudioProjectResponseManifestTextCardsItemIdMax),
@@ -2977,6 +3013,11 @@ export const updateStudioProjectBodyManifestOverlaysItemContentFrameWidthMax = 1
 export const updateStudioProjectBodyManifestOverlaysItemContentFrameHeightExclusiveMin = 0;
 export const updateStudioProjectBodyManifestOverlaysItemContentFrameHeightMax = 1;
 
+export const updateStudioProjectBodyManifestOverlaysItemCardFieldsMaxOne = 300;
+
+export const updateStudioProjectBodyManifestOverlaysItemCardBgRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateStudioProjectBodyManifestOverlaysItemCardAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateStudioProjectBodyManifestOverlaysItemCardTextRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
 export const updateStudioProjectBodyManifestOverlaysMax = 100;
 
 export const updateStudioProjectBodyManifestTextCardsItemIdMax = 100;
@@ -3081,7 +3122,14 @@ export const UpdateStudioProjectBody = zod.object({
   "y": zod.number().min(updateStudioProjectBodyManifestOverlaysItemContentFrameYMin).max(updateStudioProjectBodyManifestOverlaysItemContentFrameYMax),
   "width": zod.number().gt(updateStudioProjectBodyManifestOverlaysItemContentFrameWidthExclusiveMin).max(updateStudioProjectBodyManifestOverlaysItemContentFrameWidthMax),
   "height": zod.number().gt(updateStudioProjectBodyManifestOverlaysItemContentFrameHeightExclusiveMin).max(updateStudioProjectBodyManifestOverlaysItemContentFrameHeightMax)
-}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.')
+}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.'),
+  "card": zod.object({
+  "template": zod.enum(['title', 'data', 'number', 'namebar', 'credit']),
+  "fields": zod.record(zod.string(), zod.string().max(updateStudioProjectBodyManifestOverlaysItemCardFieldsMaxOne)),
+  "bg": zod.string().regex(updateStudioProjectBodyManifestOverlaysItemCardBgRegExp),
+  "accent": zod.string().regex(updateStudioProjectBodyManifestOverlaysItemCardAccentRegExp),
+  "text": zod.string().regex(updateStudioProjectBodyManifestOverlaysItemCardTextRegExp)
+}).optional().describe('Studio card source (title, data, big number, name bar or credit tag). The overlay image is the rendered card.')
 })).max(updateStudioProjectBodyManifestOverlaysMax).optional(),
   "textCards": zod.array(zod.object({
   "id": zod.string().min(1).max(updateStudioProjectBodyManifestTextCardsItemIdMax),
@@ -3208,6 +3256,11 @@ export const updateStudioProjectResponseManifestOverlaysItemContentFrameWidthMax
 export const updateStudioProjectResponseManifestOverlaysItemContentFrameHeightExclusiveMin = 0;
 export const updateStudioProjectResponseManifestOverlaysItemContentFrameHeightMax = 1;
 
+export const updateStudioProjectResponseManifestOverlaysItemCardFieldsMaxOne = 300;
+
+export const updateStudioProjectResponseManifestOverlaysItemCardBgRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateStudioProjectResponseManifestOverlaysItemCardAccentRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const updateStudioProjectResponseManifestOverlaysItemCardTextRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
 export const updateStudioProjectResponseManifestOverlaysMax = 100;
 
 export const updateStudioProjectResponseManifestTextCardsItemIdMax = 100;
@@ -3313,7 +3366,14 @@ export const UpdateStudioProjectResponse = zod.object({
   "y": zod.number().min(updateStudioProjectResponseManifestOverlaysItemContentFrameYMin).max(updateStudioProjectResponseManifestOverlaysItemContentFrameYMax),
   "width": zod.number().gt(updateStudioProjectResponseManifestOverlaysItemContentFrameWidthExclusiveMin).max(updateStudioProjectResponseManifestOverlaysItemContentFrameWidthMax),
   "height": zod.number().gt(updateStudioProjectResponseManifestOverlaysItemContentFrameHeightExclusiveMin).max(updateStudioProjectResponseManifestOverlaysItemContentFrameHeightMax)
-}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.')
+}).optional().describe('Presenter split layouts. While this overlay is active the main timeline is fitted inside this frame.'),
+  "card": zod.object({
+  "template": zod.enum(['title', 'data', 'number', 'namebar', 'credit']),
+  "fields": zod.record(zod.string(), zod.string().max(updateStudioProjectResponseManifestOverlaysItemCardFieldsMaxOne)),
+  "bg": zod.string().regex(updateStudioProjectResponseManifestOverlaysItemCardBgRegExp),
+  "accent": zod.string().regex(updateStudioProjectResponseManifestOverlaysItemCardAccentRegExp),
+  "text": zod.string().regex(updateStudioProjectResponseManifestOverlaysItemCardTextRegExp)
+}).optional().describe('Studio card source (title, data, big number, name bar or credit tag). The overlay image is the rendered card.')
 })).max(updateStudioProjectResponseManifestOverlaysMax).optional(),
   "textCards": zod.array(zod.object({
   "id": zod.string().min(1).max(updateStudioProjectResponseManifestTextCardsItemIdMax),

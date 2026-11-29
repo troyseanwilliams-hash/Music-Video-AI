@@ -28,6 +28,12 @@ export const VideoOverlaySchema = z.object({
     width: z.number().finite().positive().max(1),
     height: z.number().finite().positive().max(1),
   }).strict().optional(),
+  /** Studio card source text (the image itself is the overlay); kept so the card can be edited. */
+  card: z.object({
+    template: z.enum(["title", "data", "number", "namebar", "credit"]),
+    fields: z.record(z.string().max(300)).refine((f) => Object.keys(f).length <= 12, "Too many card fields."),
+    bg: color, accent: color, text: color,
+  }).strict().optional(),
 }).strict().superRefine((layer, ctx) => {
   if (layer.contentFrame && (layer.contentFrame.x + layer.contentFrame.width > 1.001 || layer.contentFrame.y + layer.contentFrame.height > 1.001))
     ctx.addIssue({ code: "custom", message: "Keep the content frame inside the video." });

@@ -13,7 +13,7 @@ import { eq, and, gte, ne, count, sql, inArray, isNull, desc } from "drizzle-orm
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { FREE_EDITOR_EXPORTS_PER_MONTH, EDITOR_OVERAGE_COST, TRIAL_LYRIC_EXPORTS } from "../lib/editorCost.js";
-import { hasPurchasedTopupCredits } from "../lib/paidCreditEntitlement.js";
+import { canUseBrandKit, hasPurchasedTopupCredits } from "../lib/paidCreditEntitlement.js";
 import { LYRIC_OVERLAY_COST, LYRIC_ALIGN_COST, TRIAL_FREE_ALIGNS } from "../lib/creditCost.js";
 import { MAX_LYRICS_LENGTH } from "../lib/lyricLimits.js";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage.js";
@@ -449,6 +449,15 @@ router.post("/studio/render", async (req, res) => {
     && await hasPurchasedTopupCredits(db, req.user.id);
   // Full Editor access during the 7-day trial, with a subscription or credit pack, or for admins.
   const fullAccess = isAdmin || isSubscribed || trialActive || packAccess;
+
+  // Your own watermark comes with any plan or credit pack, not the free trial.
+  if (input.brandWatermark && !(await canUseBrandKit(db, userRecord))) {
+    res.status(403).json({
+      error: "Your own watermark comes with any plan or credit pack. Turn it off to export, or pick a plan.",
+      code: "BRAND_KIT_LOCKED",
+    });
+    return;
+  }
 
   // Remix Lab exports stay CLEAN (no watermark) — it's a headline advantage over
   // CapCut, whose free tier stamps one on. The viral "Made with AIBeatSync"
