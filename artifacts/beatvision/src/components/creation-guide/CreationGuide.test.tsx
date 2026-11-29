@@ -33,13 +33,13 @@ describe("First creation choices", () => {
     act(() => root.render(<CreationGuide />));
     act(() => document.querySelector<HTMLButtonElement>('[data-testid="button-help-create"]')!.click());
   }
-  it("shows three primary starts and keeps all other tools collapsed", () => {
+  it("shows three primary starts (video card first) and keeps all other tools collapsed", () => {
     open();
     const list = document.querySelector('[data-testid="creation-goal-list"]')!;
     expect(list.querySelectorAll(":scope > button")).toHaveLength(3);
-    const extra = list.querySelector("details")!;
+    const extra = list.querySelector<HTMLDetailsElement>('[data-testid="more-creation-options"]')!;
     expect(extra.open).toBe(false);
-    expect(extra.querySelectorAll("button")).toHaveLength(4);
+    expect(extra.querySelectorAll("button")).toHaveLength(5);
     expect(list.textContent).toContain(`${getStarterCost().total} credits`);
     expect(list.textContent).toContain("Approve the storyboard before spending");
   });

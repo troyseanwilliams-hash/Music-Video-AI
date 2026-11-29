@@ -4,7 +4,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { track } from "@/lib/analytics";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { PlaySquare, Film, Music, BookOpen, Sparkles, Image as ImageIcon, Mic2 } from "lucide-react";
+import { PlaySquare, Film, Music, BookOpen, Sparkles, Image as ImageIcon, Mic2, Gift, Play } from "lucide-react";
+import { CardExampleVideo } from "@/components/cards/CardExample";
 import { shouldAutoOpen, setGuideDismissed } from "./utils";
 import { buildAuthUrl } from "@/lib/authIntent";
 import { FREE_OFFER_COPY } from "@/lib/freeOffer";
@@ -92,7 +93,7 @@ export function CreationGuide() {
             <DialogHeader className="text-left">
               <DialogTitle className="text-xl sm:text-2xl font-bold pr-10 [@media(max-height:500px)]:text-lg">Start with one creation</DialogTitle>
               <DialogDescription className="text-sm sm:text-base mt-1.5 sm:mt-2 [@media(max-height:500px)]:sr-only">
-                 Pick a starting point. Choosing a path is free—you review any credit cost before creating.
+                 Pick a starting point. You see any credit cost before you create.
               </DialogDescription>
             </DialogHeader>
           </div>
@@ -102,19 +103,30 @@ export function CreationGuide() {
               <GoalCard
                 key={choice.goal}
                 title={choice.title}
-                badge={choice.goal === "generate" ? "Guided" : undefined}
-                icon={choice.goal === "montage" ? <Film className="w-5 h-5 sm:w-6 sm:h-6" /> : choice.goal === "generate" ? <PlaySquare className="w-5 h-5 sm:w-6 sm:h-6" /> : <ImageIcon className="w-5 h-5 sm:w-6 sm:h-6" />}
+                badge={choice.goal === "generate" ? "Guided" : choice.goal === "card" ? "New" : undefined}
+                icon={choice.goal === "card" ? <Gift className="w-5 h-5 sm:w-6 sm:h-6" /> : choice.goal === "montage" ? <Film className="w-5 h-5 sm:w-6 sm:h-6" /> : <PlaySquare className="w-5 h-5 sm:w-6 sm:h-6" />}
                 description={choice.description}
                 onClick={() => handleSelect(choice.goal, choice.href, true)}
                 testId={`goal-${choice.goal}`}
               />
             ))}
+            <details className="shrink-0 rounded-lg border border-border/60 p-3" data-testid="card-example-toggle">
+              <summary className="flex cursor-pointer items-center gap-2 py-1 text-sm font-semibold"><Play className="h-4 w-4 text-primary" /> Watch an example video card</summary>
+              <div className="mx-auto mt-3 w-[180px]"><CardExampleVideo where="help" /></div>
+            </details>
             <p className="text-xs leading-relaxed text-muted-foreground">
               {FREE_OFFER_COPY.short} {FREE_OFFER_COPY.expiry} Credits and plan rules apply.
             </p>
             <details className="shrink-0 rounded-lg border border-border/60 p-3" data-testid="more-creation-options">
               <summary className="cursor-pointer py-1 text-sm font-semibold">More ways to create</summary>
               <div className="mt-3 flex flex-col gap-3">
+            <GoalCard
+              title="Create images"
+              icon={<ImageIcon className="w-5 h-5 sm:w-6 sm:h-6" />}
+              description="Turn an idea into images for a post or a future video. You see the credit total before creating."
+              onClick={() => handleSelect("images", "/images", true)}
+              testId="goal-images"
+            />
             <GoalCard
               title="Commentary or Podcast Video"
               icon={<Mic2 className="w-5 h-5 sm:w-6 sm:h-6" />}

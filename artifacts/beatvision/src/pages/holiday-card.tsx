@@ -6,6 +6,7 @@ import { GREETING_GROUPS, greetingLinesFor, greetingMessage, lineHasGreeting, sp
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useSEO } from "@/hooks/useSEO";
+import { CardExampleVideo, CardHowItWorks } from "@/components/cards/CardExample";
 import { buildAuthUrl } from "@/lib/authIntent";
 import { trackEvent } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
@@ -326,6 +327,8 @@ export default function HolidayCard() {
         <h1 className="mb-3 text-4xl font-extrabold tracking-tight">Video cards</h1>
         <p className="mb-6 text-lg text-muted-foreground">Turn your photos into a narrated card for the holidays, a birthday or Valentine's Day. Pick a theme, write a message, and choose a voice to read it.</p>
         <Button asChild size="lg" className="rounded-full"><Link href={buildAuthUrl("/register", { returnTo: "/holiday-card" })}>Make your free card</Link></Button>
+        <div className="mx-auto mt-8 w-[220px]"><CardExampleVideo where="landing" /></div>
+        <p className="mt-2 text-xs text-muted-foreground">An example card made with AIBeatSync. Your first card is free.</p>
       </div>
     );
   }
@@ -341,6 +344,8 @@ export default function HolidayCard() {
           </p>
         )}
       </div>
+
+      <div className="mb-6"><CardHowItWorks where="card_page" /></div>
 
       <div className="grid gap-8 md:grid-cols-[1fr_320px]">
         <div className="space-y-6">

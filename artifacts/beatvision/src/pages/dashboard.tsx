@@ -13,7 +13,7 @@ import { track } from "@/lib/analytics";
 const STARTER_TOTAL = getStarterCost().total;
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, Plus, Film, CheckCircle2, Clock, AlertCircle, Crown, Play, Coins, Trash2, Zap, Mail, X, Wand2, Music2, Sparkles, Smile, Quote, Lightbulb, Scissors, type LucideIcon } from "lucide-react";
+import { Gift, Loader2, Plus, Film, CheckCircle2, Clock, AlertCircle, Crown, Play, Coins, Trash2, Zap, Mail, X, Wand2, Music2, Sparkles, Smile, Quote, Lightbulb, Scissors, type LucideIcon } from "lucide-react";
 import ReferEarnCard from "@/components/ReferEarnCard";
 import { DashboardCreditBalance, DashboardCreditHistory } from "@/components/DashboardCredits";
 import { Switch } from "@/components/ui/switch";
@@ -306,13 +306,13 @@ export default function Dashboard() {
                     className="rounded-xl border border-primary/30 bg-background/40 p-4 transition-colors hover:border-primary/70"
                     data-testid={choice.goal === "generate" ? "link-dashboard-starter" : `link-dashboard-${choice.goal}`}
                   >
-                    {choice.goal === "montage" ? <Scissors className="mb-2 h-5 w-5 text-primary" /> : <Wand2 className="mb-2 h-5 w-5 text-primary" />}
+                    {choice.goal === "card" ? <Gift className="mb-2 h-5 w-5 text-primary" /> : choice.goal === "montage" ? <Scissors className="mb-2 h-5 w-5 text-primary" /> : <Wand2 className="mb-2 h-5 w-5 text-primary" />}
                     <p className="text-sm font-semibold">{choice.title}</p>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{choice.description}</p>
                   </Link>
                 ))}
               </div>
-              <p className="mt-3 text-xs text-muted-foreground">Looking for music, narration, or photo animation? Open Help for more ways to create.</p>
+              <p className="mt-3 text-xs text-muted-foreground">Looking for images, music, narration or photo animation? Open Help for more ways to create.</p>
             </div>
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
