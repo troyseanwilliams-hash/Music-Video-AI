@@ -44,6 +44,7 @@ import {
   planImagePackScenes,
 } from "../lib/shotPlan.js";
 import { assessGeneratedMediaPrompt } from "../lib/promptSafety.js";
+import { writeImageSetScenes } from "../lib/promptBuilder.js";
 
 const router = Router();
 const MAX_IMAGE_PACK_COUNT = 30;
@@ -268,6 +269,33 @@ export function buildImagePackPlan(input: {
   }));
 }
 
+/**
+ * A plain description asked for several images: have the writer turn it into
+ * a numbered list of different scenes first, so the pack does not repeat the
+ * same prompt N times. Numbered scripts and single images pass through.
+ */
+export async function expandImagePackPrompt(input: {
+  prompt: string;
+  style?: string | null;
+  imageCount: number;
+  hasCharacterReference: boolean;
+}): Promise<string> {
+  if (input.imageCount < 2 || hasNumberedImagePackScript(input.prompt)) return input.prompt;
+  const written = await writeImageSetScenes({
+    prompt: input.prompt,
+    imageCount: input.imageCount,
+    hasReferenceImage: input.hasCharacterReference,
+    style: input.style,
+  });
+  if (!written) return input.prompt;
+  const direction = written.series.replace(/^\s*\d+[.)]\s*/, "");
+  const script = [
+    ...(direction ? [direction] : []),
+    ...written.scenes.map((scene, i) => `${i + 1}. ${scene}`),
+  ].join("\n");
+  return script.length <= MAX_IMAGE_PACK_PROMPT_LENGTH ? script : input.prompt;
+}
+
 export function validateApprovedImageScenes(
   scenes: ApprovedImageScene[],
   imageCount: number,
@@ -352,7 +380,12 @@ router.post("/image-packs", async (req, res) => {
   try {
     scenes = approvedScenes
       ? validateApprovedImageScenes(approvedScenes, imageCount)
-      : buildImagePackPlan({ prompt, style, imageCount, hasCharacterReference: Boolean(referenceImagePath) });
+      : buildImagePackPlan({
+        prompt: await expandImagePackPrompt({ prompt, style, imageCount, hasCharacterReference: Boolean(referenceImagePath) }),
+        style,
+        imageCount,
+        hasCharacterReference: Boolean(referenceImagePath),
+      });
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : "Invalid approved image scenes." });
     return;
@@ -504,7 +537,7 @@ router.post("/image-packs/plan", async (req, res): Promise<void> => {
   }
   try {
     const scenes = buildImagePackPlan({
-      prompt,
+      prompt: await expandImagePackPrompt({ prompt, style, imageCount, hasCharacterReference: Boolean(referenceImagePath) }),
       style,
       imageCount,
       hasCharacterReference: Boolean(referenceImagePath),

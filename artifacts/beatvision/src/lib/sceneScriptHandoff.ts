@@ -29,6 +29,8 @@ export type SceneScriptHandoff = {
   audio?: SceneScriptHandoffAudio;
   /** Planner inputs identify a plan without trusting it after settings change. */
   planner?: SceneScriptHandoffPlanner;
+  /** Planned length in seconds when no track was chosen (a video without music). */
+  durationSeconds?: number;
 };
 
 export function saveSceneScriptHandoff(
@@ -41,6 +43,10 @@ export function saveSceneScriptHandoff(
   const originalStory = typeof input === "string" ? undefined : input.originalStory?.trim();
   const audio = typeof input === "string" ? undefined : input.audio;
   const planner = typeof input === "string" ? undefined : input.planner;
+  const durationSeconds = typeof input === "string" ? undefined : input.durationSeconds;
+  if (
+    (durationSeconds !== undefined && (!Number.isFinite(durationSeconds) || durationSeconds <= 0))
+  ) return false;
   if (
     (originalStory && originalStory.length > MAX_SCENE_SCRIPT_HANDOFF_LENGTH)
     || (audio && (!audio.title.trim() || !audio.objectPath.startsWith("/objects/")))
@@ -66,6 +72,7 @@ export function saveSceneScriptHandoff(
         ...(planner.settings ? { settings: planner.settings } : {}),
       },
     } : {}),
+    ...(durationSeconds !== undefined && !audio ? { durationSeconds: Math.round(durationSeconds) } : {}),
   };
   storage.setItem(SCENE_SCRIPT_HANDOFF_KEY, JSON.stringify(handoff));
   return true;
@@ -120,6 +127,12 @@ export function consumeSceneScriptHandoff(storage: HandoffStorage = window.sessi
         ...(originalStory ? { originalStory } : {}),
         ...(audio ? { audio } : {}),
         ...(planner ? { planner } : {}),
+        ...(!audio
+          && typeof parsed.durationSeconds === "number"
+          && Number.isFinite(parsed.durationSeconds)
+          && parsed.durationSeconds > 0
+          ? { durationSeconds: Math.round(parsed.durationSeconds) }
+          : {}),
       };
     }
     // Version 2 stored only mode and script. Retain it so existing in-flight

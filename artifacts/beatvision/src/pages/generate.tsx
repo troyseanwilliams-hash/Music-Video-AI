@@ -670,13 +670,20 @@ function GenerateWorkspace() {
         setObjectPath(sceneScript.audio.objectPath);
         setUploadedFileName(sceneScript.audio.title);
         handleDurationChange(CreateJobRequestRequestedDuration.full);
+      } else if (sceneScript.durationSeconds) {
+        // Planned without music: start as a video with no music at the planned
+        // length, so every scene gets its own segment. Music can still be added.
+        setSourceType(CreateJobRequestAudioSourceType.none);
+        setSilentFilmDurationSeconds(Math.max(5, Math.min(MAX_FULL_SECONDS, sceneScript.durationSeconds)));
       }
       if (sceneScript.originalStory) {
         toast({
           title: "Prompt Studio plan loaded",
           description: sceneScript.audio
             ? "Your edited numbered scenes and selected track were loaded. Audio will be re-analyzed before review."
-            : "Your edited numbered scenes were loaded for storyboard review.",
+            : sceneScript.durationSeconds
+              ? `Your ${sceneScript.script.split(/\n/).filter((l) => /^\s*\d+\./.test(l)).length} scenes were loaded as a ${Math.floor(sceneScript.durationSeconds / 60) ? `${Math.floor(sceneScript.durationSeconds / 60)}:${String(sceneScript.durationSeconds % 60).padStart(2, "0")} min` : `${sceneScript.durationSeconds}-second`} video with no music. Add music in step 1 if you like.`
+              : "Your edited numbered scenes were loaded for storyboard review.",
         });
       }
     }

@@ -687,3 +687,53 @@ export async function writeTimedScenes(input: {
   if (new Set(scenes.map((sc) => sc.imagePrompt.toLowerCase())).size < Math.ceil(count * 0.8)) return null;
   return { scenes, source: out!.source };
 }
+
+// ---------------------------------------------------------------------------
+// Image pack writer: turns one description into N different still images that
+// belong to the same set, instead of N copies of the same prompt.
+
+const IMAGE_SET_SYSTEM = `You plan a set of still images for an AI image generator.
+You receive a description and the number of images wanted. Return ONLY valid JSON in exactly this shape:
+{"series":"one short sentence with the shared look and recurring subjects","scenes":["image 1 prompt","image 2 prompt"]}
+
+Rules:
+- Return exactly the requested number of scenes.
+- Cover everything the description asks for. When it lists several moments, activities or places, give each its own image; when it describes one subject, show it in clearly different moments, actions, settings or angles.
+- Each scene is 20-40 words: the subject and what they are doing, the setting, then lighting, mood and composition. One moment and one location per image.
+- Keep recurring people, animals and places consistent: use the same short visible description in every image they appear in. Never swap in a different person or drop the main subject unless the description asks for it.
+- No text, captions, logos or provider names in the images.
+- Keep it safe for standard image checks: no nudity, gore or self-harm; keep minors fully clothed, supervised and safe.
+- If a reference image will be attached, write "use the attached reference image for the character" in images where the main character appears, instead of describing their face, hair or clothing.
+
+Return no markdown and no extra keys.`;
+
+export async function writeImageSetScenes(input: {
+  prompt: string;
+  imageCount: number;
+  hasReferenceImage?: boolean;
+  style?: string | null;
+}): Promise<{ series: string; scenes: string[] } | null> {
+  const count = Math.max(1, Math.min(30, Math.round(input.imageCount)));
+  const out = await callLLM(
+    IMAGE_SET_SYSTEM,
+    [
+      `Description:\n${input.prompt.trim()}`,
+      `Visual style: ${input.style || "cinematic"}.`,
+      `Reference image will be attached: ${input.hasReferenceImage ? "yes" : "no"}.`,
+      `Number of images: ${count}.`,
+    ].join("\n\n"),
+    Math.min(6000, 250 + count * 90),
+    0.7,
+    60_000,
+  );
+  const parsed = out ? extractJson<{ series?: unknown; scenes?: unknown }>(out.text) : null;
+  const raw = Array.isArray(parsed?.scenes) ? parsed!.scenes : [];
+  if (raw.length < count) return null;
+  const maxPrompt = Math.max(120, Math.min(360, Math.floor((MAX_SCENE_SCRIPT_LENGTH - 700 - count * 8) / count)));
+  const scenes = raw.slice(0, count).map((item) =>
+    compactSceneText(typeof item === "string" ? item : (item as { prompt?: unknown })?.prompt, maxPrompt, ""));
+  if (scenes.some((sc) => sc.length < 15)) return null;
+  if (new Set(scenes.map((sc) => sc.toLowerCase())).size < count) return null;
+  const series = compactSceneText(parsed?.series, 400, "");
+  return { series, scenes };
+}

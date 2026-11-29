@@ -5,21 +5,16 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { LYRICS_BUILD_COST, canAffordCredits } from "@/lib/creditPricing";
 import { saveSceneScriptHandoff } from "@/lib/sceneScriptHandoff";
-import { useGetDashboardStats } from "@workspace/api-client-react";
-import TopUpRequiredDialog from "@/components/TopUpRequiredDialog";
 import { SoundtrackPickerDialog, type PickedSoundtrack } from "@/components/SoundtrackPickerDialog";
 import {
-  Sparkles, Music2, Film, FileText, Copy, Check, Loader2, ArrowRight, Wand2, Lightbulb,
+  Sparkles, Music2, Film, Copy, Check, Loader2, ArrowRight, Wand2, Lightbulb,
   ListOrdered, ChevronUp, ChevronDown, Plus, Trash2, Upload, X, Link2,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 
-type LyricsResult = { lyrics: string; source: string };
 type AudioAnalysis = { durationSeconds: number; analysisReceipt: string; bpm?: number | null; mood?: string | null; sections?: unknown[] };
 type SelectedPlanningAudio = { title: string; objectPath: string; analysis: AudioAnalysis };
 type SceneBuilderScene = { number: number; title: string; imagePrompt: string; startTime?: number; duration?: number };
@@ -105,17 +100,6 @@ const VIDEO_SAMPLES = [
   "a drone shot soaring over a sunset skyline into the city lights",
   "a runner sprinting through city streets at dawn, determined and driven",
 ];
-const LYRIC_SAMPLES = [
-  "chasing a dream across a city that never sleeps",
-  "letting go of someone you still love",
-  "a road trip with no destination and nothing to lose",
-  "finding your voice after years of silence",
-  "the last summer before everything changed",
-  "falling in love for the first time and not being scared of it",
-  "coming out the other side of a hard year, stronger than before",
-  "the friends who showed up when it mattered most",
-  "missing home while chasing something bigger",
-];
 
 // Replaces the old wrapping grid of pill buttons — same "click an example
 // to fill the field" behavior, but as a single compact trigger instead of
@@ -163,17 +147,6 @@ export default function PromptStudio() {
   const [planningSunoUrl, setPlanningSunoUrl] = useState("");
   const planningAudioInputRef = useRef<HTMLInputElement>(null);
 
-  // Lyrics tab
-  const [theme, setTheme] = useState("");
-  const [genre, setGenre] = useState("");
-  const [mood, setMood] = useState("");
-  const [explicit, setExplicit] = useState(false);
-  const [bpm, setBpm] = useState("");
-  const [lyricsBusy, setLyricsBusy] = useState(false);
-  const [lyricsRes, setLyricsRes] = useState<LyricsResult | null>(null);
-  const { data: statsData } = useGetDashboardStats({});
-  const balance = statsData?.creditsRemaining ?? null;
-  const [topUpOpen, setTopUpOpen] = useState(false);
 
   const fail = (err: unknown) =>
     toast({ title: "Couldn't build that", description: err instanceof Error ? err.message : "Try again", variant: "destructive" });
@@ -297,26 +270,6 @@ export default function PromptStudio() {
       return next;
     });
   }
-  async function buildLyrics() {
-    if (theme.trim().length < 2) return;
-    // Proactive credit check — show the top-up modal instead of letting the
-    // user hit a backend failure after submitting.
-    if (!canAffordCredits(LYRICS_BUILD_COST, balance)) {
-      setTopUpOpen(true);
-      return;
-    }
-    setLyricsBusy(true);
-    try {
-      setLyricsRes(await postJSON<LyricsResult>("/api/prompt/lyrics", {
-        theme,
-        genre: genre || undefined,
-        mood: mood || undefined,
-        explicit,
-        bpm: bpm.trim() ? Number(bpm) : undefined,
-      }));
-    } catch (err) { fail(err); } finally { setLyricsBusy(false); }
-  }
-
   const sceneScript = sceneRes
     ? sceneRes.mode === "narrative" ? sceneRes.script : buildNumberedImageScript(sceneRes.scenes)
     : "";
@@ -352,19 +305,13 @@ export default function PromptStudio() {
           Prompt
         </h1>
         <p className="text-muted-foreground mt-2 text-sm sm:text-base max-w-xl mx-auto">
-          Describe your video idea and how long it should be — we'll write a scene for every part of it. The
-          scene writer is free; writing full lyrics costs {LYRICS_BUILD_COST} credits.
+          Describe your video idea and how long it should be — we'll write a scene for every part of it, ready
+          to send to Generate. It's free. Write song lyrics on the Music page.
         </p>
       </div>
 
-      <Tabs defaultValue="video" className="w-full">
-        <TabsList className="grid h-auto w-full grid-cols-2">
-          <TabsTrigger value="video"><Film className="mr-1.5 h-4 w-4" /> Video</TabsTrigger>
-          <TabsTrigger value="lyrics"><FileText className="mr-1.5 h-4 w-4" /> Lyrics</TabsTrigger>
-        </TabsList>
-
-        {/* Video scene builder */}
-        <TabsContent value="video" className="space-y-4 pt-4">
+      <div className="w-full space-y-4">
+        {/* Video scene writer */}
           <div>
             <label htmlFor="scene-builder-story" className="text-sm font-medium">
               Describe your video story
@@ -623,6 +570,7 @@ export default function PromptStudio() {
                        mode: "montage",
                        script: sceneScript,
                        originalStory: story.trim(),
+                       ...(!planningAudio && sceneRes.durationSeconds ? { durationSeconds: sceneRes.durationSeconds } : {}),
                        ...(planningAudio ? {
                          audio: {
                            title: planningAudio.title,
@@ -635,7 +583,7 @@ export default function PromptStudio() {
                            fingerprint: sceneRes.plannerFingerprint,
                            settings: {
                              hasReferenceImage,
-                             requestedDuration: planningAudio ? "full" : undefined,
+                             requestedDuration: planningAudio ? "full" : sceneRes.durationSeconds ? String(sceneRes.durationSeconds) : undefined,
                            },
                          },
                        } : {}),
@@ -657,104 +605,13 @@ export default function PromptStudio() {
               <p className="text-xs text-muted-foreground">
                 {sceneRes.exactToAudio
                   ? "This music-aware plan is timed to the analyzed full track. Your edited numbered prompts are carried into Generate for review."
-                  : "This is an approximate planning preview. Add music to plan the exact full-track count and timing."}
+                  : "One scene for every 10 seconds. Use in Generate loads it as a video with no music at this length; you can add music there."}
               </p>
             </div>
           )}
-        </TabsContent>
-
-        {/* Lyrics */}
-        <TabsContent value="lyrics" className="space-y-4 pt-4">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <label className="text-sm font-medium">What's the song about?</label>
-            <PresetMenu items={LYRIC_SAMPLES} onPick={setTheme} label="Need inspiration?" />
-          </div>
-          <Textarea
-            value={theme}
-            onChange={(e) => setTheme(e.target.value)}
-            placeholder="e.g. chasing a dream across a city that never sleeps"
-            className="min-h-[80px]"
-          />
-          <div className="flex flex-wrap gap-2">
-            <Input value={genre} onChange={(e) => setGenre(e.target.value)} placeholder="Genre (optional)" className="flex-1 min-w-[140px] sm:max-w-[200px]" />
-            <Input value={mood} onChange={(e) => setMood(e.target.value)} placeholder="Mood (optional)" className="flex-1 min-w-[140px] sm:max-w-[200px]" />
-          </div>
-          <p className="text-xs text-muted-foreground -mt-1">
-            Adding a genre and mood makes the lyrics fit the sound — the writer matches diction and rhythm to the style.
-          </p>
-
-          <div className="flex flex-wrap items-end gap-4">
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Language</label>
-              <div className="mt-1 flex items-center gap-1 rounded-lg border border-border p-1">
-                <button
-                  type="button"
-                  onClick={() => setExplicit(false)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${!explicit ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                >
-                  Clean
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setExplicit(true)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${explicit ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                >
-                  Explicit
-                </button>
-              </div>
-            </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Tempo (BPM)</label>
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={40}
-                max={240}
-                value={bpm}
-                onChange={(e) => setBpm(e.target.value)}
-                placeholder="optional"
-                className="mt-1 w-28"
-              />
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground -mt-1">
-            Set the BPM and we'll shape line length to sit on the beat. Leave it blank if you're not sure.
-          </p>
-
-          <Button onClick={buildLyrics} disabled={lyricsBusy || theme.trim().length < 2} className="bg-gradient-electric text-white border-0">
-            {lyricsBusy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Writing…</> : <><Wand2 className="mr-2 h-4 w-4" /> Write lyrics · {LYRICS_BUILD_COST} cr</>}
-          </Button>
-
-          {lyricsRes && (
-            <div className="rounded-xl border border-border/60 bg-secondary/30 p-4 space-y-3">
-              <pre className="text-sm leading-relaxed whitespace-pre-wrap font-sans">{lyricsRes.lyrics}</pre>
-              <div className="flex flex-wrap items-center gap-2">
-                <CopyButton text={lyricsRes.lyrics} label="Copy lyrics" />
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    setLocation(
-                      `/soundtracks?vocals=1&lyrics=${encodeURIComponent(lyricsRes.lyrics)}` +
-                        (theme.trim() ? `&prompt=${encodeURIComponent(theme.trim())}` : ""),
-                    )
-                  }
-                >
-                  Save to My Music <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
+      </div>
     </div>
 
-    <TopUpRequiredDialog
-      open={topUpOpen}
-      onOpenChange={setTopUpOpen}
-      creditsRequired={LYRICS_BUILD_COST}
-      creditsRemaining={balance ?? 0}
-      title="More credits needed for lyrics"
-    />
     </>
   );
 }

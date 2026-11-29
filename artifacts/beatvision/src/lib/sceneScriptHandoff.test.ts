@@ -78,4 +78,15 @@ describe("scene script handoff", () => {
       script: "1. Existing scene",
     });
   });
+
+  it("carries the planned length for a video without music", () => {
+    const storage = memoryStorage();
+    expect(saveSceneScriptHandoff({
+      mode: "montage",
+      script: "1. A dog plays\n2. The dog rests",
+      originalStory: "a 3 minute movie about a sick dog",
+      durationSeconds: 180,
+    }, storage)).toBe(true);
+    expect(consumeSceneScriptHandoff(storage)?.durationSeconds).toBe(180);
+  });
 });
