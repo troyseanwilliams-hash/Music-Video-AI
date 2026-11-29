@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Gift, ImagePlus, Images, Loader2, Lock, Play, Pause, Sparkles, Wand2, X } from "lucide-react";
 import { GENERATED_IMAGE_CREDITS_PER_VISUAL } from "@/lib/creditPricing";
-import { GREETING_GROUPS, greetingLinesFor, greetingMessage, spokenGreeting, type GreetingGroup, type GreetingLine } from "@/lib/holidayGreetings";
+import { GREETING_GROUPS, greetingLinesFor, greetingMessage, lineHasGreeting, spokenGreeting, type GreetingGroup, type GreetingLine } from "@/lib/holidayGreetings";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useSEO } from "@/hooks/useSEO";
@@ -458,11 +458,11 @@ export default function HolidayCard() {
                   <button key={l.id} type="button" onClick={() => pickLine(l)}
                     className={`block w-full rounded px-2 py-1.5 text-left text-xs leading-snug hover:bg-muted ${pickedLine?.id === l.id && message === generatedMessage.current ? "bg-primary/15 ring-1 ring-primary/50" : ""}`}
                     data-testid={`button-greeting-line-${l.id}`}>
-                    {l.text} <span className="font-semibold text-primary">{spokenGreeting(theme)}</span>
+                    {l.text}{!lineHasGreeting(l, theme) && <> <span className="font-semibold text-primary">{spokenGreeting(theme)}</span></>}
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-muted-foreground">The voice reads the message, then &ldquo;{spokenGreeting(theme)}&rdquo; You can edit it below.</p>
+              <p className="text-[11px] text-muted-foreground">The voice ends with &ldquo;{spokenGreeting(theme)}&rdquo; unless the line already says it. You can edit it below.</p>
             </div>
             <label className="block text-xs">Message to read aloud
               <Textarea value={message} rows={4} maxLength={HOLIDAY_MESSAGE_MAX}

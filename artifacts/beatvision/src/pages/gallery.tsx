@@ -1,5 +1,6 @@
 import { StorageRetentionNotice } from "@/components/StorageRetentionNotice";
-import { useEffect, useState } from "react";
+import { trackEvent } from "@/lib/analytics";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -16,7 +17,7 @@ import LipSyncPanel from "@/components/LipSyncPanel";
 import { LIPSYNC_MIN_SECONDS } from "@/lib/creditPricing";
 import {
   Loader2, Trash2, Play, Film, Download, Scissors, Globe, Pencil, X, Music, Music2, Video,
-  UserRound, Smile, Image as ImageIcon, Check,
+  UserRound, Smile, Image as ImageIcon, Check, Upload,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -94,6 +95,10 @@ async function getSignedVideoUrl(jobId: string): Promise<string> {
   return url;
 }
 
+const GALLERY_UPLOAD_BATCH = 20;
+const GALLERY_UPLOAD_MAX_BYTES = 20 * 1024 * 1024;
+const isUploadedImage = (asset: { objectPath: string }) => asset.objectPath.startsWith("/objects/uploads/");
+
 export default function Gallery() {
   const [, setLocation] = useLocation();
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
@@ -121,6 +126,49 @@ export default function Gallery() {
   const [trackSort, setTrackSort] = useState<"new" | "old" | "name">("new");
   const [animationImage, setAnimationImage] = useState<ImageAsset | null>(null);
   const [pendingAnimations, setPendingAnimations] = useState<PendingPhotoAnimation[]>([]);
+  const galleryFileRef = useRef<HTMLInputElement>(null);
+  const [galleryUploading, setGalleryUploading] = useState(0);
+
+  async function uploadGalleryImages(files: FileList | null) {
+    const list = Array.from(files ?? []).filter((f) => /^image\/(png|jpeg|webp)$/.test(f.type)).slice(0, GALLERY_UPLOAD_BATCH);
+    if (!list.length) {
+      if (files?.length) toast({ title: "Use JPG, PNG or WebP images", variant: "destructive" });
+      return;
+    }
+    if ((files?.length ?? 0) > GALLERY_UPLOAD_BATCH) {
+      toast({ title: `Adding the first ${GALLERY_UPLOAD_BATCH} images`, description: "Upload the rest in another batch." });
+    }
+    setGalleryUploading(list.length);
+    try {
+      const objectPaths: string[] = [];
+      for (const file of list) {
+        if (file.size > GALLERY_UPLOAD_MAX_BYTES) throw new Error(`${file.name} is larger than 20 MB.`);
+        const r = await fetch("/api/storage/uploads/request-url", {
+          method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+        });
+        if (!r.ok) throw new Error("Could not start the upload.");
+        const { uploadURL, objectPath } = await r.json() as { uploadURL: string; objectPath: string };
+        const put = await fetch(uploadURL, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+        if (!put.ok) throw new Error(`${file.name} did not upload.`);
+        objectPaths.push(objectPath);
+        setGalleryUploading((n) => Math.max(1, n - 1));
+      }
+      const save = await fetch("/api/image-assets/uploads", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ objectPaths }),
+      });
+      const data = await save.json().catch(() => ({}));
+      if (!save.ok) throw new Error((data as { error?: string }).error || "The images could not be added.");
+      await queryClient.invalidateQueries({ queryKey: ["generated-image-gallery"] });
+      toast({ title: `${objectPaths.length} image${objectPaths.length === 1 ? "" : "s"} added to your gallery` });
+      trackEvent("gallery_images_uploaded", { count: objectPaths.length });
+    } catch (err) {
+      toast({ title: "Upload stopped", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
+    } finally {
+      setGalleryUploading(0);
+    }
+  }
 
   const imageAssetsQuery = useInfiniteQuery({
     queryKey: ["generated-image-gallery"],
@@ -450,16 +498,27 @@ export default function Gallery() {
             {galleryView === "videos"
               ? "All your generated AI music videos."
               : galleryView === "images"
-                ? "Every saved image you have generated, ready for Creator Studio."
+                ? "Your AI images and uploaded photos, ready for Creator Studio and holiday cards."
                 : "Your saved AI music, ready to play or use in a project."}
           </p>
         </div>
 
-        <Link href={galleryView === "images" ? "/images" : "/generate"}>
-          <Button className="bg-gradient-electric text-white shadow-glow">
-            {galleryView === "images" ? "Create Images" : "Generate Video"}
-          </Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {galleryView === "images" && (
+            <Button variant="outline" onClick={() => galleryFileRef.current?.click()} disabled={galleryUploading > 0} data-testid="button-upload-gallery-images">
+              {galleryUploading > 0 ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+              {galleryUploading > 0 ? `Uploading ${galleryUploading}…` : "Upload images"}
+            </Button>
+          )}
+          <Link href={galleryView === "images" ? "/images" : "/generate"}>
+            <Button className="bg-gradient-electric text-white shadow-glow">
+              {galleryView === "images" ? "Create Images" : "Generate Video"}
+            </Button>
+          </Link>
+        </div>
+        <input ref={galleryFileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden"
+          onChange={(e) => { const f = e.target.files; void uploadGalleryImages(f).finally(() => { if (galleryFileRef.current) galleryFileRef.current.value = ""; }); }}
+          data-testid="input-upload-gallery-images" />
       </div>
 
       {pendingAnimations.length > 0 && (
@@ -877,10 +936,10 @@ export default function Gallery() {
                       </p>
                       <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                         <span>{new Date(asset.createdAt).toLocaleDateString()}</span>
-                        <span>Image pack</span>
+                        <span>{isUploadedImage(asset) ? "My upload · private" : "Image pack"}</span>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-wrap">
+                      {!isUploadedImage(asset) && <div className="flex items-center gap-2 flex-wrap">
                         <button
                           onClick={() => toggleImageVisibility(asset.id, !asset.isPublic)}
                           disabled={togglingId === asset.id}
@@ -915,7 +974,7 @@ export default function Gallery() {
                           <UserRound className="h-3 w-3" />
                           {asset.isCreatorAnonymous ? "Anonymous" : "Post anonymously"}
                         </button>
-                      </div>
+                      </div>}
 
                       <div className="flex items-center gap-2">
                         <Button
@@ -1010,10 +1069,13 @@ export default function Gallery() {
         ) : (
           <div className="text-center py-16 sm:py-32 border border-dashed border-border rounded-2xl bg-card/30">
             <ImageIcon className="h-12 w-12 sm:h-16 sm:w-16 text-muted-foreground mx-auto mb-4 sm:mb-6 opacity-20" />
-            <h3 className="text-xl font-medium mb-2">No generated images yet</h3>
+            <h3 className="text-xl font-medium mb-2">No images yet</h3>
             <p className="text-muted-foreground mb-8 max-w-md mx-auto">
-              Create an Images-only pack and every finished image will appear here.
+              Create an Images-only pack, or upload your own photos, and they will appear here ready for your projects.
             </p>
+            <Button size="lg" variant="outline" className="mb-3 mr-2" onClick={() => galleryFileRef.current?.click()} disabled={galleryUploading > 0}>
+              <Upload className="mr-2 h-4 w-4" /> Upload images
+            </Button>
             <Link href="/images">
               <Button size="lg" className="bg-gradient-electric text-white shadow-glow">
                 Create Images

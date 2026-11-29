@@ -18,6 +18,10 @@ describe("holiday greeting lines", () => {
     }
     expect(greetingMessage(GREETING_LINES[0], "hanukkah").endsWith("Happy Hanukkah!")).toBe(true);
     expect(greetingMessage(GREETING_LINES[0], "classic").endsWith("Merry Christmas!")).toBe(true);
+    // Line 3 already says "Merry Christmas", so it is not added again.
+    const line3 = GREETING_LINES.find((l) => l.id === 3)!;
+    expect(greetingMessage(line3, "classic")).toBe(line3.text);
+    expect(greetingMessage(line3, "winter").endsWith("Happy Holidays!")).toBe(true);
   });
 
   it("leaves Christmas lines out for Hanukkah", () => {

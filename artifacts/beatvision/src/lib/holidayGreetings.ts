@@ -78,7 +78,15 @@ export function spokenGreeting(theme: HolidayTheme): string {
   return `${HOLIDAY_LOOKS[theme].headline}!`;
 }
 
-/** The full message the narrator reads: the line, then the theme's greeting. */
+/** True when the line already says the theme's greeting, e.g. "Merry Christmas". */
+export function lineHasGreeting(line: GreetingLine, theme: HolidayTheme): boolean {
+  return line.text.toLowerCase().includes(HOLIDAY_LOOKS[theme].headline.toLowerCase());
+}
+
+/**
+ * The full message the narrator reads: the line, then the theme's greeting,
+ * unless the line already says it.
+ */
 export function greetingMessage(line: GreetingLine, theme: HolidayTheme): string {
-  return `${line.text} ${spokenGreeting(theme)}`;
+  return lineHasGreeting(line, theme) ? line.text : `${line.text} ${spokenGreeting(theme)}`;
 }

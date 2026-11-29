@@ -34,6 +34,11 @@ import { canCreateCreditFundedMediaWithPurchases } from "../lib/paidCreditEntitl
 import { GENERATED_IMAGE_CREDITS_PER_VISUAL } from "../lib/creditCost.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import {
+  MAX_LIBRARY_UPLOADS_PER_BATCH,
+  MAX_LIBRARY_UPLOADS_PER_USER,
+  isOwnUploadedImagePath,
+} from "../lib/imageLibraryUploads.js";
+import {
   hasNumberedImagePackScript,
   parseNumberedImagePackScript,
   planImagePackScenes,
@@ -664,6 +669,11 @@ router.patch("/image-assets/:id/visibility", async (req, res): Promise<void> => 
       return;
     }
   }
+  // People's own photos stay private: only AI-made images can be shared.
+  if (body.data.isPublic && asset.objectPath.startsWith("/objects/uploads/")) {
+    res.status(400).json({ error: "Your own uploaded photos stay private and can't be shared publicly." });
+    return;
+  }
   const [updated] = await db
     .update(imageAssetsTable)
     .set({
@@ -809,6 +819,74 @@ router.delete("/image-assets/:id", async (req, res) => {
     .where(eq(imageAssetsTable.id, asset.id));
   await new ObjectStorageService().deleteObject(asset.objectPath).catch(() => {});
   res.status(204).end();
+});
+
+// Users can add their own photos to the image library so they can be used in
+// Creator Studio, holiday cards and other projects. The files are uploaded with
+// /api/storage/uploads/request-url first; this records them in the gallery.
+router.post("/image-assets/uploads", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const parsed = z.object({
+    objectPaths: z.array(z.string().max(300)).min(1).max(MAX_LIBRARY_UPLOADS_PER_BATCH),
+  }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: `Add between 1 and ${MAX_LIBRARY_UPLOADS_PER_BATCH} images at a time.` });
+    return;
+  }
+  const userId = req.user.id;
+  const paths = [...new Set(parsed.data.objectPaths)];
+  if (!paths.every((p) => isOwnUploadedImagePath(p, userId))) {
+    res.status(400).json({ error: "Only JPG, PNG or WebP images you uploaded can be added." });
+    return;
+  }
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(imageAssetsTable)
+    .where(and(
+      eq(imageAssetsTable.userId, userId),
+      isNull(imageAssetsTable.deletedAt),
+      sql`${imageAssetsTable.objectPath} LIKE '/objects/uploads/%'`,
+    ));
+  if (Number(total) + paths.length > MAX_LIBRARY_UPLOADS_PER_USER) {
+    res.status(400).json({ error: `Your gallery holds up to ${MAX_LIBRARY_UPLOADS_PER_USER} of your own images. Delete some to add more.` });
+    return;
+  }
+  const storage = new ObjectStorageService();
+  try {
+    await Promise.all(paths.map((p) => storage.getObjectEntityFile(p)));
+  } catch {
+    res.status(400).json({ error: "An image did not finish uploading. Please try again." });
+    return;
+  }
+  const jobId = randomUUID();
+  const assets = await db.transaction(async (tx) => {
+    // Image assets belong to a job; uploads get a finished, free job of their own.
+    await tx.insert(jobsTable).values({
+      id: jobId,
+      userId,
+      jobType: "image_pack",
+      status: "ready",
+      prompt: "My uploaded images",
+      requestedDuration: String(paths.length),
+      progressPercent: 100,
+      manifest: { imageUploads: { count: paths.length } },
+    });
+    return tx
+      .insert(imageAssetsTable)
+      .values(paths.map((objectPath, i) => ({
+        id: randomUUID(),
+        userId,
+        jobId,
+        assetIndex: i + 1,
+        objectPath,
+        prompt: "My uploaded image",
+      })))
+      .returning();
+  });
+  res.status(201).json({ assets });
 });
 
 export default router;
