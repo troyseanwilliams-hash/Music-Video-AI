@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { normalizeBrandWatermark, loadSavedWatermark, type BrandWatermark } from "./BrandWatermarkPanel";
+import { normalizeBrandWatermark, normalizeBrandWatermarks, loadSavedWatermark, type BrandWatermark } from "./BrandWatermarkPanel";
 
 /** A creator's saved brand: watermark, card colours and default narrator voice. */
 export interface BrandKit {
   watermark?: BrandWatermark | null;
+  /** All saved marks (a logo and a channel name, for example). */
+  watermarks?: BrandWatermark[];
   colors?: { bg: string; accent: string; text: string } | null;
   voiceId?: string | null;
 }
@@ -14,6 +16,8 @@ export function normalizeBrandKit(raw: unknown): BrandKit {
   const c = o.colors as Record<string, unknown> | null | undefined;
   return {
     watermark: normalizeBrandWatermark(o.watermark),
+    // A saved list wins; older kits saved one watermark.
+    watermarks: Array.isArray(o.watermarks) ? normalizeBrandWatermarks(o.watermarks) : normalizeBrandWatermarks([], o.watermark),
     colors: c && HEX.test(String(c.bg)) && HEX.test(String(c.accent)) && HEX.test(String(c.text))
       ? { bg: String(c.bg), accent: String(c.accent), text: String(c.text) } : null,
     voiceId: typeof o.voiceId === "string" && o.voiceId ? o.voiceId : null,
@@ -33,7 +37,10 @@ export function useBrandKit(enabled: boolean) {
         if (!alive) return;
         const k = normalizeBrandKit(data?.brandKit);
         // One-time carry-over of a watermark saved in this browser before brand kits existed.
-        if (!k.watermark) k.watermark = loadSavedWatermark();
+        if (!k.watermark && !k.watermarks?.length) {
+          k.watermark = loadSavedWatermark();
+          k.watermarks = k.watermark ? [k.watermark] : [];
+        }
         setKit(k);
       })
       .catch(() => { if (alive) setKit({}); })

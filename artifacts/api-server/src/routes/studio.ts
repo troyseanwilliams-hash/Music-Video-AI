@@ -1,3 +1,4 @@
+import { projectWatermarks } from "../lib/brandWatermark.js";
 import { Router } from "express";
 import { db, lockActiveCredits } from "@workspace/db";
 import {
@@ -210,17 +211,21 @@ async function validateOwnedEditorMedia(
 }
 
 /** A logo watermark is checked like an image layer: it must belong to this account. */
-function watermarkLogoSegments(wm: { kind: string; objectPath?: string } | null | undefined): EditorMediaSegment[] {
-  return wm?.kind === "image" && wm.objectPath
-    ? [{ kind: "photo", objectPath: wm.objectPath, name: "Watermark logo" } as EditorMediaSegment]
-    : [];
+type WatermarkLike = { kind: string; objectPath?: string };
+function watermarkLogoSegments(
+  wm: WatermarkLike | null | undefined,
+  more: WatermarkLike[] | null | undefined = [],
+): EditorMediaSegment[] {
+  return [...(wm ? [wm] : []), ...(more ?? [])]
+    .filter((w) => w.kind === "image" && w.objectPath)
+    .map((w) => ({ kind: "photo", objectPath: w.objectPath!, name: "Watermark logo" } as EditorMediaSegment));
 }
 
 async function validateProjectMedia(userId: string, manifest: ProjectManifest): Promise<string | null> {
   const mediaError = await validateOwnedEditorMedia(userId, [
     ...manifest.segments,
     ...(manifest.overlays ?? []).map((layer) => ({ ...layer, kind: layer.kind === "image" ? "photo" as const : "video" as const })),
-    ...watermarkLogoSegments(manifest.brandWatermark),
+    ...watermarkLogoSegments(manifest.brandWatermark, manifest.brandWatermarks),
   ], manifest.music, manifest.audioClips);
   if (mediaError) return mediaError;
   const sourceIds = [...new Set([
@@ -413,7 +418,7 @@ router.post("/studio/render", async (req, res) => {
   const mediaError = await validateOwnedEditorMedia(req.user.id, [
     ...input.segments,
     ...(input.overlays ?? []).map((layer) => ({ ...layer, kind: layer.kind === "image" ? "photo" as const : "video" as const })),
-    ...watermarkLogoSegments(input.brandWatermark),
+    ...watermarkLogoSegments(input.brandWatermark, input.brandWatermarks),
   ], input.music, input.audioClips);
   if (mediaError) {
     res.status(403).json({ error: mediaError, code: "EDITOR_MEDIA_UNAVAILABLE" });
@@ -483,7 +488,8 @@ router.post("/studio/render", async (req, res) => {
   }
 
   // Your own watermark comes with any plan or credit pack, not the free trial.
-  if (input.brandWatermark && !(await canUseBrandKit(db, userRecord))) {
+  const brandWatermarks = projectWatermarks(input);
+  if (brandWatermarks.length > 0 && !(await canUseBrandKit(db, userRecord))) {
     res.status(403).json({
       error: "Your own watermark comes with any plan or credit pack. Turn it off to export, or pick a plan.",
       code: "BRAND_KIT_LOCKED",
@@ -590,7 +596,8 @@ router.post("/studio/render", async (req, res) => {
       overlays: input.overlays,
       textCards: input.textCards,
       audioClips: input.audioClips,
-      brandWatermark: input.brandWatermark ?? null,
+      brandWatermark: null,
+      brandWatermarks,
       music: input.music,
       transition,
       resolution,

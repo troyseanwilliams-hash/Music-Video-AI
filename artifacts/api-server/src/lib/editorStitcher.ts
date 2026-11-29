@@ -14,7 +14,7 @@ import { randomUUID } from "node:crypto";
 import { buildTimedLines, buildAssKaraoke, karaokeFontsDir } from "./lyricTiming.js";
 import { renderEditorLayers, type EditorOverlayInput, type EditorTextCard } from "./editorLayers.js";
 import { renderEditorAudioClips, type EditorAudioClipInput } from "./editorAudioClips.js";
-import { renderBrandWatermark, type BrandWatermarkInput } from "./brandWatermark.js";
+import { renderBrandWatermarks, type BrandWatermarkInput } from "./brandWatermark.js";
 import { clipCaptionCues, renderCaptions } from "./narrationCaptions.js";
 
 // `:fontsdir=` option pointing libass at the bundled karaoke font (Archivo
@@ -58,6 +58,8 @@ export interface EditorStitchInput {
   watermark?: boolean; // free tier
   /** The creator's own watermark (channel name or logo). */
   brandWatermark?: BrandWatermarkInput | null;
+  /** Several of the creator's own marks, stamped in one pass. */
+  brandWatermarks?: BrandWatermarkInput[];
   // Karaoke lyric burn (same engine as the generator): plain text, LRC line
   // timestamps, or word-level enhanced LRC. Skipped (non-fatal) if the local
   // ffmpeg lacks libass.
@@ -755,8 +757,9 @@ export async function stitchEditorTimeline(
     }
 
     // 3.9. The creator's own watermark, on every frame.
-    if (input.brandWatermark) {
-      current = await renderBrandWatermark({ current, dir, width: W, height: H, watermark: input.brandWatermark, run });
+    const creatorMarks = [...(input.brandWatermarks ?? []), ...(input.brandWatermark ? [input.brandWatermark] : [])];
+    if (creatorMarks.length) {
+      current = await renderBrandWatermarks({ current, dir, width: W, height: H, watermarks: creatorMarks, run });
     }
 
     // 4. Free-tier watermark (drawtext, bottom-right).

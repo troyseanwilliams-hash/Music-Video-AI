@@ -2177,6 +2177,17 @@ export const createStudioProjectBodyManifestBrandWatermarkOneOpacityMax = 1;
 export const createStudioProjectBodyManifestBrandWatermarkOneSizeMin = 0.02;
 export const createStudioProjectBodyManifestBrandWatermarkOneSizeMax = 0.2;
 
+export const createStudioProjectBodyManifestBrandWatermarksItemTextMax = 60;
+
+
+export const createStudioProjectBodyManifestBrandWatermarksItemOpacityMin = 0.1;
+export const createStudioProjectBodyManifestBrandWatermarksItemOpacityMax = 1;
+
+export const createStudioProjectBodyManifestBrandWatermarksItemSizeMin = 0.02;
+export const createStudioProjectBodyManifestBrandWatermarksItemSizeMax = 0.2;
+
+export const createStudioProjectBodyManifestBrandWatermarksMax = 4;
+
 export const createStudioProjectBodyManifestAudioClipsItemIdMax = 100;
 
 export const createStudioProjectBodyManifestAudioClipsItemNameMax = 120;
@@ -2334,6 +2345,14 @@ export const CreateStudioProjectBody = zod.object({
   "opacity": zod.number().min(createStudioProjectBodyManifestBrandWatermarkOneOpacityMin).max(createStudioProjectBodyManifestBrandWatermarkOneOpacityMax),
   "size": zod.number().min(createStudioProjectBodyManifestBrandWatermarkOneSizeMin).max(createStudioProjectBodyManifestBrandWatermarkOneSizeMax).describe('Watermark height as a fraction of the frame height.')
 }),zod.null()]).optional(),
+  "brandWatermarks": zod.array(zod.object({
+  "kind": zod.enum(['text', 'image']),
+  "text": zod.string().max(createStudioProjectBodyManifestBrandWatermarksItemTextMax).optional(),
+  "objectPath": zod.string().min(1).optional(),
+  "position": zod.enum(['top-left', 'top-right', 'bottom-left', 'bottom-right']),
+  "opacity": zod.number().min(createStudioProjectBodyManifestBrandWatermarksItemOpacityMin).max(createStudioProjectBodyManifestBrandWatermarksItemOpacityMax),
+  "size": zod.number().min(createStudioProjectBodyManifestBrandWatermarksItemSizeMin).max(createStudioProjectBodyManifestBrandWatermarksItemSizeMax).describe('Watermark height as a fraction of the frame height.')
+})).max(createStudioProjectBodyManifestBrandWatermarksMax).optional().describe('Several of the creator\'s own marks, e.g. a logo top left and the channel name bottom right.'),
   "audioClips": zod.array(zod.object({
   "id": zod.string().min(1).max(createStudioProjectBodyManifestAudioClipsItemIdMax),
   "name": zod.string().min(1).max(createStudioProjectBodyManifestAudioClipsItemNameMax),
@@ -2435,6 +2454,17 @@ export const createStudioProjectResponseManifestBrandWatermarkOneOpacityMax = 1;
 
 export const createStudioProjectResponseManifestBrandWatermarkOneSizeMin = 0.02;
 export const createStudioProjectResponseManifestBrandWatermarkOneSizeMax = 0.2;
+
+export const createStudioProjectResponseManifestBrandWatermarksItemTextMax = 60;
+
+
+export const createStudioProjectResponseManifestBrandWatermarksItemOpacityMin = 0.1;
+export const createStudioProjectResponseManifestBrandWatermarksItemOpacityMax = 1;
+
+export const createStudioProjectResponseManifestBrandWatermarksItemSizeMin = 0.02;
+export const createStudioProjectResponseManifestBrandWatermarksItemSizeMax = 0.2;
+
+export const createStudioProjectResponseManifestBrandWatermarksMax = 4;
 
 export const createStudioProjectResponseManifestAudioClipsItemIdMax = 100;
 
@@ -2594,6 +2624,14 @@ export const CreateStudioProjectResponse = zod.object({
   "opacity": zod.number().min(createStudioProjectResponseManifestBrandWatermarkOneOpacityMin).max(createStudioProjectResponseManifestBrandWatermarkOneOpacityMax),
   "size": zod.number().min(createStudioProjectResponseManifestBrandWatermarkOneSizeMin).max(createStudioProjectResponseManifestBrandWatermarkOneSizeMax).describe('Watermark height as a fraction of the frame height.')
 }),zod.null()]).optional(),
+  "brandWatermarks": zod.array(zod.object({
+  "kind": zod.enum(['text', 'image']),
+  "text": zod.string().max(createStudioProjectResponseManifestBrandWatermarksItemTextMax).optional(),
+  "objectPath": zod.string().min(1).optional(),
+  "position": zod.enum(['top-left', 'top-right', 'bottom-left', 'bottom-right']),
+  "opacity": zod.number().min(createStudioProjectResponseManifestBrandWatermarksItemOpacityMin).max(createStudioProjectResponseManifestBrandWatermarksItemOpacityMax),
+  "size": zod.number().min(createStudioProjectResponseManifestBrandWatermarksItemSizeMin).max(createStudioProjectResponseManifestBrandWatermarksItemSizeMax).describe('Watermark height as a fraction of the frame height.')
+})).max(createStudioProjectResponseManifestBrandWatermarksMax).optional().describe('Several of the creator\'s own marks, e.g. a logo top left and the channel name bottom right.'),
   "audioClips": zod.array(zod.object({
   "id": zod.string().min(1).max(createStudioProjectResponseManifestAudioClipsItemIdMax),
   "name": zod.string().min(1).max(createStudioProjectResponseManifestAudioClipsItemNameMax),
@@ -2710,6 +2748,17 @@ export const getStudioProjectResponseManifestBrandWatermarkOneOpacityMax = 1;
 
 export const getStudioProjectResponseManifestBrandWatermarkOneSizeMin = 0.02;
 export const getStudioProjectResponseManifestBrandWatermarkOneSizeMax = 0.2;
+
+export const getStudioProjectResponseManifestBrandWatermarksItemTextMax = 60;
+
+
+export const getStudioProjectResponseManifestBrandWatermarksItemOpacityMin = 0.1;
+export const getStudioProjectResponseManifestBrandWatermarksItemOpacityMax = 1;
+
+export const getStudioProjectResponseManifestBrandWatermarksItemSizeMin = 0.02;
+export const getStudioProjectResponseManifestBrandWatermarksItemSizeMax = 0.2;
+
+export const getStudioProjectResponseManifestBrandWatermarksMax = 4;
 
 export const getStudioProjectResponseManifestAudioClipsItemIdMax = 100;
 
@@ -2869,6 +2918,14 @@ export const GetStudioProjectResponse = zod.object({
   "opacity": zod.number().min(getStudioProjectResponseManifestBrandWatermarkOneOpacityMin).max(getStudioProjectResponseManifestBrandWatermarkOneOpacityMax),
   "size": zod.number().min(getStudioProjectResponseManifestBrandWatermarkOneSizeMin).max(getStudioProjectResponseManifestBrandWatermarkOneSizeMax).describe('Watermark height as a fraction of the frame height.')
 }),zod.null()]).optional(),
+  "brandWatermarks": zod.array(zod.object({
+  "kind": zod.enum(['text', 'image']),
+  "text": zod.string().max(getStudioProjectResponseManifestBrandWatermarksItemTextMax).optional(),
+  "objectPath": zod.string().min(1).optional(),
+  "position": zod.enum(['top-left', 'top-right', 'bottom-left', 'bottom-right']),
+  "opacity": zod.number().min(getStudioProjectResponseManifestBrandWatermarksItemOpacityMin).max(getStudioProjectResponseManifestBrandWatermarksItemOpacityMax),
+  "size": zod.number().min(getStudioProjectResponseManifestBrandWatermarksItemSizeMin).max(getStudioProjectResponseManifestBrandWatermarksItemSizeMax).describe('Watermark height as a fraction of the frame height.')
+})).max(getStudioProjectResponseManifestBrandWatermarksMax).optional().describe('Several of the creator\'s own marks, e.g. a logo top left and the channel name bottom right.'),
   "audioClips": zod.array(zod.object({
   "id": zod.string().min(1).max(getStudioProjectResponseManifestAudioClipsItemIdMax),
   "name": zod.string().min(1).max(getStudioProjectResponseManifestAudioClipsItemNameMax),
@@ -2987,6 +3044,17 @@ export const updateStudioProjectBodyManifestBrandWatermarkOneOpacityMax = 1;
 
 export const updateStudioProjectBodyManifestBrandWatermarkOneSizeMin = 0.02;
 export const updateStudioProjectBodyManifestBrandWatermarkOneSizeMax = 0.2;
+
+export const updateStudioProjectBodyManifestBrandWatermarksItemTextMax = 60;
+
+
+export const updateStudioProjectBodyManifestBrandWatermarksItemOpacityMin = 0.1;
+export const updateStudioProjectBodyManifestBrandWatermarksItemOpacityMax = 1;
+
+export const updateStudioProjectBodyManifestBrandWatermarksItemSizeMin = 0.02;
+export const updateStudioProjectBodyManifestBrandWatermarksItemSizeMax = 0.2;
+
+export const updateStudioProjectBodyManifestBrandWatermarksMax = 4;
 
 export const updateStudioProjectBodyManifestAudioClipsItemIdMax = 100;
 
@@ -3145,6 +3213,14 @@ export const UpdateStudioProjectBody = zod.object({
   "opacity": zod.number().min(updateStudioProjectBodyManifestBrandWatermarkOneOpacityMin).max(updateStudioProjectBodyManifestBrandWatermarkOneOpacityMax),
   "size": zod.number().min(updateStudioProjectBodyManifestBrandWatermarkOneSizeMin).max(updateStudioProjectBodyManifestBrandWatermarkOneSizeMax).describe('Watermark height as a fraction of the frame height.')
 }),zod.null()]).optional(),
+  "brandWatermarks": zod.array(zod.object({
+  "kind": zod.enum(['text', 'image']),
+  "text": zod.string().max(updateStudioProjectBodyManifestBrandWatermarksItemTextMax).optional(),
+  "objectPath": zod.string().min(1).optional(),
+  "position": zod.enum(['top-left', 'top-right', 'bottom-left', 'bottom-right']),
+  "opacity": zod.number().min(updateStudioProjectBodyManifestBrandWatermarksItemOpacityMin).max(updateStudioProjectBodyManifestBrandWatermarksItemOpacityMax),
+  "size": zod.number().min(updateStudioProjectBodyManifestBrandWatermarksItemSizeMin).max(updateStudioProjectBodyManifestBrandWatermarksItemSizeMax).describe('Watermark height as a fraction of the frame height.')
+})).max(updateStudioProjectBodyManifestBrandWatermarksMax).optional().describe('Several of the creator\'s own marks, e.g. a logo top left and the channel name bottom right.'),
   "audioClips": zod.array(zod.object({
   "id": zod.string().min(1).max(updateStudioProjectBodyManifestAudioClipsItemIdMax),
   "name": zod.string().min(1).max(updateStudioProjectBodyManifestAudioClipsItemNameMax),
@@ -3246,6 +3322,17 @@ export const updateStudioProjectResponseManifestBrandWatermarkOneOpacityMax = 1;
 
 export const updateStudioProjectResponseManifestBrandWatermarkOneSizeMin = 0.02;
 export const updateStudioProjectResponseManifestBrandWatermarkOneSizeMax = 0.2;
+
+export const updateStudioProjectResponseManifestBrandWatermarksItemTextMax = 60;
+
+
+export const updateStudioProjectResponseManifestBrandWatermarksItemOpacityMin = 0.1;
+export const updateStudioProjectResponseManifestBrandWatermarksItemOpacityMax = 1;
+
+export const updateStudioProjectResponseManifestBrandWatermarksItemSizeMin = 0.02;
+export const updateStudioProjectResponseManifestBrandWatermarksItemSizeMax = 0.2;
+
+export const updateStudioProjectResponseManifestBrandWatermarksMax = 4;
 
 export const updateStudioProjectResponseManifestAudioClipsItemIdMax = 100;
 
@@ -3405,6 +3492,14 @@ export const UpdateStudioProjectResponse = zod.object({
   "opacity": zod.number().min(updateStudioProjectResponseManifestBrandWatermarkOneOpacityMin).max(updateStudioProjectResponseManifestBrandWatermarkOneOpacityMax),
   "size": zod.number().min(updateStudioProjectResponseManifestBrandWatermarkOneSizeMin).max(updateStudioProjectResponseManifestBrandWatermarkOneSizeMax).describe('Watermark height as a fraction of the frame height.')
 }),zod.null()]).optional(),
+  "brandWatermarks": zod.array(zod.object({
+  "kind": zod.enum(['text', 'image']),
+  "text": zod.string().max(updateStudioProjectResponseManifestBrandWatermarksItemTextMax).optional(),
+  "objectPath": zod.string().min(1).optional(),
+  "position": zod.enum(['top-left', 'top-right', 'bottom-left', 'bottom-right']),
+  "opacity": zod.number().min(updateStudioProjectResponseManifestBrandWatermarksItemOpacityMin).max(updateStudioProjectResponseManifestBrandWatermarksItemOpacityMax),
+  "size": zod.number().min(updateStudioProjectResponseManifestBrandWatermarksItemSizeMin).max(updateStudioProjectResponseManifestBrandWatermarksItemSizeMax).describe('Watermark height as a fraction of the frame height.')
+})).max(updateStudioProjectResponseManifestBrandWatermarksMax).optional().describe('Several of the creator\'s own marks, e.g. a logo top left and the channel name bottom right.'),
   "audioClips": zod.array(zod.object({
   "id": zod.string().min(1).max(updateStudioProjectResponseManifestAudioClipsItemIdMax),
   "name": zod.string().min(1).max(updateStudioProjectResponseManifestAudioClipsItemNameMax),

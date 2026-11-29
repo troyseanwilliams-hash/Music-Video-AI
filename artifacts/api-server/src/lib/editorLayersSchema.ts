@@ -86,6 +86,8 @@ export const BrandWatermarkSchema = z.object({
 });
 export const editorLayersShape = {
   brandWatermark: BrandWatermarkSchema.nullable().optional(),
+  /** Several marks at once, e.g. a logo top left and the channel name bottom right. */
+  brandWatermarks: z.array(BrandWatermarkSchema).max(4).optional(),
   audioClips: z.array(AudioClipSchema).max(100).optional(),
   overlays: z.array(VideoOverlaySchema).max(100).optional(),
   textCards: z.array(TextCardSchema).max(100).optional(),

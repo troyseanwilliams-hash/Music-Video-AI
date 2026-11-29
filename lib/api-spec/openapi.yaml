@@ -1896,6 +1896,12 @@ components:
           oneOf:
             - $ref: '#/components/schemas/StudioBrandWatermark'
             - type: 'null'
+        brandWatermarks:
+          type: array
+          maxItems: 4
+          description: Several of the creator's own marks, e.g. a logo top left and the channel name bottom right.
+          items:
+            $ref: '#/components/schemas/StudioBrandWatermark'
         audioClips:
           type: array
           maxItems: 100

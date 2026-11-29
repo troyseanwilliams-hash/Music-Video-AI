@@ -19,6 +19,11 @@ import type { StudioVideoOverlay } from './studioVideoOverlay';
 export interface StudioProjectManifest {
   version: 1;
   brandWatermark?: StudioBrandWatermark | null;
+  /**
+     * Several of the creator's own marks, e.g. a logo top left and the channel name bottom right.
+     * @maxItems 4
+     */
+  brandWatermarks?: StudioBrandWatermark[];
   /** @maxItems 100 */
   audioClips?: StudioAudioClip[];
   /** @maxItems 100 */

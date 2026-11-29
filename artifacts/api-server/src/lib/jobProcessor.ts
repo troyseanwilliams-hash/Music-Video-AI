@@ -3523,6 +3523,7 @@ interface EditorManifest {
   orientation?: "landscape" | "portrait"; // 16:9 (default) or 9:16 mobile
   watermark?: boolean;
   brandWatermark?: import("./brandWatermark.js").BrandWatermark | null;
+  brandWatermarks?: import("./brandWatermark.js").BrandWatermark[] | null;
   chargeCredits?: boolean; // true only when the free monthly allotment is used up
   chargeAmount?: number; // flat credits to deduct when chargeCredits is true
   lyricsText?: string | null; // karaoke burn (plain / LRC / enhanced LRC)
@@ -3584,14 +3585,13 @@ async function processEditorJob(job: JobRow): Promise<void> {
       overlays.push({ ...layer, buffer, ext: extFromObjectPath(layer.objectPath, layer.kind === "image" ? "png" : "mp4") });
     }
 
-    let brandWatermark: import("./brandWatermark.js").BrandWatermarkInput | null = null;
-    if (manifest.brandWatermark) {
-      const wm = manifest.brandWatermark;
+    const brandWatermarks: import("./brandWatermark.js").BrandWatermarkInput[] = [];
+    for (const wm of [...(manifest.brandWatermarks ?? []), ...(manifest.brandWatermark ? [manifest.brandWatermark] : [])].slice(0, 4)) {
       if (wm.kind === "image" && wm.objectPath) {
         const logoBuffer = await storageService.downloadObjectBuffer(wm.objectPath);
-        brandWatermark = { ...wm, logoBuffer, logoExt: extFromObjectPath(wm.objectPath, "png") };
+        brandWatermarks.push({ ...wm, logoBuffer, logoExt: extFromObjectPath(wm.objectPath, "png") });
       } else {
-        brandWatermark = wm;
+        brandWatermarks.push(wm);
       }
     }
 
@@ -3668,7 +3668,7 @@ async function processEditorJob(job: JobRow): Promise<void> {
       width,
       height,
       watermark: manifest.watermark === true,
-      brandWatermark,
+      brandWatermarks,
       lyricsText: manifest.lyricsText ?? undefined,
       onProgress: (done, total) => {
         const pct = total > 0 ? 25 + Math.round((done / total) * (overlays.length || manifest.textCards?.length ? 45 : 55)) : 25;

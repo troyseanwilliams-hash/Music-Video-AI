@@ -16,6 +16,8 @@ const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
 
 export const BrandKitSchema = z.object({
   watermark: BrandWatermarkSchema.nullable().optional(),
+  /** Several saved marks; replaces the single watermark when present. */
+  watermarks: z.array(BrandWatermarkSchema).max(4).nullable().optional(),
   colors: z.object({ bg: hex, accent: hex, text: hex }).strict().nullable().optional(),
   voiceId: z.string().max(100).nullable().optional(),
 }).strict();
@@ -47,8 +49,9 @@ router.put("/brand-kit", async (req, res) => {
   const parsed = BrandKitSchema.safeParse(req.body);
   if (!parsed.success) return void res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid brand kit." });
   const kit = parsed.data;
-  const logo = kit.watermark?.kind === "image" ? kit.watermark.objectPath : undefined;
-  if (logo && !logo.startsWith(`/objects/uploads/${req.user.id}/`)) {
+  const logos = [...(kit.watermark ? [kit.watermark] : []), ...(kit.watermarks ?? [])]
+    .filter((w) => w.kind === "image").map((w) => w.objectPath ?? "");
+  if (logos.some((logo) => !logo.startsWith(`/objects/uploads/${req.user.id}/`))) {
     return void res.status(403).json({ error: "Upload the logo to your account first." });
   }
   if (kit.voiceId && !isAllowedNarrationVoice(kit.voiceId)) return void res.status(400).json({ error: "Select an available narration voice." });

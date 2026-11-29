@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
-import { BadgeCheck, ImageIcon, Loader2, Lock, Type, Upload } from "lucide-react";
+import { BadgeCheck, ImageIcon, Loader2, Lock, Plus, Trash2, Type, Upload } from "lucide-react";
 import { Link } from "wouter";
 import { storageUrl } from "./overlayTypes";
 
@@ -51,6 +51,26 @@ export function serializeBrandWatermark(wm: BrandWatermark | null): BrandWaterma
   return normalizeBrandWatermark(wm.kind === "text" ? { ...wm, text: wm.text?.trim() } : wm);
 }
 
+/** Up to this many marks per video, e.g. a logo top left and the channel name bottom right. */
+export const MAX_BRAND_WATERMARKS = 4;
+
+/** Restores a list of watermarks, folding in the single watermark older projects saved. */
+export function normalizeBrandWatermarks(list: unknown, legacy?: unknown): BrandWatermark[] {
+  const raw = [...(Array.isArray(list) ? list : []), ...(legacy ? [legacy] : [])];
+  return raw.map(normalizeBrandWatermark).filter((w): w is BrandWatermark => !!w).slice(0, MAX_BRAND_WATERMARKS);
+}
+
+/** The marks that would show, in the exact shape the server expects. */
+export function serializeBrandWatermarks(list: (BrandWatermark | null)[]): BrandWatermark[] {
+  return list.map(serializeBrandWatermark).filter((w): w is BrandWatermark => !!w).slice(0, MAX_BRAND_WATERMARKS);
+}
+
+/** Where a new mark goes: the first free corner, so it does not cover another mark. */
+export function nextFreeCorner(list: BrandWatermark[]): WatermarkPosition {
+  const used = new Set(list.map((w) => w.position));
+  return (["bottom-right", "top-left", "top-right", "bottom-left"] as WatermarkPosition[]).find((p) => !used.has(p)) ?? "bottom-right";
+}
+
 export function loadSavedWatermark(): BrandWatermark | null {
   try { return normalizeBrandWatermark(JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "null")); } catch { return null; }
 }
@@ -59,6 +79,11 @@ function storeSavedWatermark(wm: BrandWatermark | null) {
     if (wm) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(wm));
     else window.localStorage.removeItem(STORAGE_KEY);
   } catch { /* storage unavailable */ }
+}
+
+/** Live preview of every mark. Same parent requirements as BrandWatermarkPreview. */
+export function BrandWatermarksPreview({ watermarks }: { watermarks: BrandWatermark[] }) {
+  return <>{watermarks.map((wm, i) => <BrandWatermarkPreview key={i} watermark={wm} />)}</>;
 }
 
 /**
@@ -97,25 +122,21 @@ const POSITIONS: { id: WatermarkPosition; label: string }[] = [
   { id: "bottom-right", label: "Bottom right" },
 ];
 
-export function BrandWatermarkPanel({
-  watermark, setWatermark, uploadFile, saved = null, onSaveDefault, locked = false,
+/** Edits one mark: text or logo, corner, size and opacity. */
+function MarkEditor({
+  wm, index, onChange, onRemove, uploadFile, usedCorners,
 }: {
-  watermark: BrandWatermark | null;
-  setWatermark: (wm: BrandWatermark | null) => void;
+  wm: BrandWatermark;
+  index: number;
+  onChange: (wm: BrandWatermark) => void;
+  onRemove: () => void;
   uploadFile: (file: File) => Promise<string>;
-  /** The watermark saved in the creator's brand kit. */
-  saved?: BrandWatermark | null;
-  /** Saves a watermark to the creator's brand kit (their account). */
-  onSaveDefault?: (wm: BrandWatermark) => Promise<void>;
-  /** Free trial accounts see what the feature does and where to get it. */
-  locked?: boolean;
+  usedCorners: Set<WatermarkPosition>;
 }) {
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const wm = watermark;
-  const on = !!wm;
-  const patch = (p: Partial<BrandWatermark>) => setWatermark({ ...(wm ?? DEFAULT_TEXT_WATERMARK), ...p });
+  const patch = (p: Partial<BrandWatermark>) => onChange({ ...wm, ...p });
 
   async function onLogo(file: File) {
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
@@ -125,7 +146,7 @@ export function BrandWatermarkPanel({
     setUploading(true);
     try {
       const objectPath = await uploadFile(file);
-      patch({ kind: "image", objectPath, size: wm?.kind === "image" ? wm.size : 0.08 });
+      patch({ kind: "image", objectPath, size: wm.kind === "image" ? wm.size : 0.08 });
     } catch (err) {
       toast({ title: "Logo not uploaded", description: err instanceof Error ? err.message : "Upload failed", variant: "destructive" });
     } finally {
@@ -133,12 +154,78 @@ export function BrandWatermarkPanel({
     }
   }
 
+  const t = (id: string) => `${id}-${index}`;
+  return (
+    <div className="space-y-3 rounded-lg border border-border/50 bg-background/40 p-3" data-testid={t("watermark-item")}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-muted-foreground">Mark {index + 1}</span>
+        <Button type="button" size="sm" variant={wm.kind === "text" ? "default" : "outline"} onClick={() => patch({ kind: "text", size: wm.kind === "text" ? wm.size : 0.04 })} data-testid={t("button-watermark-text")}>
+          <Type className="mr-1 h-3.5 w-3.5" /> Text
+        </Button>
+        <Button type="button" size="sm" variant={wm.kind === "image" ? "default" : "outline"} onClick={() => (wm.objectPath ? patch({ kind: "image", size: wm.kind === "image" ? wm.size : 0.08 }) : fileRef.current?.click())} disabled={uploading} data-testid={t("button-watermark-logo")}>
+          {uploading ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <ImageIcon className="mr-1 h-3.5 w-3.5" />} Logo
+        </Button>
+        {wm.kind === "image" && (
+          <Button type="button" size="sm" variant="ghost" onClick={() => fileRef.current?.click()} disabled={uploading} data-testid={t("button-watermark-replace-logo")}>
+            <Upload className="mr-1 h-3.5 w-3.5" /> Replace logo
+          </Button>
+        )}
+        <Button type="button" size="sm" variant="ghost" className="ml-auto text-muted-foreground" onClick={onRemove} aria-label={`Remove mark ${index + 1}`} data-testid={t("button-watermark-remove")}>
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void onLogo(f); }} data-testid={t("input-watermark-logo")} />
+      </div>
+
+      {wm.kind === "text" && (
+        <Input value={wm.text ?? ""} maxLength={60} placeholder="Your channel name, e.g. StrangeOrTrue" onChange={(e) => patch({ text: e.target.value })} data-testid={t("input-watermark-text")} />
+      )}
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label={`Mark ${index + 1} position`}>
+        {POSITIONS.map((p) => (
+          <Button key={p.id} type="button" size="sm" variant={wm.position === p.id ? "default" : "outline"} role="radio" aria-checked={wm.position === p.id}
+            onClick={() => patch({ position: p.id })} data-testid={t(`button-watermark-${p.id}`)}>
+            {p.label}{wm.position !== p.id && usedCorners.has(p.id) ? " ·" : ""}
+          </Button>
+        ))}
+      </div>
+
+      <div>
+        <div className="mb-1 text-xs text-muted-foreground">Size · {Math.round(wm.size * 100)}% of the frame height</div>
+        <Slider min={0.02} max={0.2} step={0.005} value={[wm.size]} onValueChange={(v) => patch({ size: v[0]! })} aria-label={`Mark ${index + 1} size`} />
+      </div>
+      <div>
+        <div className="mb-1 text-xs text-muted-foreground">Opacity · {Math.round(wm.opacity * 100)}%</div>
+        <Slider min={0.1} max={1} step={0.05} value={[wm.opacity]} onValueChange={(v) => patch({ opacity: v[0]! })} aria-label={`Mark ${index + 1} opacity`} />
+      </div>
+      {!serializeBrandWatermark(wm) && (
+        <p className="text-[11px] text-amber-300">{wm.kind === "text" ? "Type the text to show this mark." : "Upload a logo to show this mark."}</p>
+      )}
+    </div>
+  );
+}
+
+export function BrandWatermarkPanel({
+  watermarks, setWatermarks, uploadFile, saved = [], onSaveDefault, locked = false,
+}: {
+  watermarks: BrandWatermark[];
+  setWatermarks: (list: BrandWatermark[]) => void;
+  uploadFile: (file: File) => Promise<string>;
+  /** The marks saved in the creator's brand kit. */
+  saved?: BrandWatermark[];
+  /** Saves the marks to the creator's brand kit (their account). */
+  onSaveDefault?: (list: BrandWatermark[]) => Promise<void>;
+  /** Free trial accounts see what the feature does and where to get it. */
+  locked?: boolean;
+}) {
+  const { toast } = useToast();
+  const on = watermarks.length > 0;
+
   if (locked) {
     return (
       <section className="mb-4 rounded-xl border border-border/60 bg-secondary/20 p-4" data-testid="panel-brand-watermark-locked">
         <h3 className="flex items-center gap-2 text-sm font-semibold"><Lock className="h-4 w-4 text-primary" /> Your watermark and brand kit</h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          Stamp your channel name or logo on every video, and save your colours and narrator voice to your account.
+          Stamp your channel name and logo on every video, and save your colours and narrator voice to your account.
           Included with any plan or credit pack.
         </p>
         <Button asChild size="sm" className="mt-3" data-testid="button-brand-kit-unlock">
@@ -148,91 +235,61 @@ export function BrandWatermarkPanel({
     );
   }
 
-  const savedMatches = !!saved && JSON.stringify(saved) === JSON.stringify(serializeBrandWatermark(wm));
+  const current = serializeBrandWatermarks(watermarks);
+  const savedMatches = saved.length > 0 && JSON.stringify(saved) === JSON.stringify(current);
+  const update = (i: number, wm: BrandWatermark) => setWatermarks(watermarks.map((w, j) => (j === i ? wm : w)));
+  const remove = (i: number) => setWatermarks(watermarks.filter((_, j) => j !== i));
+  const add = () => setWatermarks([...watermarks, { ...DEFAULT_TEXT_WATERMARK, position: nextFreeCorner(watermarks) }]);
 
   return (
     <section className="mb-4 rounded-xl border border-border/60 bg-secondary/20 p-4" data-testid="panel-brand-watermark">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold"><BadgeCheck className="h-4 w-4 text-primary" /> Your watermark</h3>
+        <h3 className="flex items-center gap-2 text-sm font-semibold"><BadgeCheck className="h-4 w-4 text-primary" /> Your watermarks</h3>
         <label className="flex items-center gap-2 text-xs">
           <input
             type="checkbox"
             checked={on}
-            onChange={(e) => setWatermark(e.target.checked ? (saved ?? DEFAULT_TEXT_WATERMARK) : null)}
+            onChange={(e) => setWatermarks(e.target.checked ? (saved.length ? saved : [DEFAULT_TEXT_WATERMARK]) : [])}
             data-testid="checkbox-brand-watermark"
           />
           Show on every frame
         </label>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">Stamp your channel name or logo on the whole video, in the preview and the export.</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Stamp your logo, channel name or both on the whole video, each in its own corner. Up to {MAX_BRAND_WATERMARKS} marks.
+      </p>
 
-      {on && wm && (
+      {on && (
         <div className="mt-3 space-y-3">
-          <div className="flex gap-2">
-            <Button type="button" size="sm" variant={wm.kind === "text" ? "default" : "outline"} onClick={() => patch({ kind: "text", size: wm.kind === "text" ? wm.size : 0.04 })} data-testid="button-watermark-text">
-              <Type className="mr-1 h-3.5 w-3.5" /> Text
+          {watermarks.map((wm, i) => (
+            <MarkEditor key={i} wm={wm} index={i} onChange={(w) => update(i, w)} onRemove={() => remove(i)} uploadFile={uploadFile}
+              usedCorners={new Set(watermarks.filter((_, j) => j !== i).map((w) => w.position))} />
+          ))}
+          {watermarks.length < MAX_BRAND_WATERMARKS && (
+            <Button type="button" size="sm" variant="outline" onClick={add} data-testid="button-watermark-add">
+              <Plus className="mr-1 h-3.5 w-3.5" /> Add another mark
             </Button>
-            <Button type="button" size="sm" variant={wm.kind === "image" ? "default" : "outline"} onClick={() => (wm.objectPath ? patch({ kind: "image", size: wm.kind === "image" ? wm.size : 0.08 }) : fileRef.current?.click())} disabled={uploading} data-testid="button-watermark-logo">
-              {uploading ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <ImageIcon className="mr-1 h-3.5 w-3.5" />} Logo
-            </Button>
-            {wm.kind === "image" && (
-              <Button type="button" size="sm" variant="ghost" onClick={() => fileRef.current?.click()} disabled={uploading} data-testid="button-watermark-replace-logo">
-                <Upload className="mr-1 h-3.5 w-3.5" /> Replace logo
-              </Button>
-            )}
-            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void onLogo(f); }} data-testid="input-watermark-logo" />
-          </div>
-
-          {wm.kind === "text" && (
-            <Input
-              value={wm.text ?? ""}
-              maxLength={60}
-              placeholder="Your channel name, e.g. StrangeOrTrue"
-              onChange={(e) => patch({ text: e.target.value })}
-              data-testid="input-watermark-text"
-            />
           )}
-
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Watermark position">
-            {POSITIONS.map((p) => (
-              <Button key={p.id} type="button" size="sm" variant={wm.position === p.id ? "default" : "outline"} role="radio" aria-checked={wm.position === p.id} onClick={() => patch({ position: p.id })} data-testid={`button-watermark-${p.id}`}>
-                {p.label}
-              </Button>
-            ))}
-          </div>
-
-          <div>
-            <div className="mb-1 text-xs text-muted-foreground">Size · {Math.round(wm.size * 100)}% of the frame height</div>
-            <Slider min={0.02} max={0.2} step={0.005} value={[wm.size]} onValueChange={(v) => patch({ size: v[0]! })} aria-label="Watermark size" />
-          </div>
-          <div>
-            <div className="mb-1 text-xs text-muted-foreground">Opacity · {Math.round(wm.opacity * 100)}%</div>
-            <Slider min={0.1} max={1} step={0.05} value={[wm.opacity]} onValueChange={(v) => patch({ opacity: v[0]! })} aria-label="Watermark opacity" />
-          </div>
 
           <div className="flex flex-wrap items-center gap-2 border-t border-border/40 pt-3">
             <Button
               type="button" size="sm" variant="outline"
-              disabled={!serializeBrandWatermark(wm) || savedMatches}
+              disabled={current.length === 0 || savedMatches}
               onClick={() => {
-                const s = serializeBrandWatermark(wm);
-                if (!s) return;
-                storeSavedWatermark(s);
-                (onSaveDefault ? onSaveDefault(s) : Promise.resolve())
-                  .then(() => toast({ title: "Watermark saved to your brand kit", description: "New projects start with it, and it's one click in any project." }))
-                  .catch((err: unknown) => toast({ title: "Watermark not saved", description: err instanceof Error ? err.message : "Try again.", variant: "destructive" }));
+                if (!current.length) return;
+                storeSavedWatermark(current[0]!);
+                (onSaveDefault ? onSaveDefault(current) : Promise.resolve())
+                  .then(() => toast({ title: "Watermarks saved to your brand kit", description: "New projects start with them, and they're one click in any project." }))
+                  .catch((err: unknown) => toast({ title: "Watermarks not saved", description: err instanceof Error ? err.message : "Try again.", variant: "destructive" }));
               }}
               data-testid="button-save-default-watermark"
             >
-              {savedMatches ? "Saved as my watermark" : "Save as my watermark"}
+              {savedMatches ? "Saved as my watermarks" : "Save as my watermarks"}
             </Button>
-            {saved && !savedMatches && (
-              <Button type="button" size="sm" variant="ghost" onClick={() => setWatermark(saved)} data-testid="button-use-saved-watermark">Use my saved watermark</Button>
+            {saved.length > 0 && !savedMatches && (
+              <Button type="button" size="sm" variant="ghost" onClick={() => setWatermarks(saved)} data-testid="button-use-saved-watermark">Use my saved watermarks</Button>
             )}
           </div>
-          {!serializeBrandWatermark(wm) && (
-            <p className="text-[11px] text-amber-300">{wm.kind === "text" ? "Type your watermark text to show it." : "Upload a logo to show it."}</p>
-          )}
         </div>
       )}
     </section>

@@ -70,7 +70,7 @@ import { NarrationPanel } from "@/components/montage/NarrationPanel";
 import { CardPanel } from "@/components/montage/CardPanel";
 import { useBrandKit } from "@/components/montage/brandKit";
 import { CaptionPreview } from "@/components/montage/captions";
-import { BrandWatermarkPanel, BrandWatermarkPreview, normalizeBrandWatermark, serializeBrandWatermark, type BrandWatermark } from "@/components/montage/BrandWatermarkPanel";
+import { BrandWatermarkPanel, BrandWatermarksPreview, normalizeBrandWatermarks, serializeBrandWatermarks, type BrandWatermark } from "@/components/montage/BrandWatermarkPanel";
 import { AudioClipPlayer } from "@/components/montage/AudioClipPlayer";
 import { AudioClipTimeline } from "@/components/montage/AudioClipTimeline";
 import { EditorTabList, EditorTabPanel, useEditorTabReveal, type EditorTab } from "@/components/montage/editorTabs";
@@ -208,6 +208,7 @@ interface ProjectManifest {
   textCards?: TextCard[];
   audioClips?: AudioClip[];
   brandWatermark?: BrandWatermark | null;
+  brandWatermarks?: BrandWatermark[];
 }
 
 function projectError(data: unknown, fallback: string) {
@@ -396,7 +397,7 @@ export default function Editor() {
   const [audioClips, setAudioClips] = useState<AudioClip[]>([]);
   const [musicMutesUnderlying, setMusicMutesUnderlying] = useState(false);
   // The creator's own watermark (channel name or logo) for the whole video.
-  const [brandWatermark, setBrandWatermark] = useState<BrandWatermark | null>(null);
+  const [brandWatermarks, setBrandWatermarks] = useState<BrandWatermark[]>([]);
   const brandKitApplied = useRef(false);
   // Narration and voiceover clips lower (duck) the video and soundtrack.
   const [voiceDuckLevel, setVoiceDuckLevel] = useState(1);
@@ -452,7 +453,7 @@ export default function Editor() {
   useEffect(() => {
     if (brandKitApplied.current || !brandKit) return;
     brandKitApplied.current = true;
-    if (brandKit.watermark && !currentProject) setBrandWatermark((wm) => wm ?? brandKit.watermark ?? null);
+    if (brandKit.watermarks?.length && !currentProject) setBrandWatermarks((list) => (list.length ? list : brandKit.watermarks ?? []));
   }, [brandKit, currentProject]);
   const [savedManifest, setSavedManifest] = useState<string | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
@@ -905,7 +906,8 @@ export default function Editor() {
     resolution, orientation, videoName, sourceVideoId, karaokeEnabled, lyricsText, lyricsSyncSource, beatsPerPhoto,
     overlays, textCards,
     audioClips: serializeAudioClips(audioClips),
-    brandWatermark: serializeBrandWatermark(brandWatermark),
+    brandWatermark: null,
+    brandWatermarks: serializeBrandWatermarks(brandWatermarks),
   };
   const serializedManifest = JSON.stringify(projectManifest);
   const hasUnsavedChanges = savedManifest !== null
@@ -945,8 +947,8 @@ export default function Editor() {
     setTextCards(restoredTextCards);
     setSelectedOverlayId(null);
     setAudioClips(restoredAudioClips);
-    const restoredWatermark = normalizeBrandWatermark(manifest.brandWatermark);
-    setBrandWatermark(restoredWatermark);
+    const restoredWatermarks = normalizeBrandWatermarks(manifest.brandWatermarks, manifest.brandWatermark);
+    setBrandWatermarks(restoredWatermarks);
     setSelectedAudioClipId(null);
     setAudioClipEpoch((e) => e + 1);
     setMusic(restoredMusic ? { ...restoredMusic, localUrl: `/api/storage${restoredMusic.objectPath}`, uploading: false } : null);
@@ -974,7 +976,8 @@ export default function Editor() {
       karaokeEnabled: !!manifest.karaokeEnabled, lyricsText: restoredLyrics, lyricsSyncSource: restoredSyncSource, beatsPerPhoto: restoredBeats,
       overlays: restoredOverlays, textCards: restoredTextCards,
       audioClips: serializeAudioClips(restoredAudioClips),
-      brandWatermark: serializeBrandWatermark(restoredWatermark),
+      brandWatermark: null,
+      brandWatermarks: serializeBrandWatermarks(restoredWatermarks),
     };
     setSavedManifest(JSON.stringify(restoredManifest));
   }
@@ -1823,7 +1826,7 @@ export default function Editor() {
         ...(audioClips.length ? {
           audioClips: serializeAudioClips(audioClips).map((c) => (subtitlesAllowed || !c.captionsOn ? c : { ...c, captionsOn: false })),
         } : {}),
-        ...(brandKitAccess && serializeBrandWatermark(brandWatermark) ? { brandWatermark: serializeBrandWatermark(brandWatermark) } : {}),
+        ...(brandKitAccess && serializeBrandWatermarks(brandWatermarks).length ? { brandWatermarks: serializeBrandWatermarks(brandWatermarks) } : {}),
       };
       const res = await fetch("/api/studio/render", {
         method: "POST",
@@ -2059,7 +2062,7 @@ export default function Editor() {
           onChangeText={(id, patch) => setTextCards((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)))}
         />
         <div className="pointer-events-none absolute inset-0 z-30" style={{ containerType: "size" }}>
-          <BrandWatermarkPreview watermark={brandKitAccess ? brandWatermark : null} />
+          <BrandWatermarksPreview watermarks={brandKitAccess ? serializeBrandWatermarks(brandWatermarks) : []} />
           {subtitlesAllowed && (
             <CaptionPreview clips={audioClips} totalSec={totalDuration} timeSec={progress * totalDuration} portrait={orientation === "portrait"} />
           )}
@@ -2431,11 +2434,11 @@ export default function Editor() {
 
         <EditorTabPanel tab="overlay" active={activeTab}>
       <BrandWatermarkPanel
-        watermark={brandWatermark}
-        setWatermark={setBrandWatermark}
+        watermarks={brandWatermarks}
+        setWatermarks={setBrandWatermarks}
         uploadFile={presignAndUpload}
-        saved={brandKit?.watermark ?? null}
-        onSaveDefault={(wm) => saveBrandKit({ watermark: wm })}
+        saved={brandKit?.watermarks ?? []}
+        onSaveDefault={(list) => saveBrandKit({ watermarks: list, watermark: null })}
         locked={!brandKitAccess}
       />
       {segments.length > 0 && (
