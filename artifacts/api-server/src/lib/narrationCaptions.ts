@@ -47,7 +47,11 @@ export function alignmentToCaptions(alignment: SpeechAlignment | null | undefine
     else { word.t += ch; word.e = e; }
   }
   if (word) words.push(word);
+  return wordsToCaptions(words);
+}
 
+/** Groups timed words (seconds) into short caption lines. */
+export function wordsToCaptions(words: { t: string; s: number; e: number }[]): NarrationCaption[] {
   const out: NarrationCaption[] = [];
   let cue: { t: string; s: number; e: number } | null = null;
   const flush = () => {

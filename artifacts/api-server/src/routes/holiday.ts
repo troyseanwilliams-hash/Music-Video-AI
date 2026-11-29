@@ -6,6 +6,7 @@ import { canUseBrandKit } from "../lib/paidCreditEntitlement.js";
 import { HOLIDAY_THEMES, HOLIDAY_THEME_IDS, holidayMusicPath, HOLIDAY_CARD_CREDITS, type HolidayTheme } from "../lib/holidayCards.js";
 import { synthesizeMusic } from "../lib/narration.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
+import { captionsForRecording, recordingCaptionsAvailable, transcribeRecording } from "../lib/recordingCaptions.js";
 
 const router = Router();
 const storage = new ObjectStorageService();
@@ -64,6 +65,39 @@ router.post("/holiday/music/:theme", async (req, res) => {
   } catch (error) {
     req.log.error({ error, theme }, "Holiday music failed");
     res.status(503).json({ error: "Holiday music is busy right now. Please try again in a minute." });
+  }
+});
+
+/** Caption requests per account per day (each one is a paid transcription). */
+export const RECORDING_CAPTIONS_PER_DAY = 40;
+const captionUse = new Map<string, { day: string; n: number }>();
+function takeCaptionAllowance(userId: string): boolean {
+  const day = new Date().toISOString().slice(0, 10);
+  const used = captionUse.get(userId);
+  const n = used?.day === day ? used.n : 0;
+  if (n >= RECORDING_CAPTIONS_PER_DAY) return false;
+  captionUse.set(userId, { day, n: n + 1 });
+  return true;
+}
+
+// Captions for a voice the customer recorded: what they actually said, in
+// their own spelling when they followed the script they wrote.
+router.post("/holiday/recording-captions", async (req, res) => {
+  if (!req.isAuthenticated()) return void res.status(401).json({ error: "Unauthorized" });
+  const objectPath = typeof req.body?.objectPath === "string" ? req.body.objectPath : "";
+  const script = typeof req.body?.script === "string" ? req.body.script.slice(0, 4000) : "";
+  if (!objectPath.startsWith(`/objects/uploads/${req.user.id}/`) || objectPath.includes("..")) {
+    return void res.status(400).json({ error: "Upload your recording first." });
+  }
+  if (!recordingCaptionsAvailable()) return void res.status(503).json({ error: "Captions are not available right now. Your card will play without them." });
+  if (!takeCaptionAllowance(req.user.id)) return void res.status(429).json({ error: "You've made a lot of recordings today. Captions are paused until tomorrow." });
+  try {
+    const words = await transcribeRecording(await storage.getObjectEntitySignedUrl(objectPath, 15 * 60));
+    if (!words.length) return void res.json({ captions: [], usedScript: false });
+    res.json(captionsForRecording(words, script));
+  } catch (error) {
+    req.log.error({ error }, "Recording captions failed");
+    res.status(502).json({ error: "We couldn't make captions for this recording. Try again, or create the card without them." });
   }
 });
 

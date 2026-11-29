@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Gift, ImagePlus, Images, Loader2, Lock, Play, Pause, Sparkles, Wand2, X } from "lucide-react";
+import { Bot, Gift, ImagePlus, Images, Loader2, Lock, Mic, Music, Play, Pause, Sparkles, Wand2, X } from "lucide-react";
 import { GENERATED_IMAGE_CREDITS_PER_VISUAL } from "@/lib/creditPricing";
 import { GREETING_GROUPS, greetingLinesFor, greetingMessage, lineHasGreeting, spokenGreeting, type GreetingGroup, type GreetingLine } from "@/lib/holidayGreetings";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useSEO } from "@/hooks/useSEO";
 import { CardExampleVideo, CardHowItWorks } from "@/components/cards/CardExample";
-import { VoiceRecorder, type Recording } from "@/components/cards/VoiceRecorder";
+import { OwnVoice, takeReady, type OwnVoiceTake } from "@/components/cards/OwnVoice";
 import { buildAuthUrl } from "@/lib/authIntent";
 import { trackEvent } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
@@ -28,8 +28,8 @@ interface Voice { id: string; label: string; previewPath: string }
 interface Photo { id: string; name: string; objectPath: string; preview: string }
 
 const NARRATION_CREDITS_PER_1000 = 11;
-/** The voice menu value for recording your own voice. */
-const RECORD_VOICE = "__record";
+/** Who speaks the message: an AI voice, the person themselves, or nobody. */
+type VoiceMode = "ai" | "own" | "none";
 
 async function uploadFile(file: File): Promise<string> {
   const res = await fetch("/api/storage/uploads/request-url", {
@@ -97,7 +97,9 @@ export default function HolidayCard() {
   const [theme, setTheme] = useState<HolidayTheme>(startTheme);
   const [portrait, setPortrait] = useState(true);
   const [background, setBackground] = useState<CardBackground>("glow");
-  const [recording, setRecording] = useState<Recording | null>(null);
+  const [voiceMode, setVoiceMode] = useState<VoiceMode>("ai");
+  const [ownMode, setOwnMode] = useState<"script" | "free">("script");
+  const [ownTake, setOwnTake] = useState<OwnVoiceTake | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const firstPhoto = useImage(photos[0]?.preview ?? null);
   const bgPhoto = background === "photo" ? firstPhoto : null;
@@ -242,10 +244,10 @@ export default function HolidayCard() {
   }
 
   const chars = message.trim().length;
-  const recordMode = voiceId === RECORD_VOICE;
-  const withVoice = !!voiceId && !recordMode && chars > 0;
+  const recordMode = voiceMode === "own";
+  const withVoice = voiceMode === "ai" && !!voiceId && chars > 0;
   const voiceCredits = withVoice ? Math.max(NARRATION_CREDITS_PER_1000, Math.ceil(chars / 1000) * NARRATION_CREDITS_PER_1000) : 0;
-  const recordCredits = recordMode && recording && !user?.isAdmin ? HOLIDAY_RECORDED_VOICE_CREDITS : 0;
+  const recordCredits = recordMode && ownTake && !user?.isAdmin ? HOLIDAY_RECORDED_VOICE_CREDITS : 0;
   const themeLocked = !!status?.themes.find((t) => t.id === theme)?.locked;
   const cardCredits = status && !status.paid ? status.cardCredits : 0;
   const totalCredits = cardCredits + voiceCredits + recordCredits;
@@ -254,13 +256,16 @@ export default function HolidayCard() {
     const p: string[] = [];
     if (!photos.length) p.push("Add at least one photo.");
     if (!headline.trim()) p.push("Add a greeting.");
-    if (withVoice && chars < HOLIDAY_MESSAGE_MIN) p.push(`A spoken message needs at least ${HOLIDAY_MESSAGE_MIN} characters, or choose No voice.`);
-    if (recordMode && !recording) p.push("Record your message, or pick another voice.");
+    if (voiceMode === "ai" && !chars) p.push("Write a message for the voice to read, or choose Music only.");
+    if (withVoice && chars < HOLIDAY_MESSAGE_MIN) p.push(`A spoken message needs at least ${HOLIDAY_MESSAGE_MIN} characters, or choose Music only.`);
+    if (recordMode && !ownTake) p.push("Record your message, or choose AI voice or Music only.");
+    if (recordMode && ownTake?.uploadError) p.push("Your recording didn't upload. Record it again.");
+    else if (recordMode && ownTake && !takeReady(ownTake)) p.push("Your captions are almost ready…");
     if (background === "photo" && !photos.length) p.push("The Your photo background uses your first photo. Add a photo first.");
     if (themeLocked) p.push("This theme comes with any plan or credit pack.");
     if (usedUp) p.push(`This card needs ${totalCredits} credits and you have ${status?.creditsRemaining ?? 0}.`);
     return p;
-  }, [photos.length, headline, withVoice, chars, themeLocked, usedUp, totalCredits, status?.creditsRemaining, recordMode, recording, background]);
+  }, [photos.length, headline, withVoice, chars, themeLocked, usedUp, totalCredits, status?.creditsRemaining, recordMode, ownTake, voiceMode, background]);
 
   async function create() {
     if (problems.length || busy || uploading) return;
@@ -272,12 +277,10 @@ export default function HolidayCard() {
         renderHolidayCardFile(theme, "outro", { headline: closing.trim() || HOLIDAY_LOOKS[theme].closing, sub: from.trim() ? `Love, ${from.trim()}` : "" }, portrait, background, bgPhoto).then(uploadFile),
       ]);
 
-      let voice: { objectPath: string; sec: number; captions?: { s: number; e: number; t: string }[] } | null = null;
-      if (recordMode && recording) {
-        setBusy("Uploading your voice…");
-        const ext = recording.type.includes("mp4") ? "m4a" : recording.type.includes("ogg") ? "ogg" : "webm";
-        const objectPath = await uploadFile(new File([recording.blob], `my-voice.${ext}`, { type: recording.type }));
-        voice = { objectPath, sec: recording.sec };
+      let voice: { objectPath: string; sec: number; captions?: { s: number; e: number; t: string }[]; captionsOn?: boolean } | null = null;
+      if (recordMode && ownTake?.objectPath) {
+        const captions = ownTake.captions.map((c) => ({ ...c, t: c.t.trim() })).filter((c) => c.t);
+        voice = { objectPath: ownTake.objectPath, sec: ownTake.recording.sec, captions, captionsOn: ownTake.captionsOn };
       } else if (withVoice) {
         setBusy("Recording the voice…");
         const res = await fetch("/api/narrations", {
@@ -331,7 +334,7 @@ export default function HolidayCard() {
             trimStart: 0,
             volume: 1,
             role: "voice",
-            ...(voice.captions?.length ? { captions: voice.captions, captionsOn: subtitlesAllowed } : {}),
+            ...(voice.captions?.length ? { captions: voice.captions, captionsOn: recordMode ? !!voice.captionsOn : subtitlesAllowed } : {}),
           }],
         } : {}),
       };
@@ -343,7 +346,7 @@ export default function HolidayCard() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || `Your card could not be started (${res.status}).`);
-      trackEvent("holiday_card_created", { theme, photos: photos.length, voice: withVoice, paid: !!status?.paid, background, recorded: recordMode && !!recording });
+      trackEvent("holiday_card_created", { theme, photos: photos.length, voice: withVoice, paid: !!status?.paid, background, recorded: recordMode && !!ownTake, ...(recordMode ? { freestyle: ownMode === "free", captions: !!voice?.captions?.length && !!voice.captionsOn } : {}) });
       setLocation(`/jobs/${data.job.id}`);
     } catch (err) {
       toast({ title: "Card not created", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
@@ -501,6 +504,38 @@ export default function HolidayCard() {
             <label className="block text-xs">Closing line
               <Input value={closing} maxLength={40} onChange={(e) => { editedClosing.current = true; setClosing(e.target.value); }} data-testid="input-holiday-closing" />
             </label>
+          </section>
+
+          <section className="space-y-3" data-testid="holiday-voice-section">
+            <h2 className="text-sm font-semibold">4. Voice</h2>
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Voice">
+              {([
+                { id: "ai", icon: Bot, label: "AI voice", note: "We read your message" },
+                { id: "own", icon: Mic, label: "My own voice", note: `Record it yourself · +${HOLIDAY_RECORDED_VOICE_CREDITS} credits` },
+                { id: "none", icon: Music, label: "Music only", note: "No spoken message" },
+              ] as const).map((o) => (
+                <button key={o.id} type="button" role="radio" aria-checked={voiceMode === o.id}
+                  onClick={() => { previewRef.current?.pause(); setPreviewing(false); setVoiceMode(o.id); }}
+                  className={`rounded-lg border p-3 text-left transition ${voiceMode === o.id ? "border-primary bg-primary/10 ring-1 ring-primary" : "border-border/60 hover:border-primary/50"}`}
+                  data-testid={`button-voice-mode-${o.id}`}>
+                  <o.icon className="mb-1 h-4 w-4 text-primary" />
+                  <span className="block text-sm font-semibold">{o.label}</span>
+                  <span className="block text-[11px] leading-snug text-muted-foreground">{o.note}</span>
+                </button>
+              ))}
+            </div>
+
+            {recordMode && (
+              <div className="flex gap-2" role="radiogroup" aria-label="How you'll record">
+                <Button type="button" size="sm" variant={ownMode === "script" ? "default" : "outline"} onClick={() => setOwnMode("script")} data-testid="button-own-mode-script">Write it first</Button>
+                <Button type="button" size="sm" variant={ownMode === "free" ? "default" : "outline"} onClick={() => setOwnMode("free")} data-testid="button-own-mode-free">Freestyle</Button>
+              </div>
+            )}
+            {recordMode && ownMode === "free" && (
+              <p className="text-xs text-muted-foreground">Just talk from the heart. We&rsquo;ll write captions from whatever you say.</p>
+            )}
+
+            {(voiceMode === "ai" || (recordMode && ownMode === "script")) && (<>
             <div className="space-y-2 rounded-md border border-border/60 p-3" data-testid="holiday-greeting-lines">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium">Start from a ready-made message</span>
@@ -518,33 +553,37 @@ export default function HolidayCard() {
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-muted-foreground">The voice ends with &ldquo;{spokenGreeting(theme)}&rdquo; unless the line already says it. You can edit it below.</p>
+              <p className="text-[11px] text-muted-foreground">{recordMode ? <>Pick one to read, or write your own below. Ending with &ldquo;{spokenGreeting(theme)}&rdquo; is a nice touch.</> : <>The voice ends with &ldquo;{spokenGreeting(theme)}&rdquo; unless the line already says it. You can edit it below.</>}</p>
             </div>
-            <label className="block text-xs">Message to read aloud
+            <label className="block text-xs">{recordMode ? "What you\u2019ll say" : "Message to read aloud"}
               <Textarea value={message} rows={4} maxLength={HOLIDAY_MESSAGE_MAX}
                 placeholder="What a year it's been! The kids started school, we finally took that trip to the lake…"
                 onChange={(e) => setMessage(e.target.value)} data-testid="input-holiday-message" />
             </label>
+            </>)}
+
+            {voiceMode === "ai" && (
             <div className="flex flex-wrap items-center gap-2">
               <select aria-label="Voice" value={voiceId} onChange={(e) => { previewRef.current?.pause(); setPreviewing(false); setVoiceId(e.target.value); }}
                 className="h-9 min-w-[12rem] flex-1 rounded-md border border-border/60 bg-background px-2 text-sm" data-testid="select-holiday-voice">
-                <option value="">No voice (music only)</option>
-                <option value={RECORD_VOICE}>🎙 Record my own voice (+{HOLIDAY_RECORDED_VOICE_CREDITS} credits)</option>
                 {voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
               </select>
-              <Button type="button" size="sm" variant="outline" onClick={togglePreview} disabled={!voiceId || recordMode}>
+              <Button type="button" size="sm" variant="outline" onClick={togglePreview} disabled={!voiceId}>
                 {previewing ? <Pause className="mr-1 h-3.5 w-3.5" /> : <Play className="mr-1 h-3.5 w-3.5" />} {previewing ? "Stop" : "Hear voice"}
               </Button>
             </div>
-            {recordMode && (
-              <VoiceRecorder maxSec={HOLIDAY_RECORDING_MAX_SEC} value={recording} onChange={setRecording} script={message} />
             )}
+
+            {recordMode && (
+              <OwnVoice mode={ownMode} script={message} maxSec={HOLIDAY_RECORDING_MAX_SEC} upload={uploadFile} value={ownTake} onChange={setOwnTake} />
+            )}
+
             <p className="text-[11px] text-muted-foreground" data-testid="text-holiday-cost">
               {recordMode
-                ? `Your own voice adds ${HOLIDAY_RECORDED_VOICE_CREDITS} credits${cardCredits ? `; this card uses ${cardCredits + HOLIDAY_RECORDED_VOICE_CREDITS} credits in all` : ""}. Your recording plays over the photos, with the holiday music underneath.`
+                ? `Your own voice adds ${HOLIDAY_RECORDED_VOICE_CREDITS} credits, captions included${cardCredits ? `; this card uses ${cardCredits + HOLIDAY_RECORDED_VOICE_CREDITS} credits in all` : ""}. Your recording plays over the photos, with the holiday music underneath.`
                 : withVoice
                 ? `${chars}/${HOLIDAY_MESSAGE_MAX} characters · the voice costs ${voiceCredits} credits${subtitlesAllowed ? " · subtitles included" : ""}.${cardCredits ? ` This card uses ${totalCredits} credits in all.` : " Only the voice uses credits."}`
-                : cardCredits ? `No voice: your card plays with holiday music only and uses ${cardCredits} credits.` : "No voice: your card plays with holiday music only and uses no credits."}
+                : cardCredits ? `Music only: your card plays with holiday music and uses ${cardCredits} credits.` : voiceMode === "none" ? "Music only: your card plays with holiday music and uses no credits." : "Write a message and pick a voice to hear it read aloud."}
             </p>
           </section>
 
@@ -562,7 +601,7 @@ export default function HolidayCard() {
         <aside className="space-y-3">
           <h2 className="text-sm font-semibold">Preview</h2>
           <CardPreview theme={theme} kind="intro" headline={headline || HOLIDAY_LOOKS[theme].headline} sub={from.trim() ? `from ${from.trim()}` : ""} portrait={portrait} bg={background} photo={bgPhoto} />
-          <p className="text-center text-[11px] text-muted-foreground">Your photos play here, with music{withVoice || (recordMode && recording) ? " and your message" : ""}.</p>
+          <p className="text-center text-[11px] text-muted-foreground">Your photos play here, with music{withVoice || (recordMode && ownTake) ? " and your message" : ""}.</p>
           <CardPreview theme={theme} kind="outro" headline={closing || HOLIDAY_LOOKS[theme].closing} sub={from.trim() ? `Love, ${from.trim()}` : ""} portrait={portrait} bg={background} photo={bgPhoto} />
         </aside>
       </div>

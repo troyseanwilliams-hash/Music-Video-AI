@@ -461,7 +461,10 @@ router.post("/studio/render", async (req, res) => {
   const fullAccess = isAdmin || isSubscribed || trialActive || packAccess;
 
   // Auto subtitles come with Starter, Pro and Studio plans.
-  if ((input.audioClips ?? []).some((clip) => clip.captionsOn && clip.captions?.length) && !canUseSubtitles(userRecord)) {
+  // Holiday cards: captions on a voice the customer recorded are part of the
+  // recorded-voice fee, so they come with or without a plan.
+  if ((input.audioClips ?? []).some((clip) => clip.captionsOn && clip.captions?.length
+      && !(input.holidayCard && isRecordedVoice(clip, req.user.id))) && !canUseSubtitles(userRecord)) {
     res.status(403).json({
       error: "Auto subtitles come with the Starter, Pro and Studio plans. Turn them off to export, or pick a plan.",
       code: "SUBTITLES_LOCKED",
