@@ -16,6 +16,7 @@ import Generate from "@/pages/generate";
 import CreateImages from "@/pages/images";
 import { imageCreationRedirect } from "@/lib/imageCreation";
 import Editor from "@/pages/editor";
+import HolidayCard from "@/pages/holiday-card";
 import Dashboard from "@/pages/dashboard";
 import Gallery from "@/pages/gallery";
 import Soundtracks from "@/pages/soundtracks";
@@ -154,6 +155,7 @@ function Router() {
           <Route path="/settings" component={Settings} />
           <Route path="/suite" component={Suite} />
           <Route path="/compare" component={Comparison} />
+          <Route path="/holiday-card" component={HolidayCard} />
           <Route path="/podcast" component={Podcast} />
           <Route path="/podcast/:id" component={Podcast} />
           <Route path="/suno" component={SunoLanding} />

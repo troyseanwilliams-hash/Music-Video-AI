@@ -24,3 +24,14 @@ describe("Cyber Monday email", () => {
     expect(bfEmailHtml({ variant: "offer", unsubUrl: "u", firstName: "" })).toContain("Hi there,");
   });
 });
+
+describe("holiday cards in the email", () => {
+  it("links to the holiday card page in both versions", async () => {
+    const { bfEmailHtml: html, bfEmailText: text } = await import("./bfCampaign.js");
+    for (const variant of ["offer", "subscriber"] as const) {
+      expect(html({ variant, unsubUrl: "u" })).toContain("https://aibeatsync.com/holiday-card?");
+      expect(text(variant, "u")).toContain("/holiday-card?");
+    }
+    expect(text("offer", "u")).toContain("Your first card is free.");
+  });
+});

@@ -1,0 +1,366 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation } from "wouter";
+import { Gift, ImagePlus, Loader2, Lock, Play, Pause, Sparkles, X } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+import { useSEO } from "@/hooks/useSEO";
+import { buildAuthUrl } from "@/lib/authIntent";
+import { trackEvent } from "@/lib/analytics";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { probeAudioDuration } from "@/components/montage/audioClipTypes";
+import { normalizeCaptions } from "@/components/montage/captions";
+import { storageUrl } from "@/components/montage/overlayTypes";
+import {
+  drawHolidayCard, HOLIDAY_LOOKS, HOLIDAY_MAX_PHOTOS, HOLIDAY_MESSAGE_MAX, HOLIDAY_MESSAGE_MIN, HOLIDAY_THEME_IDS,
+  holidayFrame, holidayTimeline, renderHolidayCardFile, TRIAL_HOLIDAY_THEME, VOICE_START_SEC, INTRO_SEC, OUTRO_SEC,
+  type HolidayTheme,
+} from "@/lib/holidayCards";
+
+interface Status { paid: boolean; made: number; remaining: number | null; themes: { id: HolidayTheme; label: string; locked: boolean }[] }
+interface Voice { id: string; label: string; previewPath: string }
+interface Photo { id: string; name: string; objectPath: string; preview: string }
+
+const NARRATION_CREDITS_PER_1000 = 11;
+
+async function uploadFile(file: File): Promise<string> {
+  const res = await fetch("/api/storage/uploads/request-url", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+  });
+  if (!res.ok) throw new Error("Could not start the upload.");
+  const { uploadURL, objectPath } = await res.json();
+  const put = await fetch(uploadURL, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+  if (!put.ok) throw new Error(`Upload failed (${put.status}).`);
+  return objectPath as string;
+}
+
+function CardPreview({ theme, kind, headline, sub, portrait }: { theme: HolidayTheme; kind: "intro" | "outro"; headline: string; sub: string; portrait: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const { W, H } = holidayFrame(portrait);
+    const scale = 0.25;
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    drawHolidayCard(ctx, theme, kind, { headline, sub }, W, H);
+  }, [theme, kind, headline, sub, portrait]);
+  return <canvas ref={ref} className="w-full rounded-lg border border-border/60" data-testid={`preview-holiday-${kind}`} />;
+}
+
+export default function HolidayCard() {
+  useSEO({
+    title: "Holiday Video Cards | AIBeatSync",
+    description: "Turn your photos into a narrated holiday video card in minutes. Pick a festive theme, add a message and a voice, and share it with family.",
+    canonical: "/holiday-card",
+  });
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+
+  const [status, setStatus] = useState<Status | null>(null);
+  const [voices, setVoices] = useState<Voice[]>([]);
+  const [theme, setTheme] = useState<HolidayTheme>(TRIAL_HOLIDAY_THEME);
+  const [portrait, setPortrait] = useState(true);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [uploading, setUploading] = useState(0);
+  const [headline, setHeadline] = useState(HOLIDAY_LOOKS[TRIAL_HOLIDAY_THEME].headline);
+  const [from, setFrom] = useState("");
+  const [closing, setClosing] = useState(HOLIDAY_LOOKS[TRIAL_HOLIDAY_THEME].closing);
+  const [message, setMessage] = useState("");
+  const [voiceId, setVoiceId] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const previewRef = useRef<HTMLAudioElement | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const editedHeadline = useRef(false);
+  const editedClosing = useRef(false);
+
+  const subtitlesAllowed = !!user && (user.isAdmin || user.subscriptionStatus === "active");
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    fetch("/api/holiday/status", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((s) => s && setStatus(s)).catch(() => {});
+    fetch("/api/narrations/voices", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { voices: Voice[]; defaultVoiceId: string } | null) => {
+        if (!d) return;
+        setVoices(d.voices);
+        setVoiceId(d.defaultVoiceId || d.voices[0]?.id || "");
+      })
+      .catch(() => {});
+    trackEvent("holiday_card_opened");
+    return () => previewRef.current?.pause();
+  }, [isAuthenticated]);
+
+  function pickTheme(id: HolidayTheme) {
+    setTheme(id);
+    if (!editedHeadline.current) setHeadline(HOLIDAY_LOOKS[id].headline);
+    if (!editedClosing.current) setClosing(HOLIDAY_LOOKS[id].closing);
+  }
+
+  async function addPhotos(files: FileList | null) {
+    const list = Array.from(files ?? []).filter((f) => /^image\/(png|jpeg|webp)$/.test(f.type));
+    const room = HOLIDAY_MAX_PHOTOS - photos.length;
+    if (!list.length) return;
+    if (list.length > room) toast({ title: `Up to ${HOLIDAY_MAX_PHOTOS} photos`, description: `Only the first ${Math.max(0, room)} were added.` });
+    for (const file of list.slice(0, Math.max(0, room))) {
+      setUploading((n) => n + 1);
+      try {
+        const objectPath = await uploadFile(file);
+        setPhotos((p) => [...p, { id: crypto.randomUUID(), name: file.name, objectPath, preview: URL.createObjectURL(file) }]);
+      } catch (err) {
+        toast({ title: "Photo not added", description: err instanceof Error ? err.message : "Try again.", variant: "destructive" });
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+  }
+
+  function togglePreview() {
+    const voice = voices.find((v) => v.id === voiceId);
+    if (!voice) return;
+    previewRef.current?.pause();
+    if (previewing) return setPreviewing(false);
+    const audio = new Audio(voice.previewPath);
+    previewRef.current = audio;
+    audio.onended = () => setPreviewing(false);
+    setPreviewing(true);
+    void audio.play().catch(() => setPreviewing(false));
+  }
+
+  const chars = message.trim().length;
+  const withVoice = !!voiceId && chars > 0;
+  const voiceCredits = withVoice ? Math.max(NARRATION_CREDITS_PER_1000, Math.ceil(chars / 1000) * NARRATION_CREDITS_PER_1000) : 0;
+  const themeLocked = !!status?.themes.find((t) => t.id === theme)?.locked;
+  const usedUp = status ? !status.paid && (status.remaining ?? 0) <= 0 : false;
+  const problems = useMemo(() => {
+    const p: string[] = [];
+    if (!photos.length) p.push("Add at least one photo.");
+    if (!headline.trim()) p.push("Add a greeting.");
+    if (withVoice && chars < HOLIDAY_MESSAGE_MIN) p.push(`A spoken message needs at least ${HOLIDAY_MESSAGE_MIN} characters, or choose No voice.`);
+    if (themeLocked) p.push("This theme comes with any plan or credit pack.");
+    if (usedUp) p.push("Your free holiday card is used.");
+    return p;
+  }, [photos.length, headline, withVoice, chars, themeLocked, usedUp]);
+
+  async function create() {
+    if (problems.length || busy || uploading) return;
+    try {
+      setBusy("Drawing your cards…");
+      const sub = from.trim() ? `from ${from.trim()}` : "";
+      const [introPath, outroPath] = await Promise.all([
+        renderHolidayCardFile(theme, "intro", { headline: headline.trim(), sub }, portrait).then(uploadFile),
+        renderHolidayCardFile(theme, "outro", { headline: closing.trim() || HOLIDAY_LOOKS[theme].closing, sub: from.trim() ? `Love, ${from.trim()}` : "" }, portrait).then(uploadFile),
+      ]);
+
+      let voice: { objectPath: string; sec: number; captions?: { s: number; e: number; t: string }[] } | null = null;
+      if (withVoice) {
+        setBusy("Recording the voice…");
+        const res = await fetch("/api/narrations", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": `holiday-${crypto.randomUUID()}` },
+          body: JSON.stringify({ script: message.trim(), voiceId, title: `Holiday card: ${headline.trim()}`.slice(0, 60) }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error || "The voice could not be started.");
+        let n = data.narration as { id: string; status: string; error?: string; result?: { audioObjectPath: string; captions?: unknown } };
+        const deadline = Date.now() + 10 * 60_000;
+        while (n.status !== "ready" && n.status !== "failed" && Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 2000));
+          const poll = await fetch(`/api/narrations/${n.id}`, { credentials: "include" });
+          if (poll.ok) n = (await poll.json()).narration;
+        }
+        if (n.status !== "ready" || !n.result?.audioObjectPath) throw new Error(n.error || "The voice took too long. Any credits for it are refunded.");
+        const sec = await probeAudioDuration(storageUrl(n.result.audioObjectPath));
+        if (!sec) throw new Error("The voice recording could not be read. Try again.");
+        voice = { objectPath: n.result.audioObjectPath, sec, captions: normalizeCaptions(n.result.captions) };
+      }
+
+      setBusy("Adding the holiday music…");
+      const musicRes = await fetch(`/api/holiday/music/${theme}`, { method: "POST", credentials: "include" });
+      const music = await musicRes.json().catch(() => ({}));
+      if (!musicRes.ok) throw new Error(music?.error || "Holiday music is not available right now.");
+
+      setBusy("Starting your video…");
+      const { photoSec, total } = holidayTimeline(photos.length, voice?.sec ?? 0);
+      const body = {
+        name: `Holiday card: ${headline.trim()}`.slice(0, 120),
+        holidayCard: { theme },
+        segments: [
+          { objectPath: introPath, kind: "photo", durationSec: INTRO_SEC },
+          ...photos.map((p) => ({ objectPath: p.objectPath, kind: "photo", durationSec: photoSec })),
+          { objectPath: outroPath, kind: "photo", durationSec: OUTRO_SEC },
+        ],
+        music: { objectPath: music.objectPath, mode: "replace", volume: 0.7, loop: false, fade: true },
+        transition: { type: "crossfade", durationSec: 0.8 },
+        resolution: status?.paid ? "1080p" : "720p",
+        orientation: portrait ? "portrait" : "landscape",
+        acceptCopyright: true,
+        ...(voice ? {
+          audioClips: [{
+            id: "holiday-voice",
+            name: "Holiday message",
+            objectPath: voice.objectPath,
+            startSec: VOICE_START_SEC,
+            durationSec: Math.round(Math.min(voice.sec, total - VOICE_START_SEC - 0.1) * 100) / 100,
+            trimStart: 0,
+            volume: 1,
+            role: "voice",
+            ...(voice.captions?.length ? { captions: voice.captions, captionsOn: subtitlesAllowed } : {}),
+          }],
+        } : {}),
+      };
+      const res = await fetch("/api/studio/render", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || `Your card could not be started (${res.status}).`);
+      trackEvent("holiday_card_created", { theme, photos: photos.length, voice: withVoice, paid: !!status?.paid });
+      setLocation(`/jobs/${data.job.id}`);
+    } catch (err) {
+      toast({ title: "Card not created", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!isAuthenticated) {
+    if (isLoading) return null;
+    return (
+      <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
+        <Gift className="mx-auto mb-4 h-10 w-10 text-primary" />
+        <h1 className="mb-3 text-4xl font-extrabold tracking-tight">Holiday video cards</h1>
+        <p className="mb-6 text-lg text-muted-foreground">Turn your photos into a narrated holiday card for family and friends. Pick a festive theme, write a message, and choose a voice to read it.</p>
+        <Button asChild size="lg" className="rounded-full"><Link href={buildAuthUrl("/register", { returnTo: "/holiday-card" })}>Make your free card</Link></Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto max-w-5xl px-4 py-8" data-testid="page-holiday-card">
+      <div className="mb-6">
+        <h1 className="flex items-center gap-2 text-3xl font-extrabold tracking-tight"><Gift className="h-7 w-7 text-primary" /> Holiday video card</h1>
+        <p className="mt-1 text-muted-foreground">Your photos, a festive theme, holiday music and a voice reading your message.</p>
+        {status && !status.paid && (
+          <p className="mt-3 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm" data-testid="text-holiday-trial">
+            {usedUp
+              ? <>You've made your free card. <Link href="/pricing" className="font-semibold text-primary underline">Pick a plan or credit pack</Link> to make more, in every theme and without the AIBeatSync mark.</>
+              : <>Your free card uses the Classic Christmas theme and carries a small "Made with AIBeatSync" mark. Any plan or credit pack unlocks every theme, unlimited cards and no mark.</>}
+          </p>
+        )}
+      </div>
+
+      <div className="grid gap-8 md:grid-cols-[1fr_320px]">
+        <div className="space-y-6">
+          <section>
+            <h2 className="mb-2 text-sm font-semibold">1. Theme</h2>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {HOLIDAY_THEME_IDS.map((id) => {
+                const locked = !!status?.themes.find((t) => t.id === id)?.locked;
+                const look = HOLIDAY_LOOKS[id];
+                return (
+                  <button key={id} type="button" onClick={() => pickTheme(id)}
+                    className={`relative rounded-lg border p-3 text-left text-sm ${theme === id ? "border-primary ring-2 ring-primary/40" : "border-border/60"}`}
+                    style={{ background: `linear-gradient(180deg, ${look.bg[0]}, ${look.bg[1]})`, color: look.text }}
+                    data-testid={`button-holiday-theme-${id}`}>
+                    <span className="font-semibold">{look.label}</span>
+                    {locked && <Lock className="absolute right-2 top-2 h-3.5 w-3.5 opacity-80" aria-label="Plans and credit packs" />}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-3 flex gap-2 text-sm">
+              <Button type="button" size="sm" variant={portrait ? "default" : "outline"} onClick={() => setPortrait(true)} data-testid="button-holiday-portrait">Phone (9:16)</Button>
+              <Button type="button" size="sm" variant={!portrait ? "default" : "outline"} onClick={() => setPortrait(false)} data-testid="button-holiday-landscape">Widescreen (16:9)</Button>
+            </div>
+          </section>
+
+          <section>
+            <h2 className="mb-2 text-sm font-semibold">2. Photos <span className="font-normal text-muted-foreground">({photos.length}/{HOLIDAY_MAX_PHOTOS})</span></h2>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {photos.map((p) => (
+                <div key={p.id} className="relative aspect-square overflow-hidden rounded-md border border-border/60">
+                  <img src={p.preview} alt={p.name} className="h-full w-full object-cover" />
+                  <button type="button" aria-label="Remove photo" className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white"
+                    onClick={() => setPhotos((list) => list.filter((x) => x.id !== p.id))}><X className="h-3 w-3" /></button>
+                </div>
+              ))}
+              {photos.length < HOLIDAY_MAX_PHOTOS && (
+                <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading > 0}
+                  className="flex aspect-square flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border text-xs text-muted-foreground"
+                  data-testid="button-holiday-add-photos">
+                  {uploading > 0 ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
+                  {uploading > 0 ? "Uploading…" : "Add photos"}
+                </button>
+              )}
+            </div>
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden"
+              onChange={(e) => { const f = e.target.files; void addPhotos(f).finally(() => { if (fileRef.current) fileRef.current.value = ""; }); }} />
+            <p className="mt-1 text-[11px] text-muted-foreground">Use photos you took or have permission to use. They play in order.</p>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold">3. Words</h2>
+            <label className="block text-xs">Greeting
+              <Input value={headline} maxLength={40} onChange={(e) => { editedHeadline.current = true; setHeadline(e.target.value); }} data-testid="input-holiday-headline" />
+            </label>
+            <label className="block text-xs">From
+              <Input value={from} maxLength={40} placeholder="The Williams Family" onChange={(e) => setFrom(e.target.value)} data-testid="input-holiday-from" />
+            </label>
+            <label className="block text-xs">Closing line
+              <Input value={closing} maxLength={40} onChange={(e) => { editedClosing.current = true; setClosing(e.target.value); }} data-testid="input-holiday-closing" />
+            </label>
+            <label className="block text-xs">Message to read aloud
+              <Textarea value={message} rows={4} maxLength={HOLIDAY_MESSAGE_MAX}
+                placeholder="What a year it's been! The kids started school, we finally took that trip to the lake…"
+                onChange={(e) => setMessage(e.target.value)} data-testid="input-holiday-message" />
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <select aria-label="Voice" value={voiceId} onChange={(e) => { previewRef.current?.pause(); setPreviewing(false); setVoiceId(e.target.value); }}
+                className="h-9 min-w-[12rem] flex-1 rounded-md border border-border/60 bg-background px-2 text-sm" data-testid="select-holiday-voice">
+                <option value="">No voice (music only)</option>
+                {voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+              </select>
+              <Button type="button" size="sm" variant="outline" onClick={togglePreview} disabled={!voiceId}>
+                {previewing ? <Pause className="mr-1 h-3.5 w-3.5" /> : <Play className="mr-1 h-3.5 w-3.5" />} {previewing ? "Stop" : "Hear voice"}
+              </Button>
+            </div>
+            <p className="text-[11px] text-muted-foreground" data-testid="text-holiday-cost">
+              {withVoice
+                ? `${chars}/${HOLIDAY_MESSAGE_MAX} characters · the voice costs ${voiceCredits} credits${subtitlesAllowed ? " · subtitles included" : ""}. Only the voice uses credits.`
+                : "No voice: your card plays with holiday music only and uses no credits."}
+            </p>
+          </section>
+
+          {problems.length > 0 && (
+            <ul className="list-disc pl-5 text-xs text-amber-300" data-testid="list-holiday-problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="lg" className="rounded-full" onClick={() => void create()} disabled={!!busy || uploading > 0 || problems.length > 0} data-testid="button-holiday-create">
+              {busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {busy}</> : <><Sparkles className="mr-2 h-4 w-4" /> Create my card</>}
+            </Button>
+            {(themeLocked || usedUp) && <Link href="/pricing" className="text-sm font-semibold text-primary underline">See plans and credit packs</Link>}
+          </div>
+        </div>
+
+        <aside className="space-y-3">
+          <h2 className="text-sm font-semibold">Preview</h2>
+          <CardPreview theme={theme} kind="intro" headline={headline || HOLIDAY_LOOKS[theme].headline} sub={from.trim() ? `from ${from.trim()}` : ""} portrait={portrait} />
+          <p className="text-center text-[11px] text-muted-foreground">Your photos play here, with music{withVoice ? " and your message" : ""}.</p>
+          <CardPreview theme={theme} kind="outro" headline={closing || HOLIDAY_LOOKS[theme].closing} sub={from.trim() ? `Love, ${from.trim()}` : ""} portrait={portrait} />
+        </aside>
+      </div>
+    </div>
+  );
+}

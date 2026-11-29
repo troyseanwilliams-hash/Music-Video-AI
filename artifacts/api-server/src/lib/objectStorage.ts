@@ -365,6 +365,15 @@ export class ObjectStorageService {
     return `/objects/brand-kits/${userId}.json`;
   }
 
+  /** Shared holiday-card theme music (one file per theme, used by every card). */
+  async uploadHolidayMusic(theme: string, buffer: Buffer): Promise<string> {
+    const objectEntityPath = `${this.getPrivateObjectDir()}/holiday-music/${theme}.mp3`;
+    const { bucketName, objectName } = parseObjectPath(objectEntityPath);
+    const file = objectStorageClient.bucket(bucketName).file(objectName);
+    await writeBufferAbortable(file, buffer, { metadata: { contentType: "audio/mpeg" }, resumable: false });
+    return `/objects/holiday-music/${theme}.mp3`;
+  }
+
   async uploadAudioBuffer(buffer: Buffer, songId: string, ext = "mp3", userId?: string): Promise<string> {
     const privateObjectDir = this.getPrivateObjectDir();
     const ownerPrefix = userId ? `${userId}/` : "";

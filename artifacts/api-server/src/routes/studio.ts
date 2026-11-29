@@ -14,6 +14,8 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { FREE_EDITOR_EXPORTS_PER_MONTH, EDITOR_OVERAGE_COST, TRIAL_LYRIC_EXPORTS } from "../lib/editorCost.js";
 import { canUseBrandKit, canUseSubtitles, hasPurchasedTopupCredits } from "../lib/paidCreditEntitlement.js";
+import { HOLIDAY_THEME_IDS, isHolidayMusicPath, TRIAL_HOLIDAY_CARDS, TRIAL_HOLIDAY_THEME } from "../lib/holidayCards.js";
+import { holidayCardsMade } from "./holiday.js";
 import { LYRIC_OVERLAY_COST, LYRIC_ALIGN_COST, TRIAL_FREE_ALIGNS } from "../lib/creditCost.js";
 import { MAX_LYRICS_LENGTH } from "../lib/lyricLimits.js";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage.js";
@@ -75,6 +77,8 @@ const RenderSchema = z.object({
   // Karaoke lyric burn (same engine as the generator): plain text, LRC, or
   // word-level enhanced LRC.
   lyricsText: z.string().max(MAX_LYRICS_LENGTH).optional(),
+  // Holiday video card (see lib/holidayCards.ts): trial limits and the free-tier mark.
+  holidayCard: z.object({ theme: z.enum(HOLIDAY_THEME_IDS) }).strict().optional(),
 }).superRefine(validateEditorTiming);
 
 const ProjectSegmentSchema = SegmentSchema.extend({
@@ -186,7 +190,8 @@ async function validateOwnedEditorMedia(
   const audioReferences = [...(music ? [music] : []), ...audioClips];
   for (const audio of audioReferences) {
     const musicPath = audio.objectPath;
-    const ownerScoped = musicPath.startsWith(userUploadPrefix) || musicPath.startsWith(userAudioPrefix);
+    // Holiday theme music is a shared asset every account may use.
+    const ownerScoped = musicPath.startsWith(userUploadPrefix) || musicPath.startsWith(userAudioPrefix) || isHolidayMusicPath(musicPath);
     const [track] = ownerScoped ? [] : await db.select({ id: soundtracksTable.id }).from(soundtracksTable).where(and(
       eq(soundtracksTable.userId, userId),
       eq(soundtracksTable.objectPath, musicPath),
@@ -459,6 +464,24 @@ router.post("/studio/render", async (req, res) => {
     return;
   }
 
+  // Holiday cards: trial accounts get one, in the classic theme, with the
+  // "Made with AIBeatSync" mark. Any plan or credit pack: unlimited and clean.
+  let holidayMark = false;
+  if (input.holidayCard) {
+    const paid = await canUseBrandKit(db, userRecord);
+    if (!paid) {
+      if (input.holidayCard.theme !== TRIAL_HOLIDAY_THEME) {
+        res.status(403).json({ error: "This theme comes with any plan or credit pack. The free card uses Classic Christmas.", code: "HOLIDAY_THEME_LOCKED" });
+        return;
+      }
+      if (await holidayCardsMade(req.user.id) >= TRIAL_HOLIDAY_CARDS) {
+        res.status(403).json({ error: "Your free holiday card is used. Pick a plan or credit pack to make more, in every theme and without the mark.", code: "HOLIDAY_LIMIT" });
+        return;
+      }
+      holidayMark = true;
+    }
+  }
+
   // Your own watermark comes with any plan or credit pack, not the free trial.
   if (input.brandWatermark && !(await canUseBrandKit(db, userRecord))) {
     res.status(403).json({
@@ -562,6 +585,7 @@ router.post("/studio/render", async (req, res) => {
     }
 
     const manifest = {
+      ...(input.holidayCard ? { holidayCard: input.holidayCard } : {}),
       segments: input.segments,
       overlays: input.overlays,
       textCards: input.textCards,
@@ -573,7 +597,7 @@ router.post("/studio/render", async (req, res) => {
       orientation: input.orientation,
       // Free-tier Remix exports carry the "Made with AIBeatSync" watermark; only
       // Pro/Studio (and admins) render clean. Same rule as the video generator.
-      watermark: watermarkEditor,
+      watermark: watermarkEditor || holidayMark,
       chargeCredits,
       chargeAmount,
       lyricsText: input.lyricsText?.trim() || null,

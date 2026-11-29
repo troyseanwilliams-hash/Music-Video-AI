@@ -44,6 +44,7 @@ export function Navbar() {
     { href: "/editor", label: "Creator Studio", desc: "Your footage, presenter layouts, captions", icon: Video },
     { href: "/generate", label: "Song or Story Video", desc: "AI visuals from a song or a script", icon: Wand2 },
     { href: "/podcast", label: "Podcast Clips", desc: "Captioned clips from an episode", icon: Mic2 },
+    { href: "/holiday-card", label: "Holiday Video Cards", desc: "Your photos as a narrated holiday card", icon: Gift },
     { href: "/soundtracks", label: "Music", desc: "Generate songs and instrumentals", icon: Music2 },
     { href: "/images", label: "Images", desc: "AI images for scenes and thumbnails", icon: ImageIcon },
   ];

@@ -24,6 +24,7 @@ export function bfSubject(variant: BfVariant): string {
 }
 
 const FEATURES: [string, string][] = [
+  ["Holiday video cards:", "turn your photos into a narrated holiday card for family and friends. Your first one is free"],
   ["AI narration in 38 voices:", "type a script and pick a voice, or record your own, right on the timeline"],
   ["Subtitles timed to the voice:", "each line appears as it is spoken (Starter, Pro and Studio plans)"],
   ["Title and info cards:", "title, data, big-number and name-bar cards in your colours"],
@@ -33,6 +34,13 @@ const FEATURES: [string, string][] = [
   ["More videos per credit:", "our value engine is now the default"],
   ["Fairer lip sync:", "you only pay for the seconds you make"],
 ];
+
+const holidayNote = (variant: BfVariant) =>
+  variant === "offer" ? "Your first card is free." : "Make as many as you like with your plan, in every theme.";
+
+export function bfHolidayLink(variant: BfVariant): string {
+  return `https://aibeatsync.com/holiday-card?utm_source=email&utm_medium=email&utm_campaign=cybermonday2026&utm_content=email1_holiday_${variant}`;
+}
 
 export function bfLink(variant: BfVariant): string {
   return `https://aibeatsync.com/editor?utm_source=email&utm_medium=email&utm_campaign=cybermonday2026&utm_content=email1_${variant}`;
@@ -61,6 +69,7 @@ export function bfEmailHtml(opts: { variant: BfVariant; unsubUrl: string; firstN
 <ul style="margin:0 0 14px;padding-left:20px">${FEATURES.map(li).join("")}</ul>
 ${offer}
 <p style="margin:24px 0;text-align:center"><a href="${bfLink(opts.variant)}" style="display:inline-block;background:#7c3aed;background:linear-gradient(90deg,#7c3aed,#3b82f6);color:#fff;text-decoration:none;font-weight:700;padding:14px 26px;border-radius:999px">Make your first presenter video &rarr;</a></p>
+<div style="margin:0 0 24px;padding:16px 18px;border-radius:12px;background:#2a0509;border:1px solid #7a1020"><strong style="color:#fff">Just in time for the holidays: video cards.</strong> Add a few family photos, write a message, and pick a voice to read it over holiday music. ${holidayNote(opts.variant)} <a href="${bfHolidayLink(opts.variant)}" style="color:#e8c46a;font-weight:700">Make a holiday card &rarr;</a></div>
 <p style="margin:0 0 24px">Your friends at AIBeatSync</p>
 </td></tr>
 <tr><td style="padding:16px 28px 24px;border-top:1px solid #26263a;font-size:12px;line-height:1.5;color:#7a7a90">
@@ -79,6 +88,8 @@ export function bfEmailText(variant: BfVariant, unsubUrl: string): string {
       : "Thanks for being a subscriber. Everything above is already in your plan.",
     "",
     `Make your first presenter video: ${bfLink(variant)}`,
+    "",
+    `Just in time for the holidays: video cards. Add family photos, write a message, and pick a voice to read it over holiday music. ${holidayNote(variant)} ${bfHolidayLink(variant)}`,
     "",
     "Your friends at AIBeatSync",
     "",

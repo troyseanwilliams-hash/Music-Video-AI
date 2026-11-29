@@ -15,6 +15,7 @@ import {
   Sparkles,
   CheckCircle2,
   BadgeCheck,
+  Gift,
 } from "lucide-react";
 import { AuroraBackground } from "@/components/AuroraBackground";
 import { useSEO } from "@/hooks/useSEO";
@@ -206,6 +207,16 @@ export default function Home() {
                 </div>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* Seasonal: holiday video cards */}
+        <section className="border-b border-white/5 bg-gradient-to-r from-[#7a1020] via-[#3a0a12] to-black py-6" data-testid="section-holiday-banner">
+          <div className="container mx-auto flex max-w-5xl flex-col items-center gap-3 px-4 text-center md:flex-row md:justify-between md:text-left">
+            <p className="flex items-center gap-2 text-white"><Gift className="h-5 w-5 shrink-0 text-[#e8c46a]" /><span><strong>New: holiday video cards.</strong> Your photos, holiday music and a voice reading your message. Your first card is free.</span></p>
+            <Link href="/holiday-card" onClick={() => trackCTA("holiday_banner", "open_holiday", "Make a holiday card")} data-testid="link-holiday-banner">
+              <Button size="sm" className="rounded-full bg-[#e8c46a] text-black hover:bg-[#f0d080]">Make a holiday card <ArrowRight className="ml-1 h-4 w-4" /></Button>
+            </Link>
           </div>
         </section>
 

@@ -59,6 +59,8 @@ export interface AnalyticsEventMap {
     has_karaoke: boolean;
   };
   export_accepted: { export_type: "montage" };
+  holiday_card_opened: Record<string, never>;
+  holiday_card_created: { theme: string; photos: number; voice: boolean; paid: boolean };
   export_completed: { export_type: "montage" };
   export_downloaded: { export_type: "video" | "soundtrack" | "podcast" };
   soundtrack_sent_to_video: { destination: "generate" | "montage" };
