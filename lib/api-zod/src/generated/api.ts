@@ -2200,6 +2200,16 @@ export const createStudioProjectBodyManifestAudioClipsItemFadeInSecMax = 1800;
 export const createStudioProjectBodyManifestAudioClipsItemFadeOutSecMin = 0;
 export const createStudioProjectBodyManifestAudioClipsItemFadeOutSecMax = 1800;
 
+export const createStudioProjectBodyManifestAudioClipsItemCaptionsItemSMin = 0;
+export const createStudioProjectBodyManifestAudioClipsItemCaptionsItemSMax = 1800;
+
+export const createStudioProjectBodyManifestAudioClipsItemCaptionsItemEMin = 0;
+export const createStudioProjectBodyManifestAudioClipsItemCaptionsItemEMax = 1800;
+
+export const createStudioProjectBodyManifestAudioClipsItemCaptionsItemTMax = 120;
+
+export const createStudioProjectBodyManifestAudioClipsItemCaptionsMax = 1500;
+
 export const createStudioProjectBodyManifestAudioClipsMax = 100;
 
 export const createStudioProjectBodyManifestOverlaysItemIdMax = 100;
@@ -2334,7 +2344,13 @@ export const CreateStudioProjectBody = zod.object({
   "volume": zod.number().min(createStudioProjectBodyManifestAudioClipsItemVolumeMin).max(createStudioProjectBodyManifestAudioClipsItemVolumeMax),
   "fadeInSec": zod.number().min(createStudioProjectBodyManifestAudioClipsItemFadeInSecMin).max(createStudioProjectBodyManifestAudioClipsItemFadeInSecMax).optional().describe('Linear fade-in in seconds, at most durationSec. Omitted or zero disables it.'),
   "fadeOutSec": zod.number().min(createStudioProjectBodyManifestAudioClipsItemFadeOutSecMin).max(createStudioProjectBodyManifestAudioClipsItemFadeOutSecMax).optional().describe('Linear fade-out in seconds, at most durationSec. Overlapping fades multiply. Omitted or zero disables it.'),
-  "role": zod.enum(['music', 'voice']).optional().describe('Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath.')
+  "role": zod.enum(['music', 'voice']).optional().describe('Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath.'),
+  "captions": zod.array(zod.object({
+  "s": zod.number().min(createStudioProjectBodyManifestAudioClipsItemCaptionsItemSMin).max(createStudioProjectBodyManifestAudioClipsItemCaptionsItemSMax),
+  "e": zod.number().min(createStudioProjectBodyManifestAudioClipsItemCaptionsItemEMin).max(createStudioProjectBodyManifestAudioClipsItemCaptionsItemEMax),
+  "t": zod.string().min(1).max(createStudioProjectBodyManifestAudioClipsItemCaptionsItemTMax)
+})).max(createStudioProjectBodyManifestAudioClipsItemCaptionsMax).optional().describe('Auto-timed subtitle lines for AI narration, in seconds from the start of the source audio.'),
+  "captionsOn": zod.boolean().optional().describe('Burn the captions into the export (Starter, Pro and Studio plans).')
 })).max(createStudioProjectBodyManifestAudioClipsMax).optional(),
   "overlays": zod.array(zod.object({
   "kind": zod.enum(['video', 'image']).optional().describe('Omitted for legacy video overlays. Images display for durationSec with no audio or source trim.'),
@@ -2442,6 +2458,16 @@ export const createStudioProjectResponseManifestAudioClipsItemFadeInSecMax = 180
 
 export const createStudioProjectResponseManifestAudioClipsItemFadeOutSecMin = 0;
 export const createStudioProjectResponseManifestAudioClipsItemFadeOutSecMax = 1800;
+
+export const createStudioProjectResponseManifestAudioClipsItemCaptionsItemSMin = 0;
+export const createStudioProjectResponseManifestAudioClipsItemCaptionsItemSMax = 1800;
+
+export const createStudioProjectResponseManifestAudioClipsItemCaptionsItemEMin = 0;
+export const createStudioProjectResponseManifestAudioClipsItemCaptionsItemEMax = 1800;
+
+export const createStudioProjectResponseManifestAudioClipsItemCaptionsItemTMax = 120;
+
+export const createStudioProjectResponseManifestAudioClipsItemCaptionsMax = 1500;
 
 export const createStudioProjectResponseManifestAudioClipsMax = 100;
 
@@ -2578,7 +2604,13 @@ export const CreateStudioProjectResponse = zod.object({
   "volume": zod.number().min(createStudioProjectResponseManifestAudioClipsItemVolumeMin).max(createStudioProjectResponseManifestAudioClipsItemVolumeMax),
   "fadeInSec": zod.number().min(createStudioProjectResponseManifestAudioClipsItemFadeInSecMin).max(createStudioProjectResponseManifestAudioClipsItemFadeInSecMax).optional().describe('Linear fade-in in seconds, at most durationSec. Omitted or zero disables it.'),
   "fadeOutSec": zod.number().min(createStudioProjectResponseManifestAudioClipsItemFadeOutSecMin).max(createStudioProjectResponseManifestAudioClipsItemFadeOutSecMax).optional().describe('Linear fade-out in seconds, at most durationSec. Overlapping fades multiply. Omitted or zero disables it.'),
-  "role": zod.enum(['music', 'voice']).optional().describe('Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath.')
+  "role": zod.enum(['music', 'voice']).optional().describe('Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath.'),
+  "captions": zod.array(zod.object({
+  "s": zod.number().min(createStudioProjectResponseManifestAudioClipsItemCaptionsItemSMin).max(createStudioProjectResponseManifestAudioClipsItemCaptionsItemSMax),
+  "e": zod.number().min(createStudioProjectResponseManifestAudioClipsItemCaptionsItemEMin).max(createStudioProjectResponseManifestAudioClipsItemCaptionsItemEMax),
+  "t": zod.string().min(1).max(createStudioProjectResponseManifestAudioClipsItemCaptionsItemTMax)
+})).max(createStudioProjectResponseManifestAudioClipsItemCaptionsMax).optional().describe('Auto-timed subtitle lines for AI narration, in seconds from the start of the source audio.'),
+  "captionsOn": zod.boolean().optional().describe('Burn the captions into the export (Starter, Pro and Studio plans).')
 })).max(createStudioProjectResponseManifestAudioClipsMax).optional(),
   "overlays": zod.array(zod.object({
   "kind": zod.enum(['video', 'image']).optional().describe('Omitted for legacy video overlays. Images display for durationSec with no audio or source trim.'),
@@ -2701,6 +2733,16 @@ export const getStudioProjectResponseManifestAudioClipsItemFadeInSecMax = 1800;
 
 export const getStudioProjectResponseManifestAudioClipsItemFadeOutSecMin = 0;
 export const getStudioProjectResponseManifestAudioClipsItemFadeOutSecMax = 1800;
+
+export const getStudioProjectResponseManifestAudioClipsItemCaptionsItemSMin = 0;
+export const getStudioProjectResponseManifestAudioClipsItemCaptionsItemSMax = 1800;
+
+export const getStudioProjectResponseManifestAudioClipsItemCaptionsItemEMin = 0;
+export const getStudioProjectResponseManifestAudioClipsItemCaptionsItemEMax = 1800;
+
+export const getStudioProjectResponseManifestAudioClipsItemCaptionsItemTMax = 120;
+
+export const getStudioProjectResponseManifestAudioClipsItemCaptionsMax = 1500;
 
 export const getStudioProjectResponseManifestAudioClipsMax = 100;
 
@@ -2837,7 +2879,13 @@ export const GetStudioProjectResponse = zod.object({
   "volume": zod.number().min(getStudioProjectResponseManifestAudioClipsItemVolumeMin).max(getStudioProjectResponseManifestAudioClipsItemVolumeMax),
   "fadeInSec": zod.number().min(getStudioProjectResponseManifestAudioClipsItemFadeInSecMin).max(getStudioProjectResponseManifestAudioClipsItemFadeInSecMax).optional().describe('Linear fade-in in seconds, at most durationSec. Omitted or zero disables it.'),
   "fadeOutSec": zod.number().min(getStudioProjectResponseManifestAudioClipsItemFadeOutSecMin).max(getStudioProjectResponseManifestAudioClipsItemFadeOutSecMax).optional().describe('Linear fade-out in seconds, at most durationSec. Overlapping fades multiply. Omitted or zero disables it.'),
-  "role": zod.enum(['music', 'voice']).optional().describe('Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath.')
+  "role": zod.enum(['music', 'voice']).optional().describe('Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath.'),
+  "captions": zod.array(zod.object({
+  "s": zod.number().min(getStudioProjectResponseManifestAudioClipsItemCaptionsItemSMin).max(getStudioProjectResponseManifestAudioClipsItemCaptionsItemSMax),
+  "e": zod.number().min(getStudioProjectResponseManifestAudioClipsItemCaptionsItemEMin).max(getStudioProjectResponseManifestAudioClipsItemCaptionsItemEMax),
+  "t": zod.string().min(1).max(getStudioProjectResponseManifestAudioClipsItemCaptionsItemTMax)
+})).max(getStudioProjectResponseManifestAudioClipsItemCaptionsMax).optional().describe('Auto-timed subtitle lines for AI narration, in seconds from the start of the source audio.'),
+  "captionsOn": zod.boolean().optional().describe('Burn the captions into the export (Starter, Pro and Studio plans).')
 })).max(getStudioProjectResponseManifestAudioClipsMax).optional(),
   "overlays": zod.array(zod.object({
   "kind": zod.enum(['video', 'image']).optional().describe('Omitted for legacy video overlays. Images display for durationSec with no audio or source trim.'),
@@ -2962,6 +3010,16 @@ export const updateStudioProjectBodyManifestAudioClipsItemFadeInSecMax = 1800;
 
 export const updateStudioProjectBodyManifestAudioClipsItemFadeOutSecMin = 0;
 export const updateStudioProjectBodyManifestAudioClipsItemFadeOutSecMax = 1800;
+
+export const updateStudioProjectBodyManifestAudioClipsItemCaptionsItemSMin = 0;
+export const updateStudioProjectBodyManifestAudioClipsItemCaptionsItemSMax = 1800;
+
+export const updateStudioProjectBodyManifestAudioClipsItemCaptionsItemEMin = 0;
+export const updateStudioProjectBodyManifestAudioClipsItemCaptionsItemEMax = 1800;
+
+export const updateStudioProjectBodyManifestAudioClipsItemCaptionsItemTMax = 120;
+
+export const updateStudioProjectBodyManifestAudioClipsItemCaptionsMax = 1500;
 
 export const updateStudioProjectBodyManifestAudioClipsMax = 100;
 
@@ -3097,7 +3155,13 @@ export const UpdateStudioProjectBody = zod.object({
   "volume": zod.number().min(updateStudioProjectBodyManifestAudioClipsItemVolumeMin).max(updateStudioProjectBodyManifestAudioClipsItemVolumeMax),
   "fadeInSec": zod.number().min(updateStudioProjectBodyManifestAudioClipsItemFadeInSecMin).max(updateStudioProjectBodyManifestAudioClipsItemFadeInSecMax).optional().describe('Linear fade-in in seconds, at most durationSec. Omitted or zero disables it.'),
   "fadeOutSec": zod.number().min(updateStudioProjectBodyManifestAudioClipsItemFadeOutSecMin).max(updateStudioProjectBodyManifestAudioClipsItemFadeOutSecMax).optional().describe('Linear fade-out in seconds, at most durationSec. Overlapping fades multiply. Omitted or zero disables it.'),
-  "role": zod.enum(['music', 'voice']).optional().describe('Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath.')
+  "role": zod.enum(['music', 'voice']).optional().describe('Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath.'),
+  "captions": zod.array(zod.object({
+  "s": zod.number().min(updateStudioProjectBodyManifestAudioClipsItemCaptionsItemSMin).max(updateStudioProjectBodyManifestAudioClipsItemCaptionsItemSMax),
+  "e": zod.number().min(updateStudioProjectBodyManifestAudioClipsItemCaptionsItemEMin).max(updateStudioProjectBodyManifestAudioClipsItemCaptionsItemEMax),
+  "t": zod.string().min(1).max(updateStudioProjectBodyManifestAudioClipsItemCaptionsItemTMax)
+})).max(updateStudioProjectBodyManifestAudioClipsItemCaptionsMax).optional().describe('Auto-timed subtitle lines for AI narration, in seconds from the start of the source audio.'),
+  "captionsOn": zod.boolean().optional().describe('Burn the captions into the export (Starter, Pro and Studio plans).')
 })).max(updateStudioProjectBodyManifestAudioClipsMax).optional(),
   "overlays": zod.array(zod.object({
   "kind": zod.enum(['video', 'image']).optional().describe('Omitted for legacy video overlays. Images display for durationSec with no audio or source trim.'),
@@ -3205,6 +3269,16 @@ export const updateStudioProjectResponseManifestAudioClipsItemFadeInSecMax = 180
 
 export const updateStudioProjectResponseManifestAudioClipsItemFadeOutSecMin = 0;
 export const updateStudioProjectResponseManifestAudioClipsItemFadeOutSecMax = 1800;
+
+export const updateStudioProjectResponseManifestAudioClipsItemCaptionsItemSMin = 0;
+export const updateStudioProjectResponseManifestAudioClipsItemCaptionsItemSMax = 1800;
+
+export const updateStudioProjectResponseManifestAudioClipsItemCaptionsItemEMin = 0;
+export const updateStudioProjectResponseManifestAudioClipsItemCaptionsItemEMax = 1800;
+
+export const updateStudioProjectResponseManifestAudioClipsItemCaptionsItemTMax = 120;
+
+export const updateStudioProjectResponseManifestAudioClipsItemCaptionsMax = 1500;
 
 export const updateStudioProjectResponseManifestAudioClipsMax = 100;
 
@@ -3341,7 +3415,13 @@ export const UpdateStudioProjectResponse = zod.object({
   "volume": zod.number().min(updateStudioProjectResponseManifestAudioClipsItemVolumeMin).max(updateStudioProjectResponseManifestAudioClipsItemVolumeMax),
   "fadeInSec": zod.number().min(updateStudioProjectResponseManifestAudioClipsItemFadeInSecMin).max(updateStudioProjectResponseManifestAudioClipsItemFadeInSecMax).optional().describe('Linear fade-in in seconds, at most durationSec. Omitted or zero disables it.'),
   "fadeOutSec": zod.number().min(updateStudioProjectResponseManifestAudioClipsItemFadeOutSecMin).max(updateStudioProjectResponseManifestAudioClipsItemFadeOutSecMax).optional().describe('Linear fade-out in seconds, at most durationSec. Overlapping fades multiply. Omitted or zero disables it.'),
-  "role": zod.enum(['music', 'voice']).optional().describe('Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath.')
+  "role": zod.enum(['music', 'voice']).optional().describe('Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath.'),
+  "captions": zod.array(zod.object({
+  "s": zod.number().min(updateStudioProjectResponseManifestAudioClipsItemCaptionsItemSMin).max(updateStudioProjectResponseManifestAudioClipsItemCaptionsItemSMax),
+  "e": zod.number().min(updateStudioProjectResponseManifestAudioClipsItemCaptionsItemEMin).max(updateStudioProjectResponseManifestAudioClipsItemCaptionsItemEMax),
+  "t": zod.string().min(1).max(updateStudioProjectResponseManifestAudioClipsItemCaptionsItemTMax)
+})).max(updateStudioProjectResponseManifestAudioClipsItemCaptionsMax).optional().describe('Auto-timed subtitle lines for AI narration, in seconds from the start of the source audio.'),
+  "captionsOn": zod.boolean().optional().describe('Burn the captions into the export (Starter, Pro and Studio plans).')
 })).max(updateStudioProjectResponseManifestAudioClipsMax).optional(),
   "overlays": zod.array(zod.object({
   "kind": zod.enum(['video', 'image']).optional().describe('Omitted for legacy video overlays. Images display for durationSec with no audio or source trim.'),

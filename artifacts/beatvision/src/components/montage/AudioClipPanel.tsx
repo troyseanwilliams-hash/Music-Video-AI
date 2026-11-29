@@ -55,8 +55,10 @@ interface PendingUpload { key: string; name: string }
 
 export function AudioClipPanel({
   clips, setClips, selectedId, setSelectedId, playheadSec, totalDuration, sourceDurations, onSourceDuration,
-  uploadFile, issues, epoch, onPendingChange, soundtrack, sourceErrors = {}, onSave, saving = false,
+  uploadFile, issues, epoch, onPendingChange, soundtrack, sourceErrors = {}, onSave, saving = false, subtitlesAllowed = false,
 }: {
+  /** Auto subtitles: Starter, Pro and Studio plans. */
+  subtitlesAllowed?: boolean;
   onSave?: () => void;
   saving?: boolean;
   /** objectPaths whose audio could not be loaded or played in the preview. */
@@ -309,6 +311,20 @@ export function AudioClipPanel({
                   />
                   Narration or voiceover (lower other audio instead of muting it)
                 </label>
+                {!!c.captions?.length && (
+                  <label className="mt-2 flex items-center gap-2 text-xs" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      checked={subtitlesAllowed && c.captionsOn === true}
+                      disabled={!subtitlesAllowed}
+                      onChange={(e) => update(c.id, { captionsOn: e.target.checked })}
+                      data-testid={`checkbox-audio-clip-captions-${c.id}`}
+                    />
+                    {subtitlesAllowed
+                      ? `Show subtitles (${c.captions.length} lines, timed to the voice)`
+                      : "Auto subtitles come with the Starter, Pro and Studio plans"}
+                  </label>
+                )}
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                   <Button type="button" size="sm" variant="outline" disabled={clips.length >= MAX_AUDIO_CLIPS} onClick={(e) => { e.stopPropagation(); duplicate(c); }} data-testid={`button-another-music-slot-${c.id}`}>
                     <Copy className="mr-1 h-3.5 w-3.5" /> Add another time slot

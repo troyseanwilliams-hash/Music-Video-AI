@@ -139,6 +139,8 @@ function view(job: typeof jobsTable.$inferSelect) {
         audioObjectPath: job.audioObjectPath,
         audioAnalysis: job.audioAnalysis,
         downloadPath: `/api/narrations/${job.id}/download`,
+        // Auto-timed subtitle lines (seconds into the audio). Older narrations have none.
+        captions: Array.isArray(meta.captions) ? meta.captions : [],
         handoff: {
           audioSourceType: "upload",
           audioObjectPath: job.audioObjectPath,

@@ -13,7 +13,7 @@ import { eq, and, gte, ne, count, sql, inArray, isNull, desc } from "drizzle-orm
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { FREE_EDITOR_EXPORTS_PER_MONTH, EDITOR_OVERAGE_COST, TRIAL_LYRIC_EXPORTS } from "../lib/editorCost.js";
-import { canUseBrandKit, hasPurchasedTopupCredits } from "../lib/paidCreditEntitlement.js";
+import { canUseBrandKit, canUseSubtitles, hasPurchasedTopupCredits } from "../lib/paidCreditEntitlement.js";
 import { LYRIC_OVERLAY_COST, LYRIC_ALIGN_COST, TRIAL_FREE_ALIGNS } from "../lib/creditCost.js";
 import { MAX_LYRICS_LENGTH } from "../lib/lyricLimits.js";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage.js";
@@ -449,6 +449,15 @@ router.post("/studio/render", async (req, res) => {
     && await hasPurchasedTopupCredits(db, req.user.id);
   // Full Editor access during the 7-day trial, with a subscription or credit pack, or for admins.
   const fullAccess = isAdmin || isSubscribed || trialActive || packAccess;
+
+  // Auto subtitles come with Starter, Pro and Studio plans.
+  if ((input.audioClips ?? []).some((clip) => clip.captionsOn && clip.captions?.length) && !canUseSubtitles(userRecord)) {
+    res.status(403).json({
+      error: "Auto subtitles come with the Starter, Pro and Studio plans. Turn them off to export, or pick a plan.",
+      code: "SUBTITLES_LOCKED",
+    });
+    return;
+  }
 
   // Your own watermark comes with any plan or credit pack, not the free trial.
   if (input.brandWatermark && !(await canUseBrandKit(db, userRecord))) {

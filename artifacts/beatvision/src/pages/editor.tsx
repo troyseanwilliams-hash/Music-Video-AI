@@ -69,6 +69,7 @@ import { AudioClipPanel } from "@/components/montage/AudioClipPanel";
 import { NarrationPanel } from "@/components/montage/NarrationPanel";
 import { CardPanel } from "@/components/montage/CardPanel";
 import { useBrandKit } from "@/components/montage/brandKit";
+import { CaptionPreview } from "@/components/montage/captions";
 import { BrandWatermarkPanel, BrandWatermarkPreview, normalizeBrandWatermark, serializeBrandWatermark, type BrandWatermark } from "@/components/montage/BrandWatermarkPanel";
 import { AudioClipPlayer } from "@/components/montage/AudioClipPlayer";
 import { AudioClipTimeline } from "@/components/montage/AudioClipTimeline";
@@ -722,6 +723,8 @@ export default function Editor() {
   // Your own watermark and the saved brand kit come with any plan or credit pack, not the free trial.
   // Mirrors api-server canUseBrandKit.
   const brandKitAccess = !!user && (user.isAdmin || user.subscriptionStatus === "active" || statsData?.hasPurchasedCredits === true);
+  // Auto subtitles come with Starter, Pro and Studio. Mirrors api-server canUseSubtitles.
+  const subtitlesAllowed = !!user && (user.isAdmin || user.subscriptionStatus === "active");
   const fullAccess = !!user && (user.isAdmin || user.subscriptionStatus === "active" || trialActive || packAccess);
 
   // Free-Remix quota (only relevant for non-subscribers after trial).
@@ -1817,7 +1820,9 @@ export default function Editor() {
         lyricsText: karaokeEnabled ? lyricsText.trim() || undefined : undefined,
         ...(overlays.length ? { overlays } : {}),
         ...(textCards.length ? { textCards } : {}),
-        ...(audioClips.length ? { audioClips: serializeAudioClips(audioClips) } : {}),
+        ...(audioClips.length ? {
+          audioClips: serializeAudioClips(audioClips).map((c) => (subtitlesAllowed || !c.captionsOn ? c : { ...c, captionsOn: false })),
+        } : {}),
         ...(brandKitAccess && serializeBrandWatermark(brandWatermark) ? { brandWatermark: serializeBrandWatermark(brandWatermark) } : {}),
       };
       const res = await fetch("/api/studio/render", {
@@ -2055,6 +2060,9 @@ export default function Editor() {
         />
         <div className="pointer-events-none absolute inset-0 z-30" style={{ containerType: "size" }}>
           <BrandWatermarkPreview watermark={brandKitAccess ? brandWatermark : null} />
+          {subtitlesAllowed && (
+            <CaptionPreview clips={audioClips} totalSec={totalDuration} timeSec={progress * totalDuration} portrait={orientation === "portrait"} />
+          )}
         </div>
         <AudioClipPlayer
           onUnderlyingMuteChange={setMusicMutesUnderlying}
@@ -2810,6 +2818,7 @@ export default function Editor() {
 
       <div className="mb-4">
         <NarrationPanel
+          subtitlesAllowed={subtitlesAllowed}
           clips={audioClips}
           setClips={setAudioClips}
           setSelectedId={setSelectedAudioClipId}
@@ -2823,6 +2832,7 @@ export default function Editor() {
       </div>
       {(segments.length > 0 || audioClips.length > 0) && (
         <AudioClipPanel
+          subtitlesAllowed={subtitlesAllowed}
           onSave={() => void saveProject()}
           saving={savingProject}
           clips={audioClips}

@@ -107,7 +107,8 @@ app.post(
 // Stripe webhooks (above) carry no Origin and are signature-verified instead.
 app.use(csrfOriginGuard);
 app.use(cookieParser());
-app.use(express.json());
+// Creator Studio projects carry subtitle timings, so allow more than the 100kb default.
+app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(authMiddleware);
 

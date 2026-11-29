@@ -804,6 +804,7 @@ export default function Pricing() {
                 "Trial karaoke lyric-burn exports cost credits; Auto-sync aligns cost credits per run. Paid subscribers retain their plan's Creator Studio features.",
                 "All paid plans include TikTok/Shorts teaser cuts, Spotify Canvas exports, and watermark-free 1080p Full HD downloads.",
                 "Your own watermark and brand kit (logo or channel name, card colours, default narrator voice) come with every paid plan and with credit packs. They are not part of the free trial.",
+                "Auto subtitles timed to your AI narration come with the Starter, Pro and Studio plans.",
               ],
             },
             {

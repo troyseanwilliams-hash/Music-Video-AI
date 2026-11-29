@@ -7,6 +7,9 @@ export interface EditorAudioClip {
   fadeInSec?: number; fadeOutSec?: number;
   /** "voice" (narration/voiceover) ducks the other audio instead of muting it. */
   role?: "music" | "voice";
+  /** Auto-timed subtitle lines (seconds in the source audio), burned in when captionsOn. */
+  captions?: { s: number; e: number; t: string }[];
+  captionsOn?: boolean;
 }
 
 /** Level the video's own audio and the soundtrack drop to under narration. */

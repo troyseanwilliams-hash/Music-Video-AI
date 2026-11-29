@@ -51,6 +51,18 @@ export async function canUseBrandKit(
 }
 
 /**
+ * Auto-timed narration subtitles: Starter, Pro and Studio plans, and admins.
+ * Not the free trial or credit packs.
+ */
+export function canUseSubtitles(
+  user: { email?: string | null; subscriptionStatus?: string | null } | null | undefined,
+): boolean {
+  const admin = process.env.ADMIN_EMAIL;
+  if (admin && user?.email?.toLowerCase() === admin.toLowerCase()) return true;
+  return user?.subscriptionStatus === "active";
+}
+
+/**
  * Entitlement to spend credits on generation: an active subscription, an
  * unexpired trial, OR purchased top-up credits.
  */

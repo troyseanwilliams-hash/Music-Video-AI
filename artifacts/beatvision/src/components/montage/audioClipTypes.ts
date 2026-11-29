@@ -1,5 +1,6 @@
 import type { StudioAudioClip } from "@workspace/api-client-react";
 import { END_TOLERANCE_SEC, MAX_TIMELINE_SEC, type LayerIssue } from "./overlayTypes";
+import { normalizeCaptions } from "./captions";
 
 export type AudioClip = StudioAudioClip;
 
@@ -40,7 +41,13 @@ export function normalizeAudioClip(raw: unknown): AudioClip | null {
     ...(o.fadeInSec === undefined ? {} : { fadeInSec: num(o.fadeInSec, Number.NaN) }),
     ...(o.fadeOutSec === undefined ? {} : { fadeOutSec: num(o.fadeOutSec, Number.NaN) }),
     ...(o.role === "voice" ? { role: "voice" as const } : {}),
+    ...withCaptions(o.captions, o.captionsOn),
   };
+}
+
+function withCaptions(raw: unknown, on: unknown): Pick<AudioClip, "captions" | "captionsOn"> {
+  const captions = normalizeCaptions(raw);
+  return captions ? { captions, captionsOn: on === true } : {};
 }
 
 /** Legacy manifests without audioClips restore as an empty list. */
@@ -50,11 +57,12 @@ export function normalizeAudioClipList(raw: unknown): AudioClip[] {
 
 /** Exact serializable shape (stable key order) for manifests and render requests. */
 export function serializeAudioClips(clips: AudioClip[]): AudioClip[] {
-  return clips.map(({ id, name, objectPath, startSec, durationSec, trimStart, volume, fadeInSec, fadeOutSec, role }) => ({
+  return clips.map(({ id, name, objectPath, startSec, durationSec, trimStart, volume, fadeInSec, fadeOutSec, role, captions, captionsOn }) => ({
     id, name, objectPath, startSec, durationSec, trimStart, volume,
     ...(fadeInSec === undefined ? {} : { fadeInSec }),
     ...(fadeOutSec === undefined ? {} : { fadeOutSec }),
     ...(role === "voice" ? { role } : {}),
+    ...(captions?.length ? { captions, captionsOn: captionsOn === true } : {}),
   }));
 }
 

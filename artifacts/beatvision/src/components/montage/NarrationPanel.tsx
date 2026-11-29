@@ -10,6 +10,7 @@ import { storageUrl } from "./overlayTypes";
 import {
   audioClipId, DEFAULT_VOICE_CLIP_VOLUME, MAX_AUDIO_CLIPS, MIN_AUDIO_CLIP_SEC, probeAudioDuration, type AudioClip,
 } from "./audioClipTypes";
+import { normalizeCaptions, type NarrationCaption } from "./captions";
 
 // Mirrors api-server lib/narration.ts (MIN/MAX_SCRIPT_CHARS, 11 credits per 1,000 characters, minimum 11).
 export const MIN_NARRATION_CHARS = 40;
@@ -39,7 +40,7 @@ export type NarrationMix = "duck" | "override";
  */
 export function makeVoiceClip(
   name: string, objectPath: string, sourceSec: number, startAtSec: number, totalSec: number,
-  options: { maxSec?: number; mix?: NarrationMix } = {},
+  options: { maxSec?: number; mix?: NarrationMix; captions?: NarrationCaption[]; captionsOn?: boolean } = {},
 ): { clip: AudioClip; trimmed: boolean } {
   const total = Math.max(0, totalSec);
   const startSec = Math.round(Math.max(0, Math.min(startAtSec, Math.max(0, total - MIN_AUDIO_CLIP_SEC))) * 100) / 100;
@@ -57,6 +58,7 @@ export function makeVoiceClip(
       volume: DEFAULT_VOICE_CLIP_VOLUME,
       // Override narration behaves like a music clip: everything else is muted.
       ...(options.mix === "override" ? {} : { role: "voice" as const }),
+      ...(options.captions?.length ? { captions: options.captions, captionsOn: options.captionsOn === true } : {}),
     },
     trimmed: sourceSec > limit + 0.05,
   };
@@ -67,7 +69,10 @@ type Busy = null | "generating" | "recording" | "uploading";
 
 export function NarrationPanel({
   clips, setClips, setSelectedId, playheadSec, totalDuration, uploadFile, onSourceDuration, defaultVoiceId, onSaveDefaultVoice,
+  subtitlesAllowed = false,
 }: {
+  /** Auto subtitles: Starter, Pro and Studio plans. */
+  subtitlesAllowed?: boolean;
   /** The creator's saved narrator voice (brand kit). */
   defaultVoiceId?: string | null;
   onSaveDefaultVoice?: (voiceId: string) => Promise<void>;
@@ -107,6 +112,9 @@ export function NarrationPanel({
   const startAtRef = useRef<number | null>(null);
   const maxSecRef = useRef<number | undefined>(undefined);
   const mixRef = useRef<NarrationMix>("duck");
+  const [addSubtitles, setAddSubtitles] = useState(true);
+  const subtitlesRef = useRef(true);
+  subtitlesRef.current = addSubtitles;
 
   useEffect(() => {
     alive.current = true;
@@ -145,7 +153,7 @@ export function NarrationPanel({
   const tooLong = !!maxSec && speechSec > maxSec * 1.05;
   const scriptOk = chars >= MIN_NARRATION_CHARS && chars <= MAX_NARRATION_CHARS;
 
-  async function addVoice(name: string, objectPath: string) {
+  async function addVoice(name: string, objectPath: string, captions?: NarrationCaption[]) {
     const sec = await probeAudioDuration(storageUrl(objectPath));
     if (!alive.current) return;
     if (!sec) {
@@ -153,7 +161,9 @@ export function NarrationPanel({
       return;
     }
     onSourceDuration(objectPath, sec);
-    const { clip, trimmed } = makeVoiceClip(name, objectPath, sec, startAtRef.current ?? playheadRef.current, totalDuration, { maxSec: maxSecRef.current, mix: mixRef.current });
+    const { clip, trimmed } = makeVoiceClip(name, objectPath, sec, startAtRef.current ?? playheadRef.current, totalDuration, {
+      maxSec: maxSecRef.current, mix: mixRef.current, captions, captionsOn: subtitlesAllowed && subtitlesRef.current,
+    });
     setClips((prev) => (prev.length >= MAX_AUDIO_CLIPS ? prev : [...prev, clip]));
     setSelectedId(clip.id);
     const behaviour = clip.role === "voice" ? "Other audio is lowered while it plays." : "Other audio is muted while it plays.";
@@ -215,7 +225,7 @@ export function NarrationPanel({
         return;
       }
       void queryClient.invalidateQueries();
-      let narration = data.narration as { id: string; status: string; progressPercent?: number; error?: string | null; title?: string; result?: { audioObjectPath: string } };
+      let narration = data.narration as { id: string; status: string; progressPercent?: number; error?: string | null; title?: string; result?: { audioObjectPath: string; captions?: unknown } };
       const deadline = Date.now() + 10 * 60_000;
       while (alive.current && narration.status !== "ready" && narration.status !== "failed" && Date.now() < deadline) {
         await new Promise((r) => setTimeout(r, 2000));
@@ -234,7 +244,7 @@ export function NarrationPanel({
         });
         return;
       }
-      await addVoice(`Narration: ${narration.title || script.trim().slice(0, 40)}`, narration.result.audioObjectPath);
+      await addVoice(`Narration: ${narration.title || script.trim().slice(0, 40)}`, narration.result.audioObjectPath, normalizeCaptions(narration.result.captions));
     } catch {
       toast({ title: "Narration failed", description: "Check your connection and try again.", variant: "destructive" });
     } finally {
@@ -386,6 +396,18 @@ export function NarrationPanel({
             </Button>
           )}
         </div>
+        <label className="flex items-center gap-2 text-xs" data-testid="label-narration-subtitles">
+          <input
+            type="checkbox"
+            checked={subtitlesAllowed && addSubtitles}
+            disabled={!subtitlesAllowed}
+            onChange={(e) => setAddSubtitles(e.target.checked)}
+            data-testid="checkbox-narration-subtitles"
+          />
+          {subtitlesAllowed
+            ? "Add subtitles timed to the voice"
+            : "Auto subtitles come with the Starter, Pro and Studio plans"}
+        </label>
         {tooLong && chars >= MIN_NARRATION_CHARS && (
           <p className="text-[11px] text-amber-300" data-testid="text-narration-too-long">
             This text takes about {speechSec}s to read, longer than the {maxSec}s you set. It will be cut off. Shorten the text or increase the length.

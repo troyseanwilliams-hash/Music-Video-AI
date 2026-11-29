@@ -15,6 +15,7 @@ import {
   synthesizeNarration,
   type NarrationMusicSource,
 } from "./narration.js";
+import { alignmentToCaptions, type NarrationCaption } from "./narrationCaptions.js";
 import { ObjectStorageService } from "./objectStorage.js";
 import { notifyAdminRenderFailed } from "./renderEmail.js";
 
@@ -39,6 +40,8 @@ type Meta = {
   narrationRequestId?: string | null;
   musicRequestId?: string | null;
   acceptedOutputPath?: string;
+  /** Auto-timed subtitle lines for the narration audio. */
+  captions?: NarrationCaption[];
 };
 
 function metaOf(job: Job): Meta {
@@ -142,7 +145,10 @@ export async function processNarrationJob(job: Job): Promise<void> {
     await updateOwned(job, { status: "analyzing", progressPercent: 5, errorMessage: null });
     meta = await checkpoint(job, meta, "tts_submission_intent");
     const narration = await synthesizeNarration(meta.script, meta.voiceId, job.id);
-    meta = await checkpoint(job, meta, "tts_accepted", { narrationRequestId: narration.requestId });
+    meta = await checkpoint(job, meta, "tts_accepted", {
+      narrationRequestId: narration.requestId,
+      captions: alignmentToCaptions(narration.alignment),
+    });
     await writeFile(join(dir, "narration.mp3"), narration.buffer);
     let output = join(dir, "narration.mp3");
 

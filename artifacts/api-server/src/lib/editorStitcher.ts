@@ -15,6 +15,7 @@ import { buildTimedLines, buildAssKaraoke, karaokeFontsDir } from "./lyricTiming
 import { renderEditorLayers, type EditorOverlayInput, type EditorTextCard } from "./editorLayers.js";
 import { renderEditorAudioClips, type EditorAudioClipInput } from "./editorAudioClips.js";
 import { renderBrandWatermark, type BrandWatermarkInput } from "./brandWatermark.js";
+import { clipCaptionCues, renderCaptions } from "./narrationCaptions.js";
 
 // `:fontsdir=` option pointing libass at the bundled karaoke font (Archivo
 // Black); empty string when the font directory is missing.
@@ -745,6 +746,12 @@ export async function stitchEditorTimeline(
         current, dir, duration: mainDuration, clips: input.audioClips,
         run, hasAudio, probeDuration: (path) => probeVideoDuration(path, "a:0"),
       });
+    }
+
+    // 3.8. Auto-timed narration subtitles.
+    const captionCues = clipCaptionCues(input.audioClips ?? [], mainDuration);
+    if (captionCues.length) {
+      current = await renderCaptions({ current, dir, width: W, height: H, cues: captionCues, run });
     }
 
     // 3.9. The creator's own watermark, on every frame.

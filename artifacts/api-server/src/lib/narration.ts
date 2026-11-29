@@ -1,4 +1,5 @@
 import { withResourceLease } from "@workspace/db";
+import type { SpeechAlignment } from "./narrationCaptions.js";
 
 const API_BASE = "https://api.elevenlabs.io";
 const MODEL_ID = "eleven_turbo_v2_5";
@@ -126,14 +127,32 @@ async function acceptedAudio(response: Response): Promise<{ buffer: Buffer; requ
   return { buffer, requestId: response.headers.get("request-id") ?? response.headers.get("x-request-id") };
 }
 
+// The with-timestamps endpoint returns the same audio as JSON plus the time of
+// every spoken character, which drives auto-timed subtitles. Same price.
+async function acceptedSpeech(response: Response): Promise<{ buffer: Buffer; requestId: string | null; alignment: SpeechAlignment | null }> {
+  if (!response.ok) {
+    if (isConclusivePreAcceptanceStatus(response.status)) throw new ConclusiveNarrationError(response.status);
+    throw new AmbiguousNarrationSubmissionError(response.status);
+  }
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("json")) throw new Error("Narration service returned an invalid response");
+  const data = await response.json() as { audio_base64?: string; alignment?: SpeechAlignment | null };
+  const buffer = Buffer.from(data.audio_base64 ?? "", "base64");
+  if (buffer.length < 256) throw new Error("Narration service returned empty audio");
+  const a = data.alignment;
+  const alignment = a && Array.isArray(a.characters) && Array.isArray(a.character_start_times_seconds)
+    && Array.isArray(a.character_end_times_seconds) ? a : null;
+  return { buffer, requestId: response.headers.get("request-id") ?? response.headers.get("x-request-id"), alignment };
+}
+
 export async function synthesizeNarration(
   text: string,
   voiceId: string,
   jobId?: string,
-): Promise<{ buffer: Buffer; requestId: string | null }> {
+): Promise<{ buffer: Buffer; requestId: string | null; alignment: SpeechAlignment | null }> {
   return withResourceLease("elevenlabs", async ({ signal }) => {
     const response = await fetch(
-      `${API_BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+      `${API_BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps?output_format=mp3_44100_128`,
       {
         method: "POST",
         headers: { "xi-api-key": apiKey(), "content-type": "application/json" },
@@ -141,7 +160,7 @@ export async function synthesizeNarration(
         signal: AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
       },
     );
-    return acceptedAudio(response);
+    return acceptedSpeech(response);
   }, { jobId });
 }
 

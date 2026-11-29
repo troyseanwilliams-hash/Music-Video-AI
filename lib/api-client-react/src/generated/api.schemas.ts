@@ -255,6 +255,24 @@ export const StudioAudioClipRole = {
   voice: 'voice',
 } as const;
 
+export interface StudioCaption {
+  /**
+     * @minimum 0
+     * @maximum 1800
+     */
+  s: number;
+  /**
+     * @minimum 0
+     * @maximum 1800
+     */
+  e: number;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  t: string;
+}
+
 export interface StudioAudioClip {
   /**
      * @minLength 1
@@ -302,6 +320,13 @@ export interface StudioAudioClip {
   fadeOutSec?: number;
   /** Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath. */
   role?: StudioAudioClipRole;
+  /**
+     * Auto-timed subtitle lines for AI narration, in seconds from the start of the source audio.
+     * @maxItems 1500
+     */
+  captions?: StudioCaption[];
+  /** Burn the captions into the export (Starter, Pro and Studio plans). */
+  captionsOn?: boolean;
 }
 
 export type StudioMusicMode = typeof StudioMusicMode[keyof typeof StudioMusicMode];

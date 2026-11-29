@@ -120,6 +120,7 @@ export * from './studioAudioClipRole';
 export * from './studioBrandWatermark';
 export * from './studioBrandWatermarkKind';
 export * from './studioBrandWatermarkPosition';
+export * from './studioCaption';
 export * from './studioMusic';
 export * from './studioMusicMode';
 export * from './studioOverlayCard';

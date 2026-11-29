@@ -1836,6 +1836,23 @@ components:
           type: string
           enum: [music, voice]
           description: Omitted or music mutes the other audio while the clip plays. Voice (narration or voiceover) lowers the other audio instead so it plays underneath.
+        captions:
+          type: array
+          maxItems: 1500
+          description: Auto-timed subtitle lines for AI narration, in seconds from the start of the source audio.
+          items:
+            $ref: "#/components/schemas/StudioCaption"
+        captionsOn:
+          type: boolean
+          description: Burn the captions into the export (Starter, Pro and Studio plans).
+    StudioCaption:
+      type: object
+      additionalProperties: false
+      required: [s, e, t]
+      properties:
+        s: { type: number, minimum: 0, maximum: 1800 }
+        e: { type: number, minimum: 0, maximum: 1800 }
+        t: { type: string, minLength: 1, maxLength: 120 }
     StudioMusic:
       type: object
       additionalProperties: false
