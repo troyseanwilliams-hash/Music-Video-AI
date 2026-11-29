@@ -1,7 +1,8 @@
 // Holiday video cards: theme looks and the card artwork drawn on a canvas.
 // Theme ids, the trial theme and limits mirror api-server lib/holidayCards.ts.
+// Besides the holidays there are birthday and Valentine's Day cards.
 
-export type HolidayTheme = "classic" | "winter" | "hanukkah" | "newyear" | "cozy";
+export type HolidayTheme = "classic" | "winter" | "hanukkah" | "newyear" | "cozy" | "birthday" | "valentine";
 export const TRIAL_HOLIDAY_THEME: HolidayTheme = "classic";
 
 export interface HolidayLook {
@@ -13,7 +14,7 @@ export interface HolidayLook {
   headline: string;
   closing: string;
   /** Decoration drawn across the card. */
-  sparkle: "snow" | "stars" | "lights";
+  sparkle: "snow" | "stars" | "lights" | "confetti" | "hearts";
 }
 
 export const HOLIDAY_LOOKS: Record<HolidayTheme, HolidayLook> = {
@@ -22,6 +23,8 @@ export const HOLIDAY_LOOKS: Record<HolidayTheme, HolidayLook> = {
   hanukkah: { label: "Happy Hanukkah", bg: ["#16357a", "#060f2b"], accent: "#d9dde8", text: "#ffffff", headline: "Happy Hanukkah", closing: "Wishing you light and love", sparkle: "stars" },
   newyear: { label: "Happy New Year", bg: ["#1a1a1a", "#000000"], accent: "#e3b94c", text: "#ffffff", headline: "Happy New Year", closing: "Here's to a wonderful year", sparkle: "stars" },
   cozy: { label: "Season's Greetings", bg: ["#3b2416", "#140b06"], accent: "#f0a35a", text: "#fff3e4", headline: "Season's Greetings", closing: "Warm wishes to you and yours", sparkle: "lights" },
+  birthday: { label: "Happy Birthday", bg: ["#5b2a86", "#1c0b33"], accent: "#ffd23f", text: "#ffffff", headline: "Happy Birthday", closing: "Here's to many more", sparkle: "confetti" },
+  valentine: { label: "Valentine's Day", bg: ["#b3123f", "#3d0414"], accent: "#ffc2d1", text: "#fff5f7", headline: "Happy Valentine's Day", closing: "All my love, always", sparkle: "hearts" },
 };
 export const HOLIDAY_THEME_IDS = Object.keys(HOLIDAY_LOOKS) as HolidayTheme[];
 
@@ -81,9 +84,27 @@ export function drawHolidayCard(
   for (let i = 0; i < 90; i++) {
     const x = rand() * W, y = rand() * H, r = (0.002 + rand() * 0.006) * unit;
     ctx.globalAlpha = 0.25 + rand() * 0.55;
-    ctx.fillStyle = look.sparkle === "lights" ? [look.accent, "#ff6b5a", "#7ee08a", "#ffd76a"][i % 4]! : "#ffffff";
+    ctx.fillStyle = look.sparkle === "lights" ? [look.accent, "#ff6b5a", "#7ee08a", "#ffd76a"][i % 4]!
+      : look.sparkle === "confetti" ? ["#ffd23f", "#ff5d8f", "#3ec1d3", "#7ee08a", "#ffffff"][i % 5]!
+      : look.sparkle === "hearts" ? (i % 3 ? "#ffc2d1" : "#ffffff")
+      : "#ffffff";
     ctx.beginPath();
-    if (look.sparkle === "stars") {
+    if (look.sparkle === "confetti") {
+      // Little tilted paper strips.
+      const a = rand() * Math.PI, w = r * 2.6, h = r * 1.1;
+      const c = Math.cos(a), s = Math.sin(a);
+      ctx.moveTo(x - c * w + s * h, y - s * w - c * h);
+      ctx.lineTo(x + c * w + s * h, y + s * w - c * h);
+      ctx.lineTo(x + c * w - s * h, y + s * w + c * h);
+      ctx.lineTo(x - c * w - s * h, y - s * w + c * h);
+      ctx.closePath();
+    } else if (look.sparkle === "hearts") {
+      const k = r * 1.4;
+      ctx.moveTo(x, y + k);
+      ctx.bezierCurveTo(x - k * 1.6, y - k * 0.2, x - k * 0.7, y - k * 1.5, x, y - k * 0.6);
+      ctx.bezierCurveTo(x + k * 0.7, y - k * 1.5, x + k * 1.6, y - k * 0.2, x, y + k);
+      ctx.closePath();
+    } else if (look.sparkle === "stars") {
       for (let p = 0; p < 8; p++) {
         const a = (p * Math.PI) / 4, rr = p % 2 ? r * 0.4 : r * 1.6;
         ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);

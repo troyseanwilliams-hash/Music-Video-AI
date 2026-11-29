@@ -1,5 +1,5 @@
 /**
- * Holiday video cards: festive themes made in Creator Studio (the customer's
+ * Video cards (holidays, birthdays, Valentine's Day): themes made in Creator Studio (the customer's
  * own photos, theme cards, an optional AI voice and theme music). No AI video
  * generation, so the only per-card cost is the narration.
  *
@@ -29,6 +29,14 @@ export const HOLIDAY_THEMES = {
   cozy: {
     label: "Season's Greetings",
     music: "Cozy acoustic holiday instrumental with fingerpicked guitar, soft piano and light bells, warm fireside mood, no vocals",
+  },
+  birthday: {
+    label: "Happy Birthday",
+    music: "Bright, cheerful party instrumental with ukulele, hand claps, glockenspiel and bouncy bass, fun and celebratory, no vocals, gentle enough to talk over",
+  },
+  valentine: {
+    label: "Valentine's Day",
+    music: "Romantic, tender instrumental with soft piano, warm strings and light acoustic guitar, sweet and heartfelt, no vocals, gentle enough to talk over",
   },
 } as const;
 export type HolidayTheme = keyof typeof HOLIDAY_THEMES;

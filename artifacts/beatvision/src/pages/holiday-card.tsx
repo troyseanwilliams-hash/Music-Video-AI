@@ -58,8 +58,8 @@ function CardPreview({ theme, kind, headline, sub, portrait }: { theme: HolidayT
 
 export default function HolidayCard() {
   useSEO({
-    title: "Holiday Video Cards | AIBeatSync",
-    description: "Turn your photos into a narrated holiday video card in minutes. Pick a festive theme, add a message and a voice, and share it with family.",
+    title: "Holiday, Birthday & Valentine's Video Cards",
+    description: "Turn your photos into a narrated video card in minutes, for the holidays, birthdays or Valentine's Day. Pick a theme, add a message and a voice, and share it.",
     canonical: "/holiday-card",
   });
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -68,13 +68,18 @@ export default function HolidayCard() {
 
   const [status, setStatus] = useState<Status | null>(null);
   const [voices, setVoices] = useState<Voice[]>([]);
-  const [theme, setTheme] = useState<HolidayTheme>(TRIAL_HOLIDAY_THEME);
+  // ?theme=birthday or ?theme=valentine opens that card straight away.
+  const startTheme = (() => {
+    const t = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("theme");
+    return t && (HOLIDAY_THEME_IDS as string[]).includes(t) ? (t as HolidayTheme) : TRIAL_HOLIDAY_THEME;
+  })();
+  const [theme, setTheme] = useState<HolidayTheme>(startTheme);
   const [portrait, setPortrait] = useState(true);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [uploading, setUploading] = useState(0);
-  const [headline, setHeadline] = useState(HOLIDAY_LOOKS[TRIAL_HOLIDAY_THEME].headline);
+  const [headline, setHeadline] = useState(HOLIDAY_LOOKS[startTheme].headline);
   const [from, setFrom] = useState("");
-  const [closing, setClosing] = useState(HOLIDAY_LOOKS[TRIAL_HOLIDAY_THEME].closing);
+  const [closing, setClosing] = useState(HOLIDAY_LOOKS[startTheme].closing);
   const [message, setMessage] = useState("");
   const [voiceId, setVoiceId] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -318,8 +323,8 @@ export default function HolidayCard() {
     return (
       <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
         <Gift className="mx-auto mb-4 h-10 w-10 text-primary" />
-        <h1 className="mb-3 text-4xl font-extrabold tracking-tight">Holiday video cards</h1>
-        <p className="mb-6 text-lg text-muted-foreground">Turn your photos into a narrated holiday card for family and friends. Pick a festive theme, write a message, and choose a voice to read it.</p>
+        <h1 className="mb-3 text-4xl font-extrabold tracking-tight">Video cards</h1>
+        <p className="mb-6 text-lg text-muted-foreground">Turn your photos into a narrated card for the holidays, a birthday or Valentine's Day. Pick a theme, write a message, and choose a voice to read it.</p>
         <Button asChild size="lg" className="rounded-full"><Link href={buildAuthUrl("/register", { returnTo: "/holiday-card" })}>Make your free card</Link></Button>
       </div>
     );
@@ -328,8 +333,8 @@ export default function HolidayCard() {
   return (
     <div className="container mx-auto max-w-5xl px-4 py-8" data-testid="page-holiday-card">
       <div className="mb-6">
-        <h1 className="flex items-center gap-2 text-3xl font-extrabold tracking-tight"><Gift className="h-7 w-7 text-primary" /> Holiday video card</h1>
-        <p className="mt-1 text-muted-foreground">Your photos, a festive theme, holiday music and a voice reading your message.</p>
+        <h1 className="flex items-center gap-2 text-3xl font-extrabold tracking-tight"><Gift className="h-7 w-7 text-primary" /> Video card</h1>
+        <p className="mt-1 text-muted-foreground">Holidays, birthdays and Valentine's Day: your photos, a theme with its own music, and a voice reading your message.</p>
         {status && !status.paid && (
           <p className="mt-3 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm" data-testid="text-holiday-trial">
             {status.firstFree ? "Your first card is free. After that, each" : "Each"} card uses {status.nextCardCredits} credits (you have {status.creditsRemaining}), plus the voice if you add one. Make as many as your credits allow, in any theme. Cards carry a small "www.aibeatsync.com" tag; <Link href="/pricing" className="font-semibold text-primary underline">any plan or credit pack</Link> makes unlimited cards with no tag.
