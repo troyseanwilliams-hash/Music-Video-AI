@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import { useEffect, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { startAnalytics, trackPageview } from "@/lib/analytics";
@@ -50,8 +50,6 @@ import {
 import ForgotPassword from "@/pages/forgot-password";
 import ResetPassword from "@/pages/reset-password";
 import Redeem from "@/pages/redeem";
-import Suite from "@/pages/suite";
-import Comparison from "@/pages/comparison";
 import Podcast from "@/pages/podcast";
 import ChannelLanding from "@/pages/channel-landing";
 
@@ -157,8 +155,9 @@ function Router() {
           <Route path="/privacy" component={Privacy} />
           <Route path="/support" component={Support} />
           <Route path="/settings" component={Settings} />
-          <Route path="/suite" component={Suite} />
-          <Route path="/compare" component={Comparison} />
+          {/* AISync Suite and AIPodSync were retired; their pages go to pricing. */}
+          <Route path="/suite"><Redirect to="/pricing" replace /></Route>
+          <Route path="/compare"><Redirect to="/pricing" replace /></Route>
           <Route path="/holiday-card" component={HolidayCard} />
           <Route path="/partners" component={Partners} />
           <Route path="/gift" component={GiftPage} />

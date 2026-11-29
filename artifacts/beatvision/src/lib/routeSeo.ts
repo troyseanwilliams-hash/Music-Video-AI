@@ -79,7 +79,7 @@ const privatePaths = new Set([
 ]);
 
 export const legacyPublicPaths = new Set([
-  "/terms", "/dmca", "/privacy", "/support", "/compare", "/suno",
+  "/terms", "/dmca", "/privacy", "/support", "/suno",
   "/spotify-canvas", "/ai-music-video-generator", "/ai-lyric-video",
   "/instrumental-generator", "/suno-to-video", "/tutorial/script-to-video",
   "/podcast-to-video", "/hip-hop-music-video-generator",

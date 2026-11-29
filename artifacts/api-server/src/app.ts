@@ -7,6 +7,7 @@ import { csrfOriginGuard, isAllowedOrigin } from "./lib/originPolicy.js";
 import { parseTrustProxy } from "./lib/trustProxy.js";
 import { logger } from "./lib/logger.js";
 import { authMiddleware } from "./middlewares/authMiddleware.js";
+import { retiredDomainRedirect } from "./lib/retiredDomains.js";
 import {
   isInvalidStripeSignatureError,
   WebhookHandlers,
@@ -18,6 +19,13 @@ const app: Express = express();
 // TRUST_PROXY_HOPS) rather than `true`, which would accept a client-forged leftmost
 // X-Forwarded-For value and defeat the per-IP signup/login limits.
 app.set("trust proxy", parseTrustProxy(process.env.TRUST_PROXY_HOPS));
+
+// aipodsync.com and aisyncsuite.com (retired) redirect to AIBeatSync.
+app.use((req, res, next) => {
+  const to = retiredDomainRedirect(req.hostname, req.path);
+  if (to) return void res.redirect(301, to);
+  next();
+});
 
 app.use(
   pinoHttp({

@@ -266,10 +266,6 @@ export function sendWelcomeEmail(user: { id: string; email?: string | null; name
           <div style="text-align:center;margin:28px 0">
             <a href="${appUrl}/generate" style="display:inline-block;background:linear-gradient(90deg,#7c3aed,#2563eb);color:#fff;font-weight:600;font-size:15px;text-decoration:none;padding:14px 32px;border-radius:10px">Create your first video</a>
           </div>
-          <p style="font-size:13px;line-height:1.6;color:#666;border-top:1px solid #eee;padding-top:16px;margin:0 0 8px">
-            P.S. — AIBeatSync has a sister studio: <a href="https://aipodsync.com" style="color:#7c3aed;text-decoration:none;font-weight:600">AIPodSync</a>,
-            which turns a written script into a professional, narrated podcast. Same idea, different craft.
-          </p>
           <p style="font-size:12px;color:#999;margin:16px 0 0">
             Questions? Just reply to this email. — The AIBeatSync team ·
             <a href="${unsub}" style="color:#7c3aed;text-decoration:none">Unsubscribe from notifications</a>
