@@ -31,7 +31,7 @@ export const CHANNEL_LANDINGS = {
     title: "Turn any script into a narrated story video",
     sub: "Paste your story. AIBeatSync adds narration, AI scenes and captions, ready for a story channel.",
     video: "/homepage-demo.mp4",
-    to: "/generate",
+    to: "/generate?guide=narration",
     steps: [
       "Paste your script or story",
       "Pick a narrator voice and a visual style",

@@ -35,6 +35,8 @@ export type NarrationJob = {
     audioAnalysis: any;
     downloadPath: string;
     handoff: NarrationResultHandoff;
+    /** Auto-timed subtitle lines (seconds into the audio). Older narrations have none. */
+    captions?: { s: number; e: number; t: string }[];
   };
 };
 

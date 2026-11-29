@@ -23,7 +23,7 @@ import {
 } from "@/hooks/use-narration";
 
 interface NarrationGeneratorProps {
-  onHandoff: (handoff: NarrationResultHandoff, title: string) => void;
+  onHandoff: (handoff: NarrationResultHandoff, title: string, captions?: { s: number; e: number; t: string }[]) => void;
   onExit: () => void;
   onCostError?: (error: any) => void;
 }
@@ -216,7 +216,7 @@ export function NarrationGenerator({ onHandoff, onExit, onCostError }: Narration
           title: "Saved to My Music",
           description: `"${title}" was saved before opening video setup.`,
         });
-        onHandoff(job.result!.handoff, title);
+        onHandoff(job.result!.handoff, title, job.result!.captions);
       },
       onError: (error) => {
         toast({

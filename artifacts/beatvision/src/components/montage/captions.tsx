@@ -25,6 +25,22 @@ export function normalizeCaptions(raw: unknown): NarrationCaption[] | undefined 
   return out.length ? out : undefined;
 }
 
+const lrcTime = (sec: number) => {
+  const s = Math.max(0, sec);
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${(s % 60).toFixed(2).padStart(5, "0")}`;
+};
+
+/**
+ * Timed lyric lines ([mm:ss.xx] text) for the story video's subtitle burn, so
+ * each line appears as the narrator says it.
+ */
+export function captionsToLrc(captions: NarrationCaption[] | undefined): string {
+  return (normalizeCaptions(captions) ?? [])
+    .sort((a, b) => a.s - b.s)
+    .map((c) => `[${lrcTime(c.s)}]${c.t.replace(/[\r\n]+/g, " ").trim()}`)
+    .join("\n");
+}
+
 export function clipCaptionCues(clips: CaptionedClip[], totalSec: number): CaptionCue[] {
   const cues: CaptionCue[] = [];
   for (const clip of clips) {

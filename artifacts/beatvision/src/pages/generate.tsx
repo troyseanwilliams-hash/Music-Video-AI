@@ -113,6 +113,7 @@ import {
   Copy, RotateCcw, CheckCheck, Mic
 } from "lucide-react";
 import { NarrationGenerator } from "@/components/NarrationGenerator";
+import { captionsToLrc } from "@/components/montage/captions";
 import PromptSuggestions from "@/components/PromptSuggestions";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -788,15 +789,35 @@ function GenerateWorkspace() {
     setClipStartTime(0);
   }, []);
 
-  const handleNarrationHandoff = useCallback((handoff: any, title: string) => {
+  // Auto subtitles come with Starter, Pro and Studio (mirrors api-server canUseSubtitles).
+  const subtitlesAllowed = !!user && (user.isAdmin || user.subscriptionStatus === "active");
+  const handleNarrationHandoff = useCallback((handoff: any, title: string, captions?: { s: number; e: number; t: string }[]) => {
     setSourceType(CreateJobRequestAudioSourceType.upload);
     setObjectPath(handoff.audioObjectPath);
     setUploadedFileName(title);
     setFieldErrors((e) => ({ ...e, audio: undefined }));
     setShotPlan(null); // Invalidate any prior storyboard
     setRequestedDuration(CreateJobRequestRequestedDuration.full);
+    // Story-channel subtitles: the narration's own timings become timed lyric
+    // lines, so each line shows as the narrator says it.
+    const lrc = captionsToLrc(captions);
+    if (lrc && subtitlesAllowed && lrc.length <= MAX_LYRICS_LENGTH) {
+      setLyricsText(lrc);
+      setLyricsEnabled(true);
+      toast({
+        title: "Subtitles added",
+        description: `Timed to the narration, so each line shows as it is spoken. The subtitle add-on is ${LYRIC_OVERLAY_COST} credits; switch off Lyrics to skip it.`,
+      });
+    } else if (lrc && !subtitlesAllowed) {
+      toast({
+        title: "Narration ready",
+        description: "Starter, Pro and Studio plans add subtitles timed to the narration automatically.",
+      });
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
+    // toast is declared further down; it is only read when the handoff runs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtitlesAllowed]);
 
   const handleFileSelect = async (file: File) => {
     if (!file) return;

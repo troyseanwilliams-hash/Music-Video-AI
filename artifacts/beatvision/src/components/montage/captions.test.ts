@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { captionAt, clipCaptionCues, normalizeCaptions } from "./captions";
+import { captionAt, captionsToLrc, clipCaptionCues, normalizeCaptions } from "./captions";
 import { normalizeAudioClip, serializeAudioClips } from "./audioClipTypes";
 import { makeVoiceClip } from "./NarrationPanel";
 
@@ -27,5 +27,11 @@ describe("narration subtitles in the editor", () => {
   it("drops malformed caption data", () => {
     expect(normalizeCaptions([{ s: 0, e: 1, t: "ok" }, { s: "x" }, null, { s: 0, e: 1, t: "  " }])).toEqual([{ s: 0, e: 1, t: "ok" }]);
     expect(normalizeCaptions("nope")).toBeUndefined();
+  });
+
+  it("turns narration timings into timed lyric lines for story videos", () => {
+    expect(captionsToLrc([{ s: 61.5, e: 63, t: "Later line" }, { s: 0.2, e: 1, t: "First line" }]))
+      .toBe("[00:00.20]First line\n[01:01.50]Later line");
+    expect(captionsToLrc(undefined)).toBe("");
   });
 });
