@@ -79,4 +79,18 @@
     <priority>0.3</priority>
   </url>
 
+  <url>
+    <loc>https://aibeatsync.com/holiday-card</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+  <url>
+    <loc>https://aibeatsync.com/partners</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+
 </urlset>

@@ -36,6 +36,7 @@ import podcastRouter from "./podcast.js";
 import narrationRouter from "./narration.js";
 import photoAnimationsRouter from "./photo-animations.js";
 import adminImagesRouter from "./admin-images.js";
+import partnersRouter from "./partners.js";
 
 const router: IRouter = Router();
 
@@ -76,5 +77,6 @@ router.use(podcastRouter);
 router.use(narrationRouter);
 router.use(photoAnimationsRouter);
 router.use(adminImagesRouter);
+router.use(partnersRouter);
 
 export default router;

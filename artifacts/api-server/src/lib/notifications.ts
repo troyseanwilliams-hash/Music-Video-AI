@@ -119,6 +119,47 @@ export function notifyNewSupportTicket(ticket: SupportTicketInfo): void {
   }
 }
 
+export interface PartnerApplication {
+  name: string;
+  email: string;
+  channelUrl: string;
+  subscribers: string;
+  niche: string;
+  message: string;
+}
+
+/** Emails a YouTube Partner application to the admin. Resolves false if not sent. */
+export async function notifyPartnerApplication(app: PartnerApplication): Promise<boolean> {
+  const adminEmail = process.env.ADMIN_EMAIL;
+  const resend = getResend();
+  if (!resend || !adminEmail) return false;
+  try {
+    const result = await resend.emails.send({
+      from: "AIBeatSync <notifications@aibeatsync.com>",
+      to: adminEmail,
+      replyTo: app.email,
+      subject: `[Partner application] ${app.name} · ${app.channelUrl}`.slice(0, 200),
+      html: adminEmailHtml({
+        heading: "New YouTube Partner application",
+        rows:
+          detailRow("Name", escapeHtml(app.name), { strong: true }) +
+          detailRow("Email", escapeHtml(app.email)) +
+          detailRow("Channel", escapeHtml(app.channelUrl)) +
+          detailRow("Subscribers", escapeHtml(app.subscribers || "not given")) +
+          detailRow("Content", escapeHtml(app.niche || "not given")) +
+          detailRow("Message", `<span style="white-space:pre-wrap">${escapeHtml(app.message || "")}</span>`),
+        ctaHref: app.channelUrl,
+        ctaLabel: "Open their channel →",
+      }),
+    });
+    if ((result as { error?: unknown }).error) throw (result as { error?: unknown }).error;
+    return true;
+  } catch (err) {
+    logger.error({ err }, "Failed to send partner application email");
+    return false;
+  }
+}
+
 // Notify admin(s) when a new user signs up. Sent to NOTIFY_EMAIL if set,
 // otherwise ADMIN_EMAIL. Signup alerts are email-only; never send signup SMS.
 // Never throws — best-effort.

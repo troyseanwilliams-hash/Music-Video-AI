@@ -7,7 +7,7 @@ import { useGetDashboardStats, getGetDashboardStatsQueryKey } from "@workspace/a
 import {
   Video, ImageIcon, LayoutDashboard, Wand2, LogOut, Loader2, ShieldCheck,
     MessageSquare, Menu, X, Film, CreditCard, Compass, Music2, Settings, Sparkles, Gift,
-    ChevronDown, Mic2, LifeBuoy,
+    ChevronDown, Mic2, LifeBuoy, Youtube,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -200,6 +200,13 @@ export function Navbar() {
                       </>
                     )}
                     <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link href="/partners" className="cursor-pointer flex items-center" data-testid="nav-partners">
+                        <Youtube className="mr-2 h-4 w-4 text-red-500" />
+                        <span>YouTube Partners</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={() => logout()} className="text-destructive focus:text-destructive cursor-pointer">
                       <LogOut className="mr-2 h-4 w-4" />
                       <span>Log out</span>
@@ -255,7 +262,7 @@ export function Navbar() {
           <nav aria-label="Mobile" className="container mx-auto px-4 py-3 flex flex-col gap-1">
             {[
               { title: "Create", links: createLinks },
-              { title: "Your account", links: [...topBarLinks, ...(isAuthenticated ? accountLinks.filter((l) => l.href !== "/gallery") : [])] },
+              { title: "Your account", links: [...topBarLinks, ...(isAuthenticated ? accountLinks.filter((l) => l.href !== "/gallery") : []), { href: "/partners", label: "YouTube Partners", icon: Youtube }] },
             ].map((group) => (
               <div key={group.title} className="flex flex-col gap-1">
                 <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
