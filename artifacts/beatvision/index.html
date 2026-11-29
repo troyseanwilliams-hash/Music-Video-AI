@@ -4,6 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
+    <!-- AIPodSync and AISync Suite were retired: their domains go to AIBeatSync
+         (mirrors api-server lib/retiredDomains.ts). -->
+    <script>
+      (function () {
+        var h = location.hostname.toLowerCase();
+        var to = { "aipodsync.com": "/editor", "www.aipodsync.com": "/editor", "aisyncsuite.com": "/pricing", "www.aisyncsuite.com": "/pricing" }[h];
+        if (to) {
+          var src = h.replace(/^www\./, "").replace(/\.com$/, "");
+          var path = location.pathname === "/" ? to : location.pathname;
+          location.replace("https://aibeatsync.com" + path + "?utm_source=" + src + "&utm_medium=redirect");
+        }
+      })();
+    </script>
     <!-- Theme boot: apply saved theme before first paint (default: dark) -->
     <script>
       (function () {
