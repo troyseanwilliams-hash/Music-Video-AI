@@ -114,13 +114,13 @@ export function OverlayPanel({
   orientation?: Orientation;
 }) {
   const { toast } = useToast();
-  const [open, setOpen] = useState(overlays.length > 0 || textCards.length > 0);
+  const [open, setOpen] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [sourceDur, setSourceDur] = useState<Record<string, number>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const imageRef = useRef<HTMLInputElement>(null);
-  const isOpen = open || overlays.length > 0 || textCards.length > 0;
+  const isOpen = open;
 
   const library = useListVideos(
     { limit: 50 },

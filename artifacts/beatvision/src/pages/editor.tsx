@@ -570,6 +570,21 @@ export default function Editor() {
     }
   }, [segments]);
 
+  // Show the first clip's opening frame as soon as there is one, so the
+  // preview (and any overlay on top of it) isn't a black box until Play.
+  useEffect(() => {
+    if (playingRef.current) return;
+    const first = segments[0];
+    const video = videoRef.current;
+    const photo = photoRef.current;
+    if (!first?.localUrl || first.uploading || !video || !photo) return;
+    const showing = (video.style.display !== "none" && !!video.dataset.url)
+      || (photo.style.display !== "none" && !!photo.getAttribute("src"));
+    if (showing) return;
+    showSegment(0, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [segments]);
+
   useEffect(() => {
     if (!pendingMontageAnimation || readyAnimation) return;
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
@@ -2044,6 +2059,7 @@ export default function Editor() {
         <img ref={transPrevRef} alt="" className="absolute inset-0 h-full w-full object-contain" style={{ display: "none", zIndex: 1 }} />
         <video
           ref={videoRef}
+          preload="auto"
           muted={overlayMutesMain || musicMutesUnderlying || (!!music && music.mode === "replace")}
           playsInline
           onPlay={() => setGuidePreviewPlayed(true)}
@@ -2446,28 +2462,6 @@ export default function Editor() {
         </EditorTabPanel>
 
         <EditorTabPanel tab="overlay" active={activeTab}>
-      <BrandWatermarkPanel
-        watermarks={brandWatermarks}
-        setWatermarks={setBrandWatermarks}
-        uploadFile={presignAndUpload}
-        saved={brandKit?.watermarks ?? []}
-        onSaveDefault={(list) => saveBrandKit({ watermarks: list, watermark: null })}
-        locked={!brandKitAccess}
-      />
-      {segments.length > 0 && (
-        <CardPanel
-          overlays={overlays}
-          setOverlays={setOverlays}
-          selectedId={selectedOverlayId}
-          setSelectedId={setSelectedOverlayId}
-          playheadSec={progress * totalDuration}
-          totalDuration={totalDuration}
-          orientation={orientation}
-          uploadFile={presignAndUpload}
-          brandColors={brandKit?.colors ?? null}
-          onSaveBrandColors={brandKitAccess ? (colors) => saveBrandKit({ colors }) : undefined}
-        />
-      )}
       {(segments.length > 0 || overlays.length > 0 || textCards.length > 0) && (
         <OverlayPanel
           overlays={overlays}
@@ -2491,6 +2485,28 @@ export default function Editor() {
           orientation={orientation}
         />
       )}
+      {segments.length > 0 && (
+        <CardPanel
+          overlays={overlays}
+          setOverlays={setOverlays}
+          selectedId={selectedOverlayId}
+          setSelectedId={setSelectedOverlayId}
+          playheadSec={progress * totalDuration}
+          totalDuration={totalDuration}
+          orientation={orientation}
+          uploadFile={presignAndUpload}
+          brandColors={brandKit?.colors ?? null}
+          onSaveBrandColors={brandKitAccess ? (colors) => saveBrandKit({ colors }) : undefined}
+        />
+      )}
+      <BrandWatermarkPanel
+        watermarks={brandWatermarks}
+        setWatermarks={setBrandWatermarks}
+        uploadFile={presignAndUpload}
+        saved={brandKit?.watermarks ?? []}
+        onSaveDefault={(list) => saveBrandKit({ watermarks: list, watermark: null })}
+        locked={!brandKitAccess}
+      />
       {segments.length === 0 && overlays.length === 0 && textCards.length === 0 && (
         <div className="rounded-lg border border-dashed border-border bg-card/50 px-4 py-8 text-center" data-commentary-guide="overlays" data-testid="empty-overlay-tab">
           <Layers className="mx-auto mb-2 h-6 w-6 text-primary/70" aria-hidden="true" />
