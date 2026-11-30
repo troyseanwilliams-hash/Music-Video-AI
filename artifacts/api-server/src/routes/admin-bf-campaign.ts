@@ -7,6 +7,7 @@ import { randomUUID } from "crypto";
 import { and, asc, count, eq, isNotNull, sql } from "drizzle-orm";
 import { db, emailCampaignRecipientsTable, emailCampaignsTable, usersTable } from "@workspace/db";
 import { logger } from "../lib/logger.js";
+import { looksGeneratedName } from "../lib/signupGuard.js";
 import { unsubscribeHeaders, unsubscribeUrl } from "../lib/emailTemplates.js";
 import { normalizeAppUrl } from "../lib/renderEmail.js";
 import { BF_CAMPAIGN_ID, BF_ENDS_AT, BF_FROM, bfEmailHtml, bfEmailText, bfSubject, bfVariantFor, type BfVariant } from "../lib/bfCampaign.js";
@@ -26,6 +27,11 @@ function sameOrigin(req: { get(name: string): string | undefined }): boolean {
 
 /** Who receives it: every account with an email, not disabled, email updates on (unsubscribe turns this off). */
 const audienceWhere = and(isNotNull(usersTable.email), eq(usersTable.isDisabled, false), eq(usersTable.notifyOnComplete, true));
+/**
+ * Bots signed strangers' addresses up with machine-made names ("Ot8ltIreV0").
+ * Those people never asked for mail, so the campaign skips them.
+ */
+const looksReal = (u: { firstName?: string | null }) => !looksGeneratedName(u.firstName ?? "");
 
 function message(user: { id: string; email: string; firstName?: string | null; subscriptionStatus?: string | null }) {
   const variant = bfVariantFor(user.subscriptionStatus);
@@ -61,12 +67,16 @@ async function resendBatch(emails: ReturnType<typeof message>[], idempotencyKey:
 
 router.get("/admin/campaigns/bf2026", async (req, res) => {
   if (!req.isAuthenticated() || !isAdmin(req.user.email)) return void res.status(403).json({ error: "Forbidden" });
-  const rows = await db.select({ status: usersTable.subscriptionStatus, n: count() }).from(usersTable).where(audienceWhere).groupBy(usersTable.subscriptionStatus);
+  const rows = await db.select({ status: usersTable.subscriptionStatus, firstName: usersTable.firstName }).from(usersTable).where(audienceWhere);
   const byVariant: Record<BfVariant, number> = { offer: 0, subscriber: 0 };
-  for (const r of rows) byVariant[bfVariantFor(r.status)] += Number(r.n);
+  let skippedBots = 0;
+  for (const r of rows) {
+    if (looksReal(r)) byVariant[bfVariantFor(r.status)] += 1;
+    else skippedBots += 1;
+  }
   const progress = await db.select({ status: emailCampaignRecipientsTable.status, n: count() }).from(emailCampaignRecipientsTable)
     .where(eq(emailCampaignRecipientsTable.campaignId, BF_CAMPAIGN_ID)).groupBy(emailCampaignRecipientsTable.status);
-  res.json({ audience: { total: byVariant.offer + byVariant.subscriber, ...byVariant }, progress: Object.fromEntries(progress.map((p) => [p.status, Number(p.n)])), endsAt: BF_ENDS_AT.toISOString() });
+  res.json({ audience: { total: byVariant.offer + byVariant.subscriber, ...byVariant, skippedBots }, progress: Object.fromEntries(progress.map((p) => [p.status, Number(p.n)])), endsAt: BF_ENDS_AT.toISOString() });
 });
 
 router.post("/admin/campaigns/bf2026/test", async (req, res) => {
@@ -142,7 +152,8 @@ router.post("/admin/campaigns/bf2026/send", async (req, res) => {
 
   const queued = await db.transaction(async (tx) => {
     await tx.insert(emailCampaignsTable).values({ id: BF_CAMPAIGN_ID, subject: bfSubject("offer"), status: "sending", batchSize: BATCH, nextRunAt: new Date() }).onConflictDoNothing();
-    const users = await tx.select({ id: usersTable.id, email: usersTable.email }).from(usersTable).where(audienceWhere).orderBy(asc(usersTable.createdAt), asc(usersTable.id));
+    const users = (await tx.select({ id: usersTable.id, email: usersTable.email, firstName: usersTable.firstName }).from(usersTable).where(audienceWhere).orderBy(asc(usersTable.createdAt), asc(usersTable.id)))
+      .filter(looksReal);
     const [{ n }] = await tx.select({ n: count() }).from(emailCampaignRecipientsTable).where(eq(emailCampaignRecipientsTable.campaignId, BF_CAMPAIGN_ID));
     let position = Number(n);
     const values = users.map((u) => ({
