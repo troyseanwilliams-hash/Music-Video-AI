@@ -25,7 +25,7 @@ import {
   stricterFamilyFriendlyImagePrompt,
 } from "./imageApis.js";
 import { generateLipsync, lipsyncAvailable } from "./lipsync.js";
-import { stitchVideoClips, extractVideoThumbnail, createWebPreview } from "./videoStitcher.js";
+import { stitchVideoClips, extractVideoThumbnail, createWebPreview, createSmallCopy } from "./videoStitcher.js";
 import { stitchEditorTimeline } from "./editorStitcher.js";
 import type { EditorVideoOverlay, EditorTextCard, EditorOverlayInput } from "./editorLayers.js";
 import type { EditorAudioClip, EditorAudioClipInput } from "./editorAudioClips.js";
@@ -3699,10 +3699,17 @@ async function processEditorJob(job: JobRow): Promise<void> {
     await updateJobStatus(job.id, { progressPercent: 88 });
 
     const videoId = randomUUID();
+    // Video cards rendered in HD also get a 720p copy that is easier to email.
+    const wantsSmallCopy = !!(manifest as { holidayCard?: unknown }).holidayCard && manifest.resolution === "1080p";
     const [videoObjectPath, thumbnailObjectPath, previewObjectPath] = await Promise.all([
       storageService.uploadVideoBuffer(result.videoBuffer, videoId),
       storageService.uploadThumbnailBuffer(result.thumbnailBuffer, videoId),
       createAndUploadWebPreview(result.videoBuffer, videoId, result.durationSeconds),
+      wantsSmallCopy
+        ? createSmallCopy(result.videoBuffer, result.durationSeconds)
+            .then((small) => storageService.uploadVideoSmallBuffer(small, videoId))
+            .catch((err) => { logger.warn({ err, jobId: job.id }, "720p card copy failed; HD file is still available"); return null; })
+        : Promise.resolve(null),
     ]);
 
     await db.transaction(async (tx) => {

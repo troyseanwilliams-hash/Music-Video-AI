@@ -589,6 +589,12 @@ export default function HolidayCard() {
             </p>
           </section>
 
+          <p className="text-xs text-muted-foreground" data-testid="text-holiday-sizes">
+            {status?.paid
+              ? "You'll get two downloads: 720p, the right size for email and sharing, and HD 1080p, which is sharper but may be too large to email. To text a card, send the share link."
+              : "Your card is 720p, the right size for email and sharing. Plans add an HD 1080p download too. To text a card, send the share link."}
+          </p>
+
           {problems.length > 0 && (
             <ul className="list-disc pl-5 text-xs text-amber-300" data-testid="list-holiday-problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
           )}

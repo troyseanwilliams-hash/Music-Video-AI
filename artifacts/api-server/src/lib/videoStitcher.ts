@@ -112,6 +112,44 @@ export async function applyWatermark(
   }
 }
 
+/**
+ * A 720p copy of a finished video (shorter side 720 px) for video cards, so
+ * there is a file small enough to email. Usually several times smaller than HD.
+ */
+export async function createSmallCopy(
+  videoBuffer: Buffer,
+  totalDurationSeconds = 0,
+): Promise<Buffer> {
+  const tmpDir = join(tmpdir(), `bv_small_${randomUUID()}`);
+  const inPath = join(tmpDir, "master.mp4");
+  const outPath = join(tmpDir, "small.mp4");
+  try {
+    await mkdir(tmpDir, { recursive: true });
+    await writeFile(inPath, videoBuffer);
+    await runFfmpegWithTimeout(
+      ffmpeg(inPath)
+        .outputOptions([
+          "-map", "0:v:0",
+          "-map", "0:a:0?",
+          "-vf", "scale='if(gt(iw,ih),-2,min(iw,720))':'if(gt(iw,ih),min(ih,720),-2)'",
+          "-c:v", "libx264",
+          "-preset", "veryfast",
+          "-crf", "26",
+          "-pix_fmt", "yuv420p",
+          "-threads", "2",
+          "-c:a", "aac",
+          "-b:a", "128k",
+          "-movflags", "+faststart",
+        ])
+        .output(outPath),
+      encodeTimeoutForDuration(totalDurationSeconds),
+    );
+    return await readFile(outPath);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 export async function createWebPreview(
   videoBuffer: Buffer,
   totalDurationSeconds = 0,

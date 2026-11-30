@@ -1477,7 +1477,7 @@ export default function JobStatus() {
               className="mx-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-primary/30 bg-black shadow-2xl shadow-primary/10"
             >
               <VideoPlayer jobId={job.id} videoId={job.videoId} />
-              <DownloadBar jobId={job.id} prompt={job.prompt} />
+              <DownloadBar jobId={job.id} prompt={job.prompt} card={!!(job.manifest as { holidayCard?: unknown } | null | undefined)?.holidayCard} />
 
             </motion.div>
           )}
@@ -1635,29 +1635,39 @@ function StatusBadge({ status, autoRetrying }: { status: string; autoRetrying: b
   );
 }
 
-function DownloadBar({ jobId, prompt }: { jobId: string; prompt?: string | null }) {
-  const [status, setStatus] = useState<"idle" | "downloading" | "error">("idle");
+function DownloadBar({ jobId, prompt, card = false }: { jobId: string; prompt?: string | null; card?: boolean }) {
+  const [status, setStatus] = useState<"idle" | "small" | "full" | "error">("idle");
+  // Video cards made in HD come with a 720p copy that is easier to email.
+  const [hasSmall, setHasSmall] = useState(false);
+  useEffect(() => {
+    if (!card) return;
+    let live = true;
+    fetch(`/api/jobs/${jobId}/video-url`).then((r) => (r.ok ? r.json() : null))
+      .then((d: { smallUrl?: string } | null) => { if (live) setHasSmall(!!d?.smallUrl); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [card, jobId]);
 
-  async function handleDownload() {
-    if (status === "downloading") return;
-    setStatus("downloading");
+  async function handleDownload(size: "small" | "full") {
+    if (status === "small" || status === "full") return;
+    setStatus(size);
     try {
       const r = await fetch(`/api/jobs/${jobId}/video-url`);
       if (!r.ok) throw new Error("url");
-      const { url } = await r.json() as { url: string };
+      const { url, smallUrl } = await r.json() as { url: string; smallUrl?: string };
       // Fetch video blob directly from GCS — CORS is open (access-control-allow-origin: *)
-      const vr = await fetch(url);
+      const vr = await fetch(size === "small" && smallUrl ? smallUrl : url);
       if (!vr.ok) throw new Error("fetch");
       const blob = await vr.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = `beatvision-${jobId}.mp4`;
+      a.download = size === "small" && smallUrl ? `aibeatsync-card-${jobId}-720p.mp4` : card ? `aibeatsync-card-${jobId}${hasSmall ? "-hd" : ""}.mp4` : `beatvision-${jobId}.mp4`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-      trackEvent("export_downloaded", { export_type: "video" });
+      trackEvent("export_downloaded", { export_type: "video", ...(card ? { size } : {}) });
       setStatus("idle");
     } catch {
       setStatus("error");
@@ -1665,27 +1675,37 @@ function DownloadBar({ jobId, prompt }: { jobId: string; prompt?: string | null 
     }
   }
 
+  const busy = status === "small" || status === "full";
+  const label = (size: "small" | "full", text: string) =>
+    status === size ? <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Downloading…</> : <><Download className="mr-1.5 h-4 w-4" /> {text}</>;
+
   return (
     <div className="p-4 bg-card flex justify-between items-center border-t border-border gap-3 flex-wrap">
       <div>
-        <p className="font-medium text-sm">Your beat-synced video is ready</p>
+        <p className="font-medium text-sm">{card ? "Your video card is ready" : "Your beat-synced video is ready"}</p>
         <p className="text-xs text-muted-foreground mt-0.5">{prompt?.slice(0, 80)}</p>
+        {hasSmall && (
+          <p className="text-xs text-muted-foreground mt-1 max-w-sm" data-testid="text-card-sizes">
+            Two sizes: 720p is best for email and sharing. HD 1080p is sharper but several times bigger, so it may be too large to email. Texting? Share the link instead.
+          </p>
+        )}
+        {status === "error" && <p className="mt-1 text-xs text-destructive"><AlertCircle className="mr-1 inline h-3 w-3" />Download failed. Try again.</p>}
       </div>
-      <div className="flex gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleDownload}
-          disabled={status === "downloading"}
-        >
-          {status === "downloading" ? (
-            <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Downloading…</>
-          ) : status === "error" ? (
-            <><AlertCircle className="mr-1.5 h-4 w-4 text-destructive" /> Failed — retry</>
-          ) : (
-            <><Download className="mr-1.5 h-4 w-4" /> Download</>
-          )}
-        </Button>
+      <div className="flex flex-wrap gap-2">
+        {hasSmall ? (
+          <>
+            <Button size="sm" onClick={() => void handleDownload("small")} disabled={busy} data-testid="button-download-720p">
+              {label("small", "Download 720p (email)")}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => void handleDownload("full")} disabled={busy} data-testid="button-download-hd">
+              {label("full", "Download HD 1080p")}
+            </Button>
+          </>
+        ) : (
+          <Button variant="outline" size="sm" onClick={() => void handleDownload("full")} disabled={busy}>
+            {label("full", "Download")}
+          </Button>
+        )}
         <Link href="/gallery">
           <Button className="bg-gradient-electric text-white shadow-glow" size="sm">
             View Gallery

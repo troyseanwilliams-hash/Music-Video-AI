@@ -1377,7 +1377,9 @@ router.get("/jobs/:id/video-url", async (req, res) => {
 
   const storageService = new ObjectStorageService();
   const url = await storageService.getVideoSignedUrl(job.videoId);
-  res.json({ url });
+  // Video cards made in HD also carry a 720p copy for email.
+  const smallUrl = await storageService.getVideoSmallSignedUrl(job.videoId).catch(() => null);
+  res.json(smallUrl ? { url, smallUrl } : { url });
 });
 
 router.get("/jobs/:id/video-preview-url", async (req, res) => {

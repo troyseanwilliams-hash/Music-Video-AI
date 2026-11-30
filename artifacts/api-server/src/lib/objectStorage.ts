@@ -330,6 +330,23 @@ export class ObjectStorageService {
     return `/objects/videos/${videoId}.mp4`;
   }
 
+  /** Smaller 720p copy of a finished video card, easier to email. */
+  async uploadVideoSmallBuffer(buffer: Buffer, videoId: string): Promise<string> {
+    const privateObjectDir = this.getPrivateObjectDir();
+    const objectEntityPath = `${privateObjectDir}/video-small/${videoId}.mp4`;
+    const { bucketName, objectName } = parseObjectPath(objectEntityPath);
+    const file = objectStorageClient.bucket(bucketName).file(objectName);
+    await writeBufferAbortable(file, buffer, { metadata: { contentType: "video/mp4" }, resumable: buffer.length > 5 * 1024 * 1024 });
+    return `/objects/video-small/${videoId}.mp4`;
+  }
+
+  /** Signed URL for the 720p copy, or null when this video has none. */
+  async getVideoSmallSignedUrl(videoId: string, ttlSec: number = 3600): Promise<string | null> {
+    const objectPath = `/objects/video-small/${videoId}.mp4`;
+    if (!(await this.objectExists(objectPath))) return null;
+    return this.getObjectEntitySignedUrl(objectPath, ttlSec);
+  }
+
   async uploadVideoPreviewBuffer(buffer: Buffer, videoId: string): Promise<string> {
     const privateObjectDir = this.getPrivateObjectDir();
     const objectEntityPath = `${privateObjectDir}/video-previews/${videoId}.mp4`;
