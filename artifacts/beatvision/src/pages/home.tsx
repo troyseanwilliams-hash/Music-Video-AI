@@ -285,11 +285,10 @@ export default function Home() {
                 <Button className="rounded-full bg-white text-black hover:bg-white/90">Try presenter layouts <ArrowRight className="ml-1 h-4 w-4" /></Button>
               </Link>
             </div>
-            {/* Illustration of the corner-circle layout (no stock imagery). */}
-            <div className="relative aspect-video w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-primary/30 via-accent/20 to-black" aria-hidden="true">
-              <div className="absolute inset-6 rounded-xl border border-white/10 bg-black/30" />
-              <div className="absolute bottom-4 left-6 right-24 h-6 rounded-md bg-black/60" />
-              <div className="absolute bottom-4 right-4 h-24 w-24 rounded-full border-2 border-white/80 bg-gradient-to-br from-white/30 to-white/5" />
+            {/* Corner-circle layout example, built from our own sample clips (10s, 960x540, ~1.4 MB). */}
+            <div className="relative aspect-video w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-black" data-testid="presenter-demo">
+              <video src="/presenter-demo.mp4" poster="/presenter-demo.jpg" muted loop playsInline autoPlay preload="metadata"
+                aria-label="Example: a presenter in a corner circle over a concert video" className="h-full w-full object-cover" />
             </div>
           </div>
         </section>
