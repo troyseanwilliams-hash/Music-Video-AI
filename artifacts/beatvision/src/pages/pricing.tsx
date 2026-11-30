@@ -87,18 +87,11 @@ function getTopupIntentIdentifiers(
     .filter((value): value is string => value !== null);
 }
 
-// Monthly included instrumentals per tier (unchanged entitlement).
-const INCLUDED_INSTRUMENTALS: Record<string, number> = {
-  starter: 25,
-  pro: 100,
-  studio: 300,
-};
-
-// Identical on every plan: plans differ only in credits (and included instrumentals).
+// Identical on every plan: plans differ only in credits.
 const PLAN_FEATURES = [
   "All video, image, music and narration tools",
   "38 narration voices, with subtitles timed to the voice",
-  "Watermark-free exports up to 4K",
+  "Watermark-free HD exports (AI video up to 4K)",
   "Your own watermark and brand kit",
   "Unlimited Creator Studio exports and tag-free video cards",
   "Cancel or change plans anytime",
@@ -572,7 +565,6 @@ export default function Pricing() {
           const isSelectedIntent =
             selectedPlan === normalizeAuthPlan(plan.name) &&
             interval === price.interval;
-          const includedInstrumentals = INCLUDED_INSTRUMENTALS[plan.name.toLowerCase()];
 
           return (
             <Card
@@ -642,12 +634,6 @@ export default function Pricing() {
                     <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
                     <span>Everything included</span>
                   </li>
-                  {includedInstrumentals !== undefined && (
-                    <li className="flex items-start gap-2" data-testid={`text-instrumentals-${plan.name.toLowerCase()}`}>
-                      <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                      <span>{includedInstrumentals} AI instrumentals each month, on top of your credits</span>
-                    </li>
-                  )}
                   {PLAN_FEATURES.map((feature) => (
                     <li key={feature} className="flex items-start gap-2 text-muted-foreground">
                       <Check className="h-4 w-4 text-primary/70 mt-0.5 shrink-0" />
@@ -811,7 +797,7 @@ export default function Pricing() {
               body: [
                 `AI image generation: ${GENERATED_IMAGE_CREDITS_PER_VISUAL} credits per generated image, limited only by your credit balance.`,
                 "Credit-based beat-synced AI music videos and narrative, story-led videos for long-form YouTube content.",
-                "AI Music: each plan includes a monthly number of instrumentals (shown on each plan). Additional instrumentals and vocal songs use credits.",
+                "AI Music: instrumentals and vocal songs use credits.",
                 "AI Narration: 11 credits per started 1,000 script characters, 11-credit minimum. An AI-generated music bed is included.",
                 "Use your own background music at no extra music-generation charge: choose music from AIBeatSync, upload audio, import a Suno song, or use voice only.",
                 "Generation costs vary by model, length and settings, so credit packs do not map to a fixed number of clips.",
@@ -823,7 +809,7 @@ export default function Pricing() {
               body: [
                 "Unlimited clean Creator Studio exports during your trial and while subscribed. Expired non-paid accounts get 10 free exports per calendar month, then 15 credits each.",
                 "Trial karaoke lyric-burn exports cost credits; Auto-sync aligns cost credits per run.",
-                "Every plan includes every feature: TikTok/Shorts teaser cuts, Spotify Canvas exports, and watermark-free downloads in 1080p or 4K (4K uses more credits).",
+                "Every plan includes every feature: TikTok/Shorts teaser cuts, Spotify Canvas exports, and watermark-free 1080p HD downloads. AI video on the Generate page can render in 4K (uses more credits).",
                 "Your own watermark and brand kit (logo or channel name, card colours, default narrator voice) come with every paid plan and with credit packs. They are not part of the free trial.",
                 "Auto subtitles timed to your AI narration come with every plan.",
               ],
@@ -849,7 +835,7 @@ export default function Pricing() {
               body: [
                 "Subscriptions renew automatically each month or year. Plan credits refresh with your billing cycle.",
                 "Yearly plans are billed once per year for the full annual credit amount shown.",
-                "Credit packs are one-time purchases. Top-up credits never expire, and holding purchased pack credits unlocks the full site without a subscription. The monthly included instrumentals come with subscriptions only.",
+                "Credit packs are one-time purchases. Top-up credits never expire, and holding purchased pack credits unlocks the full site without a subscription.",
                 "Cancel or change plans anytime from Manage Billing.",
               ],
             },

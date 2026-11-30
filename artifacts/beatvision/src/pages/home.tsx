@@ -274,10 +274,10 @@ export default function Home() {
               <span className="mb-3 inline-block rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary">New in Creator Studio</span>
               <h2 className="mb-3 text-3xl font-extrabold tracking-tight md:text-4xl">Put yourself on screen</h2>
               <p className="mb-5 text-white/65">
-                Make YouTube-style videos with a presenter and content side by side. Add your recording, pick a layout, and your clips, images and AI scenes play alongside you.
+                Make a video, open it in Creator Studio, and add your photo or camera recording as the presenter. Record your commentary, pick a layout, and your story plays alongside you.
               </p>
               <ul className="mb-6 space-y-2 text-sm text-white/75">
-                {["Corner circle or corner window", "Split screen for explainers and interviews", "Stacked layout for Shorts and Reels"].map((item) => (
+                {["Corner circle or corner window", "50/50 split screen for explainers and interviews", "Stacked layout for Shorts and Reels"].map((item) => (
                   <li key={item} className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" />{item}</li>
                 ))}
               </ul>
@@ -285,10 +285,17 @@ export default function Home() {
                 <Button className="rounded-full bg-white text-black hover:bg-white/90">Try presenter layouts <ArrowRight className="ml-1 h-4 w-4" /></Button>
               </Link>
             </div>
-            {/* Corner-circle layout example, built from our own sample clips (10s, 960x540, ~1.4 MB). */}
-            <div className="relative aspect-video w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-black" data-testid="presenter-demo">
-              <video src="/presenter-demo.mp4" poster="/presenter-demo.jpg" muted loop playsInline autoPlay preload="metadata"
-                aria-label="Example: a presenter in a corner circle over a concert video" className="h-full w-full object-cover" />
+            {/* Frames from a real Creator Studio export: AI news scenes with a presenter image overlay. */}
+            <div className="grid w-full max-w-md gap-3" data-testid="presenter-demo">
+              {[
+                ["/presenter-circle.jpg", "Corner circle", "A presenter in a corner circle over AI traffic news footage"],
+                ["/presenter-split.jpg", "50/50 split", "A presenter on the left half, a news story on the right half"],
+              ].map(([src, label, alt]) => (
+                <figure key={src} className="relative overflow-hidden rounded-2xl border border-white/10 bg-black">
+                  <img src={src} alt={alt} loading="lazy" className="aspect-video w-full object-cover" />
+                  <figcaption className="absolute left-2 top-2 rounded-full bg-black/70 px-2.5 py-0.5 text-xs font-semibold text-white">{label}</figcaption>
+                </figure>
+              ))}
             </div>
           </div>
         </section>

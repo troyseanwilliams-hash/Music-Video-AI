@@ -435,7 +435,7 @@ router.get("/jobs/video-capabilities", async (req, res) => {
   res.json({
     tier,
     isAdmin,
-    can4k: isAdmin || canRender4k(tier),
+    can4k: isAdmin || canRender4k(tier) || userRecord?.subscriptionStatus === "active",
     kling4Available: kling4Available(),
     maxDurationSeconds: 600,
   });
@@ -716,7 +716,8 @@ router.post("/jobs", async (req, res) => {
     ? null : await getUserTier(userRecord ?? {});
 
   // 4K comes with every paid plan (admins always allowed).
-  if (!isAdmin && String(resolution ?? "").toLowerCase() === "4k" && !canRender4k(tier)) {
+  // Gift plans are active without a Stripe subscription (tier null): they get 4K too.
+  if (!isAdmin && String(resolution ?? "").toLowerCase() === "4k" && !canRender4k(tier) && userRecord?.subscriptionStatus !== "active") {
     res.status(403).json({
       error: "4K rendering comes with every plan. Subscribe to unlock 4K, or choose 1080p.",
       code: "TIER_REQUIRED_4K",

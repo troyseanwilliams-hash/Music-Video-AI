@@ -1,7 +1,8 @@
 import { metaPurchase } from "@/lib/metaPixel";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { Check, Copy, Gift, Loader2, PartyPopper } from "lucide-react";
+import { Check, Copy, Film, Gift, Image as ImageIcon, Loader2, Mic, Music, PartyPopper, Scissors, Sparkles } from "lucide-react";
+import { CANVAS_EXPORT_COST, GENERATED_IMAGE_CREDITS_PER_VISUAL, TEASER_PACK_COST } from "@/lib/creditPricing";
 import { useSEO } from "@/hooks/useSEO";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -15,6 +16,24 @@ import { Textarea } from "@/components/ui/textarea";
 interface GiftLength { months: 1 | 3 | 12; priceCents: number; credits: number }
 interface GiftOption { plan: "starter" | "pro"; name: string; monthlyCredits: number; lengths: GiftLength[] }
 interface PaidGift { code: string; planName: string; months: number; credits: number; recipientEmail: string | null; buyerEmail: string | null }
+
+// What a gift includes, and what the credits buy. Costs mirror the live pricing.
+const GIFT_INCLUDES = [
+  "Every credit for the whole gift, added the day they redeem it",
+  "Every feature on the site: all plans include everything",
+  "Watermark-free HD exports and their own watermark and brand kit",
+  "Video cards without the aibeatsync.com tag",
+  "Nothing renews and no card is needed. It simply ends when the gift is over.",
+] as const;
+
+const CREDIT_USES = [
+  { icon: Film, title: "AI music videos", text: "Turn a song into a beat-synced video, or a script into a story video for YouTube. Priced per second by model and quality (up to 4K), shown before you create." },
+  { icon: Music, title: "AI music", text: "Instrumentals and vocal songs for videos, podcasts or just for fun, about 5 to 10 credits a song." },
+  { icon: ImageIcon, title: "AI images", text: `${GENERATED_IMAGE_CREDITS_PER_VISUAL} credits per image: thumbnails, scenes, cover art and photos for cards.` },
+  { icon: Mic, title: "AI narration", text: "38 natural voices with subtitles timed to the voice, 11 credits per 1,000 characters." },
+  { icon: Sparkles, title: "Video cards", text: "Holiday, birthday and Valentine's cards from their photos, read aloud in a warm voice or their own." },
+  { icon: Scissors, title: "Creator Studio", text: `Edit with captions, presenter layouts and brand kit, with clean exports included. Extras like a TikTok/Shorts teaser pack (${TEASER_PACK_COST} credits) or a Spotify Canvas (${CANVAS_EXPORT_COST} credits) use credits.` },
+] as const;
 
 const money = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 const monthsLabel = (m: number) => (m === 1 ? "1 month" : `${m} months`);
@@ -229,6 +248,31 @@ export default function GiftPage() {
           )}
         </aside>
       </div>
+
+      <section className="mt-10 grid gap-6 md:grid-cols-[320px_1fr]" data-testid="gift-details">
+        <div className="rounded-2xl border border-primary/30 bg-primary/5 p-5">
+          <h2 className="text-lg font-bold">What they get</h2>
+          <ul className="mt-3 space-y-2 text-sm">
+            {GIFT_INCLUDES.map((item) => (
+              <li key={item} className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{item}</span></li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-muted-foreground">Pro gives more credits each month than Starter. Otherwise they are the same.</p>
+        </div>
+        <div className="rounded-2xl border border-border/60 p-5">
+          <h2 className="text-lg font-bold">What they can use credits for</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Credits work anywhere on AIBeatSync. Every tool shows the cost before anything is made.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            {CREDIT_USES.map(({ icon: Icon, title, text }) => (
+              <div key={title} className="flex gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10"><Icon className="h-4 w-4 text-primary" /></div>
+                <div><div className="text-sm font-semibold">{title}</div><p className="text-xs text-muted-foreground">{text}</p></div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-xs text-muted-foreground">See every price on the <Link href="/pricing" className="font-semibold text-primary underline">pricing page</Link>.</p>
+        </div>
+      </section>
     </div>
   );
 }
