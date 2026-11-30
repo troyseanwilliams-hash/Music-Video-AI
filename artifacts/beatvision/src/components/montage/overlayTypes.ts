@@ -35,6 +35,10 @@ export interface VideoOverlay {
   borderColor: string;
   /** contain (default) letterboxes the source; cover crops it to fill the box (presenter windows). */
   fit?: OverlayFit;
+  /** Cover framing: the point kept in view (0..1, centre 0.5) and zoom (1..3). */
+  focusX?: number;
+  focusY?: number;
+  zoom?: number;
   /** Presenter split layouts: while active, the main timeline is fitted inside this frame. */
   contentFrame?: ContentFrame;
 }
@@ -90,10 +94,12 @@ export type PresenterLayoutId = "pipCircle" | "pipBox" | "split" | "stacked" | "
 export const PRESENTER_LAYOUTS: { id: PresenterLayoutId; label: string; hint: string }[] = [
   { id: "pipCircle", label: "Corner circle", hint: "Content full screen, presenter in a circle bottom-right" },
   { id: "pipBox", label: "Corner window", hint: "Content full screen, presenter in a rounded box bottom-right" },
-  { id: "split", label: "Split screen", hint: "Presenter on the left half, content fitted on the right half" },
-  { id: "stacked", label: "Stacked (Shorts)", hint: "Content on top, presenter below; best for 9:16" },
+  { id: "split", label: "Split screen 50/50", hint: "Presenter panel on the left, story on the right, over a soft blurred backdrop. Resize the panel and use Framing to centre your face." },
+  { id: "stacked", label: "Stacked (Shorts)", hint: "Story on top, presenter below, over a soft blurred backdrop; best for 9:16" },
   { id: "fullPresenter", label: "Presenter full", hint: "Presenter fills the frame for talking-head moments" },
 ];
+
+const STACKED_INSET = { x: 0.05, y: 0.53, width: 0.9, height: 0.42, cornerRadius: 0.015, contentFrame: { x: 0.05, y: 0.05, width: 0.9, height: 0.42 } };
 
 type PresenterPatch = Pick<VideoOverlay, "x" | "y" | "width" | "height" | "layout" | "cornerRadius" | "borderWidth" | "fit" | "contentFrame">;
 
@@ -116,15 +122,24 @@ export function presenterLayout(id: PresenterLayoutId, orientation: Orientation)
       const height = width * aspect * (9 / 16); // 16:9 window in pixels
       return { ...base, width, height, x: 1 - width - margin, y: 1 - height - margin * aspect, cornerRadius: 0.02, borderWidth: 0.003 };
     }
+    // Split layouts inset both panels over a blurred backdrop of the story, so
+    // the presenter panel can be resized and moved; framing centres the face.
     case "split":
       return orientation === "portrait"
-        ? { ...base, x: 0, y: 0.5, width: 1, height: 0.5, cornerRadius: 0, contentFrame: { x: 0, y: 0, width: 1, height: 0.5 } }
-        : { ...base, x: 0, y: 0, width: 0.5, height: 1, cornerRadius: 0, contentFrame: { x: 0.5, y: 0, width: 0.5, height: 1 } };
+        ? { ...base, ...STACKED_INSET, borderWidth: 0.002 }
+        : { ...base, x: 0.04, y: 0.1, width: 0.44, height: 0.8, cornerRadius: 0.03, borderWidth: 0.003, contentFrame: { x: 0.52, y: 0.1, width: 0.44, height: 0.8 } };
     case "stacked":
-      return { ...base, x: 0, y: 0.5, width: 1, height: 0.5, cornerRadius: 0, contentFrame: { x: 0, y: 0, width: 1, height: 0.5 } };
+      return { ...base, ...STACKED_INSET, borderWidth: 0.002 };
     case "fullPresenter":
       return { ...base, x: 0, y: 0, width: 1, height: 1, cornerRadius: 0 };
   }
+}
+
+/** CSS for a cover-fit overlay's framing, matching the renderer's crop. */
+export function coverFramingStyle(o: Pick<VideoOverlay, "focusX" | "focusY" | "zoom">): { objectPosition: string; transform?: string; transformOrigin: string } {
+  const pos = `${(o.focusX ?? 0.5) * 100}% ${(o.focusY ?? 0.5) * 100}%`;
+  const zoom = o.zoom ?? 1;
+  return { objectPosition: pos, transformOrigin: pos, ...(zoom > 1 ? { transform: `scale(${zoom})` } : {}) };
 }
 
 /** CSS box for the main preview media: the full stage, or the active content frame. */
@@ -173,6 +188,9 @@ export function normalizeOverlay(raw: unknown): VideoOverlay | null {
     borderWidth: clamp(num(o.borderWidth, 0), 0, 0.02),
     borderColor: hex(o.borderColor, "#ffffff"),
     ...(o.fit === "cover" ? { fit: "cover" as const } : {}),
+    ...(typeof o.focusX === "number" && Number.isFinite(o.focusX) ? { focusX: clamp(o.focusX, 0, 1) } : {}),
+    ...(typeof o.focusY === "number" && Number.isFinite(o.focusY) ? { focusY: clamp(o.focusY, 0, 1) } : {}),
+    ...(typeof o.zoom === "number" && Number.isFinite(o.zoom) ? { zoom: clamp(o.zoom, 1, 3) } : {}),
     ...normalizeContentFrame(o.contentFrame),
     ...(isImage && normalizeCard(o.card) ? { card: normalizeCard(o.card)! } : {}),
   };

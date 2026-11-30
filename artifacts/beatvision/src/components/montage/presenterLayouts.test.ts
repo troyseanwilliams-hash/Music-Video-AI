@@ -43,12 +43,13 @@ describe("presenter layouts", () => {
 
   it("puts the presenter and content side by side in landscape split", () => {
     const p = presenterLayout("split", "landscape");
-    expect(p).toMatchObject({ x: 0, width: 0.5, contentFrame: { x: 0.5, width: 0.5 } });
+    expect(p).toMatchObject({ x: 0.04, width: 0.44, contentFrame: { x: 0.52, width: 0.44 } });
+    expect(p.x + p.width).toBeLessThanOrEqual(p.contentFrame!.x);
   });
 
   it("stacks content above the presenter", () => {
     const p = presenterLayout("stacked", "portrait");
-    expect(p).toMatchObject({ y: 0.5, height: 0.5, contentFrame: { y: 0, height: 0.5 } });
+    expect(p).toMatchObject({ y: 0.53, height: 0.42, contentFrame: { y: 0.05, height: 0.42 } });
   });
 });
 

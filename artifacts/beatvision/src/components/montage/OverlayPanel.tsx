@@ -425,6 +425,29 @@ export function OverlayPanel({
                   </>)}
                 </div>
 
+                {selO.fit === "cover" && selO.layout !== "commentary" && selO.layout !== "center16x9" && (
+                  <div className="space-y-2 rounded-md border border-border/60 p-2.5" data-testid="overlay-framing">
+                    <div className="flex items-center justify-between">
+                      <div className="text-[11px] font-medium text-muted-foreground">Framing: keep your face centred in the {selO.cornerRadius >= 0.45 ? "circle" : "window"}</div>
+                      <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={() => patchO(selO.id, { focusX: undefined, focusY: undefined, zoom: undefined })} data-testid="button-framing-reset">Reset</Button>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div>
+                        <div className="mb-1.5 text-[11px] text-muted-foreground">Left / right</div>
+                        <Slider min={0} max={1} step={0.01} value={[selO.focusX ?? 0.5]} onValueChange={([v]) => patchO(selO.id, { focusX: v ?? 0.5 })} aria-label="Framing left and right" data-testid="slider-framing-x" />
+                      </div>
+                      <div>
+                        <div className="mb-1.5 text-[11px] text-muted-foreground">Up / down</div>
+                        <Slider min={0} max={1} step={0.01} value={[selO.focusY ?? 0.5]} onValueChange={([v]) => patchO(selO.id, { focusY: v ?? 0.5 })} aria-label="Framing up and down" data-testid="slider-framing-y" />
+                      </div>
+                      <div>
+                        <div className="mb-1.5 text-[11px] text-muted-foreground">Zoom {(selO.zoom ?? 1).toFixed(1)}×</div>
+                        <Slider min={1} max={3} step={0.05} value={[selO.zoom ?? 1]} onValueChange={([v]) => patchO(selO.id, { zoom: v ?? 1 })} aria-label="Framing zoom" data-testid="slider-framing-zoom" />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div>
                     <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Corner rounding</div>

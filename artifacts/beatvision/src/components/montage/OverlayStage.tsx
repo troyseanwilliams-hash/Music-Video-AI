@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { clamp, containPosition, isActiveAt, isImageOverlay, storageUrl, type TextCard, type VideoOverlay } from "./overlayTypes";
+import { clamp, containPosition, coverFramingStyle, isActiveAt, isImageOverlay, storageUrl, type TextCard, type VideoOverlay } from "./overlayTypes";
 
 // Keeps a <video> element locked to the editor's timeline clock. The editor's
 // clock (progress * totalDuration) is the single source of truth: seek, pause
@@ -108,6 +108,7 @@ function OverlayBox({
   const radius = overlay.cornerRadius * stageH;
   // Matches the renderer: cover crops to fill (presenter windows), contain letterboxes.
   const fitClass = overlay.fit === "cover" && !isCommentary ? "object-cover" : "object-contain";
+  const framing = overlay.fit === "cover" && !isCommentary ? coverFramingStyle(overlay) : undefined;
   const border = overlay.borderWidth * stageH;
 
   return (
@@ -162,6 +163,7 @@ function OverlayBox({
             alt={overlay.name}
             draggable={false}
             className={`pointer-events-none absolute inset-0 h-full w-full ${fitClass}`}
+            style={framing}
             data-testid={`preview-overlay-image-${overlay.id}`}
           />
         ) : (
@@ -171,6 +173,7 @@ function OverlayBox({
             playsInline
             preload="metadata"
             className={`pointer-events-none absolute inset-0 h-full w-full ${fitClass}`}
+            style={framing}
           />
         )}
         {border > 0 && (

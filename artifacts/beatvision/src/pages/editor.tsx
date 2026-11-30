@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { BlurBackdrop } from "@/components/montage/BlurBackdrop";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useLocation, Link } from "wouter";
@@ -2036,8 +2037,9 @@ export default function Editor() {
         data-montage-guide="preview"
         className={`border-border relative mb-3 overflow-hidden rounded-lg border bg-black ${orientation === "portrait" ? "mx-auto aspect-[9/16] w-full max-w-[min(100%,calc(70dvh*9/16))]" : "aspect-video w-full"}`}
       >
-        {/* Presenter split layouts fit the main media inside a content frame,
-            matching the export (renderEditorLayers contentFrameFilter). */}
+        {/* Presenter split layouts fit the main media inside a content frame over
+            a soft blurred backdrop, matching the export (contentFrameGraph). */}
+        {activeContentFrame(overlays, progress * totalDuration) && <BlurBackdrop videoRef={videoRef} photoRef={photoRef} />}
         <div className="absolute" style={contentFrameStyle(activeContentFrame(overlays, progress * totalDuration))} data-testid="preview-content-frame">
         <img ref={transPrevRef} alt="" className="absolute inset-0 h-full w-full object-contain" style={{ display: "none", zIndex: 1 }} />
         <video

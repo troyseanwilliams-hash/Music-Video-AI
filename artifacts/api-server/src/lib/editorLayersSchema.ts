@@ -25,6 +25,10 @@ export const VideoOverlaySchema = z.object({
   borderWidth: z.number().finite().min(0).max(0.02).default(0),
   borderColor: color.default("#ffffff"),
   fit: z.enum(["contain", "cover"]).optional(),
+  /** Cover framing: which part of the source stays in view (0..1, centre 0.5) and how far to zoom in. */
+  focusX: unit.optional(),
+  focusY: unit.optional(),
+  zoom: z.number().finite().min(1).max(3).optional(),
   contentFrame: z.object({
     x: unit, y: unit,
     width: z.number().finite().positive().max(1),
