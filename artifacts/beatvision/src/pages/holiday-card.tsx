@@ -135,6 +135,8 @@ export default function HolidayCard() {
   const [customVoice, setCustomVoice] = useState(false);
   const [presetNames, setPresetNames] = useState(PRESET_VOICE_FALLBACK);
   const [presetLoading, setPresetLoading] = useState(false);
+  /** The ready-made line playing (or loading) from its own play button in the list. */
+  const [linePlaying, setLinePlaying] = useState<{ id: number; loading: boolean } | null>(null);
   const presetCache = useRef(new Map<string, Promise<PresetTake>>());
 
   // Cards made without a plan or credit pack show "aibeatsync.com" on the final card.
@@ -204,7 +206,29 @@ export default function HolidayCard() {
     return take;
   }
 
+  /** Plays a ready-made line exactly as it's stored, without picking it. */
+  async function toggleLinePreview(line: GreetingLine) {
+    previewRef.current?.pause();
+    setPreviewing(false);
+    if (linePlaying?.id === line.id) return setLinePlaying(null);
+    setLinePlaying({ id: line.id, loading: true });
+    try {
+      const take = await presetTake(line.id, presetKey);
+      const audio = new Audio(storageUrl(take.objectPath));
+      previewRef.current = audio;
+      audio.onended = () => setLinePlaying((p) => (p?.id === line.id ? null : p));
+      audio.onpause = audio.onended;
+      setLinePlaying((p) => (p?.id === line.id ? { id: line.id, loading: false } : p));
+      await audio.play().catch(() => setLinePlaying(null));
+      trackEvent("holiday_card_preset_previewed", { line: line.id, voice: presetKey, theme });
+    } catch (err) {
+      setLinePlaying(null);
+      toast({ title: "Couldn't play it", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
+    }
+  }
+
   async function togglePresetPreview() {
+    setLinePlaying(null);
     previewRef.current?.pause();
     if (previewing) return setPreviewing(false);
     if (!pickedLine) return;
@@ -614,16 +638,36 @@ export default function HolidayCard() {
                     onClick={() => setGreetingGroup(g.id)} data-testid={`button-greeting-group-${g.id}`}>{g.label}</Button>
                 ))}
               </div>
+              {voiceMode === "ai" && (
+                <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Recorded voice">
+                  <span className="text-[11px] text-muted-foreground">Recorded voice</span>
+                  {presetNames[greetingGroup].map((v) => (
+                    <Button key={v.key} type="button" size="sm" role="radio" aria-checked={presetKey === v.key} variant={presetKey === v.key ? "default" : "outline"} className="h-7 px-2 text-xs"
+                      onClick={() => { previewRef.current?.pause(); setPreviewing(false); setLinePlaying(null); setPresetKey(v.key); }}
+                      data-testid={`button-list-voice-${v.key}`}>{v.name} ({v.key})</Button>
+                  ))}
+                </div>
+              )}
               <div className="max-h-48 space-y-1 overflow-y-auto pr-1">
                 {greetingLinesFor(theme, greetingGroup).map((l) => (
-                  <button key={l.id} type="button" onClick={() => pickLine(l)}
-                    className={`block w-full rounded px-2 py-1.5 text-left text-xs leading-snug hover:bg-muted ${pickedLine?.id === l.id && message === generatedMessage.current ? "bg-primary/15 ring-1 ring-primary/50" : ""}`}
-                    data-testid={`button-greeting-line-${l.id}`}>
-                    {l.text}{!lineHasGreeting(l, theme) && <> <span className="font-semibold text-primary">{spokenGreeting(theme)}</span></>}
-                  </button>
+                  <div key={l.id} className={`flex items-start gap-1 rounded hover:bg-muted ${pickedLine?.id === l.id && message === generatedMessage.current ? "bg-primary/15 ring-1 ring-primary/50" : ""}`}>
+                    {voiceMode === "ai" && (
+                      <button type="button" onClick={() => void toggleLinePreview(l)}
+                        aria-label={linePlaying?.id === l.id ? "Stop" : `Hear this message (${presetNames[l.group].find((v) => v.key === presetKey)?.name ?? "voice"})`}
+                        className="mt-1 shrink-0 rounded-full border border-border/60 p-1 text-primary hover:border-primary"
+                        data-testid={`button-greeting-play-${l.id}`}>
+                        {linePlaying?.id === l.id ? (linePlaying.loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Pause className="h-3 w-3" />) : <Play className="h-3 w-3" />}
+                      </button>
+                    )}
+                    <button type="button" onClick={() => pickLine(l)}
+                      className="block w-full px-2 py-1.5 text-left text-xs leading-snug"
+                      data-testid={`button-greeting-line-${l.id}`}>
+                      {l.text}{!lineHasGreeting(l, theme) && <> <span className="font-semibold text-primary">{spokenGreeting(theme)}</span></>}
+                    </button>
+                  </div>
                 ))}
               </div>
-              <p className="text-[11px] text-muted-foreground">{recordMode ? <>Pick one to read, or write your own below. Ending with &ldquo;{spokenGreeting(theme)}&rdquo; is a nice touch.</> : <>The voice ends with &ldquo;{spokenGreeting(theme)}&rdquo; unless the line already says it. You can edit it below.</>}</p>
+              <p className="text-[11px] text-muted-foreground">{recordMode ? <>Pick one to read, or write your own below. Ending with &ldquo;{spokenGreeting(theme)}&rdquo; is a nice touch.</> : <>Press &#9654; to hear a message exactly as it&rsquo;s recorded. The voice ends with &ldquo;{spokenGreeting(theme)}&rdquo; unless the line already says it. You can edit it below.</>}</p>
             </div>
             <label className="block text-xs">{recordMode ? "What you\u2019ll say" : "Message to read aloud"}
               <Textarea value={message} rows={4} maxLength={HOLIDAY_MESSAGE_MAX}
