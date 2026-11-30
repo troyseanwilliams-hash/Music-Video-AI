@@ -56,7 +56,7 @@ describe.skipIf(process.env.MFA_INTEGRATION_TESTS !== "1" || process.env.NODE_EN
     if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
   });
   it("creates an unconfirmed account and grant without creating a session", async () => {
-    const response = await request("/auth/register", { name: "Confirmation Fixture", email, password, referralCode: "FIXTURE" });
+    const response = await request("/auth/register", { name: "Confirmation Fixture", email, password, referralCode: "FIXTURE", elapsedMs: 5000 });
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ requiresEmailVerification: true, emailSent: true });
     expect(response.cookie).toBeNull();

@@ -1,5 +1,6 @@
 import { metaCompleteRegistration } from "@/lib/metaPixel";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { TurnstileBox } from "@/components/TurnstileBox";
 import { Link, useLocation } from "wouter";
 import { isAuthTransportError, useAuth } from "@/hooks/useAuth";
 import { useSEO } from "@/hooks/useSEO";
@@ -49,6 +50,21 @@ export default function Register() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [emailSent, setEmailSent] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Bot checks: when the form opened, a hidden field people never fill, and
+  // Cloudflare's check when the site has its keys.
+  const openedAt = useRef(Date.now());
+  const [website, setWebsite] = useState("");
+  const [turnstileKey, setTurnstileKey] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/auth/signup-config", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (live && typeof d?.turnstileSiteKey === "string" && d.turnstileSiteKey) setTurnstileKey(d.turnstileSiteKey); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
 
   const passwordStrong = password.length >= 8;
 
@@ -96,11 +112,19 @@ export default function Register() {
       validationFailure("password_too_short", "Password must be at least 8 characters.");
       return;
     }
+    if (turnstileKey && !turnstileToken) {
+      setError("Please wait a moment for the quick check above the button to finish, then try again.");
+      return;
+    }
 
     setIsSubmitting(true);
     trackEvent("signup_started", { has_referral: Boolean(referralCode) });
     try {
-      const result = await register(name.trim(), email.trim(), password, referralCode ?? undefined);
+      const result = await register(name.trim(), email.trim(), password, referralCode ?? undefined, {
+        website,
+        elapsedMs: Date.now() - openedAt.current,
+        ...(turnstileToken ? { turnstileToken } : {}),
+      });
       // Account creation is tracked authoritatively by the server. Keep the
       // selected plan as an explicit next step; never start checkout here.
       setIsSuccess(true);
@@ -118,6 +142,8 @@ export default function Register() {
         // a second client-side failure event for the same response.
         setError(err instanceof Error ? err.message : "Registration failed");
       }
+      // A Turnstile token works once: get a fresh one for the next try.
+      if (turnstileKey) setTurnstileReset((n) => n + 1);
     } finally {
       setIsSubmitting(false);
     }
@@ -170,6 +196,10 @@ export default function Register() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4" aria-busy={isSubmitting}>
+          <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
+            <label htmlFor="abs-hp-x7">Leave this empty</label>
+            <input id="abs-hp-x7" name="abs-hp-x7" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+          </div>
           <div className="space-y-2">
             <Label htmlFor="name">Full name</Label>
             <Input
@@ -264,6 +294,8 @@ export default function Register() {
               {error}
             </p>
           )}
+
+          {turnstileKey && <TurnstileBox siteKey={turnstileKey} onToken={setTurnstileToken} resetKey={turnstileReset} />}
 
           <Button
             type="submit"

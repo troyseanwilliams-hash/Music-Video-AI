@@ -82,7 +82,7 @@ function registrationHandler() {
 
 function request(body: Record<string, unknown> = {}) {
   return {
-    body,
+    body: { elapsedMs: 5000, ...body },
     headers: { "x-analytics-anon-id": "visitor-123" },
     get(name: string) {
       return this.headers[name.toLowerCase() as keyof typeof this.headers];

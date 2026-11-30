@@ -7,6 +7,7 @@ import { allowAuthAttempt, authOriginGuard, verifySecondFactor } from "../lib/tw
 import { newEmailCode, sendEmailConfirmation } from "../lib/emailConfirmation.js";
 import { eq, sql } from "drizzle-orm";
 import { isDisposableEmail } from "../lib/emailPolicy.js";
+import { checkSignup, turnstileSiteKey } from "../lib/signupGuard.js";
 import { hasDeletedEmail, recordDeletedEmail } from "../lib/deletedEmails.js";
 import { maxAccountsPerIp as getMaxAccountsPerIp, signupIpWindowDays, signupIpWindowStart } from "../lib/signupLimits.js";
 
@@ -91,6 +92,11 @@ router.get("/auth/user", async (req: Request, res: Response) => {
   res.json(GetCurrentAuthUserResponse.parse({ user: buildUserPayload(user) }));
 });
 
+// Public: tells the sign-up form whether to show the Cloudflare check.
+router.get("/auth/signup-config", (_req: Request, res: Response) => {
+  res.json({ turnstileSiteKey: turnstileSiteKey() });
+});
+
 router.post("/auth/register", async (req: Request, res: Response) => {
   const anonId = getSignupAnonId(req);
   const parsed = RegisterUserBody.safeParse(req.body);
@@ -102,6 +108,23 @@ router.post("/auth/register", async (req: Request, res: Response) => {
 
   const { email, password, name, referralCode } = parsed.data;
   const normalizedEmail = email.toLowerCase().trim();
+
+  // Bot checks: hidden field, time on the form, machine-made names and,
+  // when its keys are set, Cloudflare Turnstile.
+  const extra = (req.body ?? {}) as Record<string, unknown>;
+  const guard = await checkSignup({
+    name,
+    website: extra.website,
+    elapsedMs: extra.elapsedMs,
+    turnstileToken: extra.turnstileToken,
+    ip: req.ip,
+  });
+  if (!guard.ok) {
+    req.log.warn({ reason: guard.reason, signupIp: req.ip }, "Registration blocked by bot check");
+    await recordSignupFailure(req, "validation", anonId);
+    res.status(400).json({ error: guard.message, code: "SIGNUP_CHECK_FAILED" });
+    return;
+  }
 
   if (isDisposableEmail(normalizedEmail)) {
     await recordSignupFailure(req, "validation", anonId);

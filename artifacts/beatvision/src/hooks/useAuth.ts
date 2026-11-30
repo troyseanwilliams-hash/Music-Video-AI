@@ -86,7 +86,7 @@ export function useAuth() {
   );
 
   const register = useCallback(
-    async (name: string, email: string, password: string, referralCode?: string): Promise<{ emailSent: boolean }> => {
+    async (name: string, email: string, password: string, referralCode?: string, botCheck?: { website: string; elapsedMs: number; turnstileToken?: string }): Promise<{ emailSent: boolean }> => {
       const anonId = getSignupAnalyticsAnonId();
       let res: Response;
       try {
@@ -97,7 +97,7 @@ export function useAuth() {
             ...buildSignupAttributionHeaders(anonId),
           },
           credentials: "include",
-          body: JSON.stringify({ name, email, password, ...(referralCode ? { referralCode } : {}) }),
+          body: JSON.stringify({ name, email, password, ...(referralCode ? { referralCode } : {}), ...(botCheck ?? {}) }),
         });
       } catch {
         // HTTP errors are surfaced below for the server's authoritative
