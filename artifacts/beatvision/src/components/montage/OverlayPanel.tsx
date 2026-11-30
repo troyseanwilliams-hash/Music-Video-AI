@@ -10,10 +10,10 @@ import {
 } from "@/components/ui/dialog";
 import {
   ArrowDown, ArrowUp, ChevronDown, Film, ImagePlus, Image as ImageIcon, Layers, Loader2, PanelRight, PanelLeft, RectangleVertical,
-  Trash2, Type, Upload, Clock,
+  Trash2, Type, Upload, Clock, Check,
 } from "lucide-react";
 import {
-  clamp, IMAGE_OVERLAY_TYPES, isImageOverlay, LAYOUT_PRESETS, PRESENTER_LAYOUTS, presenterLayout, type Orientation, OVERLAY_BORDER_PRESETS, type LayerIssue, MAX_OVERLAYS, MAX_TEXT_CARDS, MAX_TEXT_LENGTH, MAX_TIMELINE_SEC, overlayId,
+  activePresenterLayouts, clamp, IMAGE_OVERLAY_TYPES, isImageOverlay, LAYOUT_PRESETS, PRESENTER_LAYOUTS, presenterLayout, type Orientation, OVERLAY_BORDER_PRESETS, type LayerIssue, MAX_OVERLAYS, MAX_TEXT_CARDS, MAX_TEXT_LENGTH, MAX_TIMELINE_SEC, overlayId,
   type TextCard, type VideoOverlay,
 } from "./overlayTypes";
 
@@ -330,18 +330,23 @@ export function OverlayPanel({
                 <div data-testid="presenter-layouts">
                   <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">Presenter layouts</div>
                   <div className="flex flex-wrap gap-2">
-                    {PRESENTER_LAYOUTS.map((preset) => (
-                      <Button
-                        key={preset.id}
-                        size="sm"
-                        variant="outline"
-                        title={preset.hint}
-                        onClick={() => patchO(selO.id, presenterLayout(preset.id, orientation))}
-                        data-testid={`button-presenter-${preset.id}`}
-                      >
-                        {preset.label}
-                      </Button>
-                    ))}
+                    {PRESENTER_LAYOUTS.map((preset) => {
+                      const active = activePresenterLayouts(selO, orientation).includes(preset.id);
+                      return (
+                        <Button
+                          key={preset.id}
+                          size="sm"
+                          variant={active ? "default" : "outline"}
+                          aria-pressed={active}
+                          title={preset.hint}
+                          onClick={() => patchO(selO.id, presenterLayout(preset.id, orientation))}
+                          data-testid={`button-presenter-${preset.id}`}
+                        >
+                          {active && <Check className="mr-1 h-3.5 w-3.5" aria-hidden="true" />}
+                          {preset.label}
+                        </Button>
+                      );
+                    })}
                   </div>
                   <p className="mt-1.5 text-[11px] text-muted-foreground">
                     Use this overlay as the presenter. Split and Stacked fit your main video into the other part of the frame while this overlay is on screen.

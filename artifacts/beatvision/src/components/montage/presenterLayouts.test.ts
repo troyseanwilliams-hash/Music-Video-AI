@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   activeContentFrame,
+  activePresenterLayouts,
   contentFrameStyle,
   normalizeOverlay,
   PRESENTER_LAYOUTS,
@@ -78,5 +79,23 @@ describe("overlay normalization", () => {
     expect(activeContentFrame([o], 3)).toEqual(o.contentFrame);
     expect(contentFrameStyle(activeContentFrame([o], 3))).toEqual({ left: "50%", top: "0%", width: "50%", height: "100%" });
     expect(contentFrameStyle(null)).toEqual({ left: "0%", top: "0%", width: "100%", height: "100%" });
+  });
+});
+
+describe("activePresenterLayouts", () => {
+  const base = { id: "o", objectPath: "/objects/x.mp4", startSec: 0, durationSec: 5 } as unknown as VideoOverlay;
+  it("recognises each layout right after it is picked", () => {
+    for (const orientation of ["landscape", "portrait"] as const) {
+      for (const { id } of PRESENTER_LAYOUTS) {
+        expect(activePresenterLayouts({ ...base, ...presenterLayout(id, orientation) }, orientation)).toContain(id);
+      }
+    }
+  });
+  it("keeps the split selected after the panel is resized", () => {
+    const split = { ...base, ...presenterLayout("split", "landscape") };
+    expect(activePresenterLayouts({ ...split, width: 0.36, x: 0.08 }, "landscape")).toEqual(["split"]);
+  });
+  it("selects nothing for classic reaction overlays", () => {
+    expect(activePresenterLayouts({ ...base, layout: "reaction", fit: undefined, x: 0.64, y: 0.05, width: 0.33, height: 0.5, cornerRadius: 0 }, "landscape")).toEqual([]);
   });
 });

@@ -135,6 +135,24 @@ export function presenterLayout(id: PresenterLayoutId, orientation: Orientation)
   }
 }
 
+/**
+ * Which presenter layout an overlay is using, worked out from its shape so it
+ * still reads as selected after the panel is resized or reframed. In 9:16 the
+ * split and stacked layouts are the same, so both count.
+ */
+export function activePresenterLayouts(
+  o: Pick<VideoOverlay, "layout" | "fit" | "x" | "y" | "width" | "height" | "cornerRadius" | "contentFrame">,
+  orientation: Orientation,
+): PresenterLayoutId[] {
+  if (o.layout !== "custom" || o.fit !== "cover") return [];
+  if (o.contentFrame) {
+    if (orientation === "portrait") return ["split", "stacked"];
+    return o.y > 0.45 && o.width > 0.7 ? ["stacked"] : ["split"];
+  }
+  if (o.width >= 0.99 && o.height >= 0.99) return ["fullPresenter"];
+  return (o.cornerRadius ?? 0) >= 0.4 ? ["pipCircle"] : ["pipBox"];
+}
+
 /** CSS for a cover-fit overlay's framing, matching the renderer's crop. */
 export function coverFramingStyle(o: Pick<VideoOverlay, "focusX" | "focusY" | "zoom">): { objectPosition: string; transform?: string; transformOrigin: string } {
   const pos = `${(o.focusX ?? 0.5) * 100}% ${(o.focusY ?? 0.5) * 100}%`;
