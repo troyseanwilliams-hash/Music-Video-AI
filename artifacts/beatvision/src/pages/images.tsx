@@ -9,13 +9,14 @@ import { isImagePackPlanValid, updateImagePackScenePrompt, MAX_IMAGE_PACK_SCENE_
 import { MAX_CREATIVE_PROMPT_LENGTH } from "@/lib/scenePromptScript";
 import { GENERATED_IMAGE_CREDITS_PER_VISUAL } from "@/lib/creditPricing";
 import { AMELIA_EARHART_MONTAGE_EXAMPLE } from "@/lib/montageExamples";
+import { CHARACTER_EXAMPLE, IMAGE_EXAMPLES, type ImageExample } from "@/lib/imageExamples";
 import { trackEvent } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Loader2, ImageIcon } from "lucide-react";
+import { Loader2, ImageIcon, Wand2 } from "lucide-react";
 
 const STYLES = [
   ["realistic", "Realistic"], ["anime", "Anime"], ["cinematic", "Cinematic"],
@@ -151,6 +152,23 @@ export default function CreateImages() {
     });
   }
 
+  function applyCharacterExample() {
+    setPrompt(CHARACTER_EXAMPLE.script);
+    setStyle(CHARACTER_EXAMPLE.style as VideoStyle);
+    setRatio("9:16");
+    trackEvent("image_example_used", { style: "character" });
+    document.getElementById("image-reference")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function applyExample(example: ImageExample) {
+    setPrompt(example.prompt);
+    setStyle(example.style as VideoStyle);
+    setRatio("9:16");
+    setCount(1);
+    trackEvent("image_example_used", { style: example.style });
+    document.getElementById("image-prompt")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   if (authLoading) return <div className="flex justify-center py-20"><Loader2 className="animate-spin" /></div>;
   return (
     <div className="container mx-auto max-w-4xl px-4 py-8 sm:py-12">
@@ -168,6 +186,8 @@ export default function CreateImages() {
           <Button type="button" variant="outline" className="min-h-11 whitespace-normal h-auto text-left" onClick={() => { setPrompt(AMELIA_EARHART_MONTAGE_EXAMPLE); setCount(21); setStyle(VideoStyle.documentary); setRatio("16:9"); }}>
             Try Amelia Earhart example
           </Button>
+          <a href="#image-examples" className="ml-3 inline-flex min-h-11 items-center text-sm text-primary underline">See example images</a>
+          <a href="#character-consistency" className="ml-3 inline-flex min-h-11 items-center text-sm text-primary underline">Keep the same character</a>
         </div>
         <div className="grid gap-5 sm:grid-cols-3">
           <div className="space-y-2">
@@ -189,7 +209,7 @@ export default function CreateImages() {
           </div>
         </div>
         <div className="space-y-3">
-          <Label>Reference image (optional)</Label>
+          <Label id="image-reference" className="scroll-mt-24">Reference image (optional)</Label>
           <p className="text-xs text-muted-foreground">Keep your subject consistent across the pack. Upload one or reuse an image from your gallery.</p>
           <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadReference(file); e.target.value = ""; }} />
           <div className="flex flex-wrap gap-2">
@@ -218,6 +238,52 @@ export default function CreateImages() {
           {plan.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ImageIcon className="mr-2 h-4 w-4" />} Review Image Pack
         </Button>
       </div>
+      <section id="image-examples" className="mt-12 scroll-mt-24" data-testid="image-examples">
+        <h2 className="text-2xl font-bold">Examples</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Each image below was made on AIBeatSync from the prompt under it. Tap "Use this prompt" to start from one.</p>
+        <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3">
+          {IMAGE_EXAMPLES.map((example) => (
+            <figure key={example.style} className="flex flex-col overflow-hidden rounded-xl border border-border bg-card">
+              <img src={example.src} alt={example.prompt} loading="lazy" className="aspect-[9/16] w-full object-cover" />
+              <figcaption className="flex flex-1 flex-col gap-2 p-3">
+                <span className="w-fit rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary">{example.label}</span>
+                <p className="flex-1 text-xs leading-relaxed text-muted-foreground">{example.prompt}</p>
+                <Button type="button" size="sm" variant="outline" className="min-h-9 w-full" onClick={() => applyExample(example)} data-testid={`button-example-${example.style}`}>
+                  <Wand2 className="mr-1.5 h-3.5 w-3.5" /> Use this prompt
+                </Button>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+      <section id="character-consistency" className="mt-12 scroll-mt-24" data-testid="character-example">
+        <h2 className="text-2xl font-bold">Keep the same character across images</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Making a story, a music video or a series of posts? Three things keep your character looking like the same person in every image:</p>
+        <ol className="mt-4 space-y-2 text-sm">
+          <li><strong>1. Add a reference image.</strong> Upload a photo of your character, or choose one from your gallery, under "Reference image" above.</li>
+          <li><strong>2. Describe them the same way every time.</strong> Say who they are and what they wear, word for word in every scene, like "the young man with tousled dark hair, a beige T-shirt and a dark brown apron". Vague words like "the barista" let the face drift.</li>
+          <li><strong>3. Write a numbered script.</strong> One line per scene. Each line becomes one image, in order, so you can change the place and action while the character stays the same.</li>
+        </ol>
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <figure className="overflow-hidden rounded-xl border-2 border-primary/60 bg-card">
+            <img src={CHARACTER_EXAMPLE.reference} alt="Reference image: a young barista pouring latte art" loading="lazy" className="aspect-[9/16] w-full object-cover" />
+            <figcaption className="p-2 text-center text-xs font-semibold text-primary">Reference image</figcaption>
+          </figure>
+          {CHARACTER_EXAMPLE.results.map((src, i) => (
+            <figure key={src} className="overflow-hidden rounded-xl border border-border bg-card">
+              <img src={src} alt={CHARACTER_EXAMPLE.script.split("\n")[i]?.replace(/^\d+\.\s*/, "") ?? `Scene ${i + 1}`} loading="lazy" className="aspect-[9/16] w-full object-cover" />
+              <figcaption className="p-2 text-center text-xs text-muted-foreground">Scene {i + 1}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <div className="mt-4 rounded-xl border border-border bg-card p-4">
+          <p className="mb-2 text-xs font-medium text-muted-foreground">The script used (Realistic style, 9:16, with the reference image above)</p>
+          <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed">{CHARACTER_EXAMPLE.script}</pre>
+          <Button type="button" variant="outline" className="mt-3 min-h-11" onClick={applyCharacterExample} data-testid="button-example-character">
+            <Wand2 className="mr-1.5 h-4 w-4" /> Use this script, then add your own reference
+          </Button>
+        </div>
+      </section>
       <Dialog open={reviewOpen} onOpenChange={(open) => { if (!open) requestId.current++; setReviewOpen(open); }}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader><DialogTitle>Confirm Image Pack</DialogTitle><DialogDescription>Review and edit every scene before spending credits. Planning is free. Your images will appear in the gallery after the job completes.</DialogDescription></DialogHeader>
