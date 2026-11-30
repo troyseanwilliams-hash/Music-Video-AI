@@ -655,19 +655,53 @@ export function parseRequestedLengthSeconds(text: string): number | null {
   return Math.round(/^m/i.test(m[2]!) ? n * 60 : n);
 }
 
-export async function writeTimedScenes(input: {
+type TimedSegment = { startTime: number; duration: number; section?: string; energy?: string; sung?: string };
+type TimedScenesInput = {
   story: string;
-  segments: { startTime: number; duration: number; section?: string; energy?: string; sung?: string }[];
+  segments: TimedSegment[];
   hasReferenceImage?: boolean;
   style?: string;
   song?: { bpm?: number | null; mood?: string | null };
-}): Promise<{ scenes: TimedScene[]; source: string } | null> {
+};
+
+/** Scenes per writer call: long songs are written in batches that continue the story. */
+const TIMED_SCENE_BATCH = 10;
+
+export async function writeTimedScenes(input: TimedScenesInput): Promise<{ scenes: TimedScene[]; source: string } | null> {
   const count = input.segments.length;
   if (count < 1) return null;
+  if (count <= TIMED_SCENE_BATCH + 2) return writeTimedSceneBatch(input, 0, count, []);
+  // Full-length songs: write ~10 scenes at a time, each batch continuing from
+  // the scenes already written, so every segment gets its own real scene.
+  const batches = Math.ceil(count / TIMED_SCENE_BATCH);
+  const size = Math.ceil(count / batches);
+  const all: TimedScene[] = [];
+  let source = "";
+  for (let start = 0; start < count; start += size) {
+    const end = Math.min(count, start + size);
+    const part = await writeTimedSceneBatch(input, start, end, all);
+    if (!part) return null;
+    all.push(...part.scenes);
+    source = part.source;
+  }
+  if (new Set(all.map((sc) => sc.imagePrompt.toLowerCase())).size < Math.ceil(count * 0.8)) return null;
+  return { scenes: all, source };
+}
+
+async function writeTimedSceneBatch(
+  input: TimedScenesInput,
+  from: number,
+  to: number,
+  previous: TimedScene[],
+): Promise<{ scenes: TimedScene[]; source: string } | null> {
   const total = input.segments.reduce((sum, seg) => Math.max(sum, seg.startTime + seg.duration), 0);
-  const segmentList = input.segments
+  const totalCount = input.segments.length;
+  const segments = input.segments.slice(from, to);
+  const count = segments.length;
+  const partial = from > 0 || to < totalCount;
+  const segmentList = segments
     .map((seg, i) => [
-      `${i + 1}. ${clock(seg.startTime)}-${clock(seg.startTime + seg.duration)}`,
+      `${from + i + 1}. ${clock(seg.startTime)}-${clock(seg.startTime + seg.duration)}`,
       seg.section ? `song part: ${seg.section}` : null,
       seg.energy ? `${seg.energy} energy` : null,
       seg.sung ? `sung: "${seg.sung}"` : null,
@@ -684,6 +718,10 @@ export async function writeTimedScenes(input: {
       `Visual style: ${input.style || "cinematic"}.`,
       ...(songLine ? [songLine] : []),
       `Reference image will be attached: ${input.hasReferenceImage ? "yes" : "no"}.`,
+      ...(partial ? [
+        `The full video has ${totalCount} scenes. You are writing scenes ${from + 1}-${to} of ${totalCount} (${to <= totalCount / 3 ? "the beginning" : from >= (totalCount * 2) / 3 ? "the ending" : "the middle"} of the story). Keep the whole story arc in mind and pace this part to fit where it sits.`,
+        ...(previous.length ? [`Scenes already written (continue from here, keep characters consistent, do not repeat them):\n${previous.map((sc, i) => `${i + 1}. ${sc.title}`).join("\n")}\nLast scene: ${previous[previous.length - 1]!.imagePrompt}`] : []),
+      ] : []),
       `Write exactly ${count} scenes for these segments:\n${segmentList}`,
     ].join("\n\n"),
     Math.min(8000, 300 + count * 110),
@@ -693,11 +731,11 @@ export async function writeTimedScenes(input: {
   const parsed = out ? extractJson<{ scenes?: unknown }>(out.text) : null;
   const raw = Array.isArray(parsed?.scenes) ? parsed!.scenes : [];
   if (raw.length < count) return null;
-  const maxPrompt = Math.max(120, Math.min(420, Math.floor((MAX_SCENE_SCRIPT_LENGTH - count * 8) / count)));
+  const maxPrompt = Math.max(120, Math.min(420, Math.floor((MAX_SCENE_SCRIPT_LENGTH - totalCount * 8) / totalCount)));
   const scenes = raw.slice(0, count).map((item, i) => {
     const rec = item && typeof item === "object" ? item as Record<string, unknown> : {};
     const imagePrompt = compactSceneText(rec.imagePrompt, maxPrompt, "").replace(/\n/g, " ");
-    return { title: compactSceneText(rec.title, 60, `Scene ${i + 1}`), imagePrompt };
+    return { title: compactSceneText(rec.title, 60, `Scene ${from + i + 1}`), imagePrompt };
   });
   if (scenes.some((sc) => sc.imagePrompt.length < 20)) return null;
   // Reject output that just repeats one scene.
