@@ -631,6 +631,8 @@ Rules:
 - Every scene must show something new: a different moment, action, setting, angle or emotional beat. Never repeat or paraphrase the story idea as a scene.
 - Each imagePrompt is 25-45 words, concrete and visual: the subject and what they are doing, the setting, then lighting, mood and composition. It describes one moment and one location that can be animated for about 10 seconds.
 - Keep recurring characters consistent: give the main character the same short visible description in every scene they appear in (for example "a scruffy golden retriever with a red collar").
+- When segments list the song part and energy, pace the story to the music: build up through verses and quiet parts, put the biggest, most dramatic moments on high-energy parts such as the chorus or drop, and use calmer, more intimate scenes for low-energy parts, intros and outros.
+- When a segment lists what is sung, show imagery that reflects those words, literally or as a visual metaphor, while keeping the story continuous. Never write the lyrics on screen.
 - No dialogue, captions, on-screen text, camera brand names or provider names.
 - Keep it safe for standard image and video checks: no gore, nudity, weapons used on people or self-harm; show illness, sadness or danger with gentle, non-graphic imagery. Keep minors fully clothed, supervised and safe.
 - If a reference image will be attached, write "use the attached reference image for the character" in scenes where the main character appears, instead of describing their face, hair or clothing.
@@ -655,22 +657,32 @@ export function parseRequestedLengthSeconds(text: string): number | null {
 
 export async function writeTimedScenes(input: {
   story: string;
-  segments: { startTime: number; duration: number }[];
+  segments: { startTime: number; duration: number; section?: string; energy?: string; sung?: string }[];
   hasReferenceImage?: boolean;
   style?: string;
+  song?: { bpm?: number | null; mood?: string | null };
 }): Promise<{ scenes: TimedScene[]; source: string } | null> {
   const count = input.segments.length;
   if (count < 1) return null;
   const total = input.segments.reduce((sum, seg) => Math.max(sum, seg.startTime + seg.duration), 0);
   const segmentList = input.segments
-    .map((seg, i) => `${i + 1}. ${clock(seg.startTime)}-${clock(seg.startTime + seg.duration)}`)
+    .map((seg, i) => [
+      `${i + 1}. ${clock(seg.startTime)}-${clock(seg.startTime + seg.duration)}`,
+      seg.section ? `song part: ${seg.section}` : null,
+      seg.energy ? `${seg.energy} energy` : null,
+      seg.sung ? `sung: "${seg.sung}"` : null,
+    ].filter(Boolean).join(" · "))
     .join("\n");
+  const songLine = input.song && (input.song.bpm || input.song.mood)
+    ? `Music: ${[input.song.mood ? `${input.song.mood} mood` : null, input.song.bpm ? `${Math.round(input.song.bpm)} BPM` : null].filter(Boolean).join(", ")}.`
+    : null;
   const out = await callLLM(
     TIMED_SCENES_SYSTEM,
     [
       `Story idea:\n${input.story.trim()}`,
       `Total length: ${clock(total)} (${Math.round(total)} seconds).`,
       `Visual style: ${input.style || "cinematic"}.`,
+      ...(songLine ? [songLine] : []),
       `Reference image will be attached: ${input.hasReferenceImage ? "yes" : "no"}.`,
       `Write exactly ${count} scenes for these segments:\n${segmentList}`,
     ].join("\n\n"),

@@ -18,6 +18,8 @@ import { hasNumberedImagePackScript, planShots, shotPlanFingerprint } from "../l
 /** Longest video the scene writer plans without a music track (10 minutes). */
 const MAX_TIMED_VIDEO_SECONDS = 600;
 import { verifyAudioAnalysisReceipt } from "../lib/audioAnalysisReceipt.js";
+import { songSegmentNotes } from "../lib/songSegments.js";
+import { MAX_LYRICS_LENGTH } from "../lib/lyricLimits.js";
 import { db, creditsTable, lockActiveCredits, splitCreditDebit, activeWelcomeRefund } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { randomUUID } from "crypto";
@@ -164,6 +166,10 @@ const VideoSceneListBody = z.object({
   style: z.string().trim().max(40).optional(),
   audioObjectPath: z.string().startsWith("/objects/").optional(),
   audioAnalysis: z.record(z.unknown()).optional(),
+  /** Generate's chosen length ("full", "30", ...) so the scene count matches its plan. */
+  requestedDuration: z.string().trim().regex(/^(full|\d{1,4})$/).optional(),
+  /** Song lyrics (plain or timed LRC); scenes follow what is sung in each segment. */
+  lyrics: z.string().max(MAX_LYRICS_LENGTH).optional(),
 });
 
 router.post("/prompt/video-scenes", async (req: Request, res: Response) => {
@@ -208,7 +214,7 @@ router.post("/prompt/video-scenes", async (req: Request, res: Response) => {
     // e.g. "a 3 minute movie"), else the scene count.
     const askedSeconds = parsed.data.durationSeconds ?? parseRequestedLengthSeconds(story);
     const requestedDuration = verifiedAnalysis
-      ? "full"
+      ? parsed.data.requestedDuration ?? "full"
       : String(Math.min(MAX_TIMED_VIDEO_SECONDS, askedSeconds ?? sceneCount * 10));
     const planInput = {
       style: style || "cinematic",
@@ -220,10 +226,21 @@ router.post("/prompt/video-scenes", async (req: Request, res: Response) => {
       analysis: verifiedAnalysis as never,
     };
     const base = planShots({ prompt: story, ...planInput });
-    const segments = base.shots.map((shot) => ({
+    const timing = base.shots.map((shot) => ({
       startTime: shot.startTime,
       duration: Math.min(base.clipDurationSec, base.targetOutputDuration - shot.startTime),
     }));
+    // Song structure, intensity and sung lines for each segment, so the story's
+    // big moments land on the chorus/drop and scenes can follow the lyrics.
+    const notes = songSegmentNotes(timing, {
+      sections: (verifiedAnalysis as { sections?: unknown } | null)?.sections,
+      lyrics: parsed.data.lyrics,
+      songDuration: (verifiedAnalysis as { durationSeconds?: number } | null)?.durationSeconds ?? base.targetOutputDuration,
+    });
+    const segments = timing.map((seg, i) => ({ ...seg, ...notes.segments[i] }));
+    const song = verifiedAnalysis
+      ? { bpm: (verifiedAnalysis as { bpm?: number }).bpm, mood: (verifiedAnalysis as { mood?: string }).mood }
+      : undefined;
 
     // Write a distinct scene for every segment, then plan that numbered script
     // the same way Generate will, so timings and the fingerprint line up.
@@ -232,7 +249,7 @@ router.post("/prompt/video-scenes", async (req: Request, res: Response) => {
     let source = "generate-planner";
     const draft = hasNumberedImagePackScript(story)
       ? null
-      : await writeTimedScenes({ story, segments, hasReferenceImage, style });
+      : await writeTimedScenes({ story, segments, hasReferenceImage, style, song });
     if (draft) {
       const script = draft.scenes.map((sc, i) => `${i + 1}. ${sc.imagePrompt}`).join("\n");
       if (script.length <= MAX_SCENE_SCRIPT_LENGTH) {
@@ -260,6 +277,8 @@ router.post("/prompt/video-scenes", async (req: Request, res: Response) => {
       sceneCount: scenes.length,
       durationSeconds: plan.targetOutputDuration,
       exactToAudio: Boolean(verifiedAnalysis),
+      followsSongSections: notes.usedSections,
+      followsLyrics: notes.usedLyrics,
       plannerFingerprint: shotPlanFingerprint(plan),
       hasReferenceImage: Boolean(hasReferenceImage),
       source,

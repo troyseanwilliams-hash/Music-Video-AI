@@ -1441,6 +1441,81 @@ function GenerateWorkspace() {
     }
   };
 
+  // "Write my script": turn a short theme into one distinct scene per segment
+  // for the whole song, paced to its sections/energy and (optionally) lyrics.
+  const [scriptWriting, setScriptWriting] = useState<string | null>(null);
+  const [followLyrics, setFollowLyrics] = useState(false);
+  const heardLyricsRef = useRef<{ path: string; lrc: string } | null>(null);
+  const scriptAudioReady = sourceType === CreateJobRequestAudioSourceType.none || hasCurrentAudioAnalysis;
+  const writeSongScript = async () => {
+    if (scriptWriting || !prompt.trim()) return;
+    if (!scriptAudioReady) {
+      toast({ title: "Song still loading", description: "Wait for the song analysis to finish, then try again." });
+      return;
+    }
+    try {
+      let lyrics: string | undefined = lyricsText.trim() || undefined;
+      if (!lyrics && followLyrics && selectedAudioObjectPath) {
+        if (heardLyricsRef.current?.path === selectedAudioObjectPath) {
+          lyrics = heardLyricsRef.current.lrc;
+        } else {
+          setScriptWriting("Listening to the lyrics…");
+          const res = await fetch("/api/lyrics/align", {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ audioObjectPath: selectedAudioObjectPath, acceptCopyright: true }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data?.error || "Couldn't hear the lyrics in this song.");
+          if (typeof data?.lrc === "string" && data.lrc.trim()) {
+            const heard = data.lrc.slice(0, MAX_LYRICS_LENGTH) as string;
+            lyrics = heard;
+            heardLyricsRef.current = { path: selectedAudioObjectPath, lrc: heard };
+          }
+        }
+      }
+      setScriptWriting("Writing your script…");
+      const noAudio = sourceType === CreateJobRequestAudioSourceType.none;
+      const res = await fetch("/api/prompt/video-scenes", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          story: prompt.trim(),
+          style: selectedStyle,
+          hasReferenceImage: Boolean(refImageObjectPath),
+          ...(noAudio
+            ? { durationSeconds: Math.max(10, Math.round(silentFilmDurationSeconds)) }
+            : {
+                audioObjectPath: selectedAudioObjectPath,
+                audioAnalysis: analyzeAudio.data,
+                requestedDuration: String(effectiveRequestedDuration),
+              }),
+          ...(lyrics ? { lyrics } : {}),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || typeof data?.script !== "string") throw new Error(data?.error || "The script couldn't be written. Please try again.");
+      setPrompt(data.script);
+      setFieldErrors((fe) => ({ ...fe, prompt: undefined }));
+      trackEvent("song_script_written", { scenes: Number(data.sceneCount) || 0, lyrics: !!data.followsLyrics, sections: !!data.followsSongSections });
+      const mins = typeof data.durationSeconds === "number" ? `${Math.floor(data.durationSeconds / 60)}:${String(Math.round(data.durationSeconds % 60)).padStart(2, "0")}` : null;
+      toast({
+        title: `Script written: ${data.sceneCount} scenes${mins ? ` across ${mins}` : ""}`,
+        description: [
+          data.followsSongSections ? "Paced to the song's verses, chorus and energy." : null,
+          data.followsLyrics ? "Scenes follow the lyrics." : null,
+          "Edit any line before you continue.",
+        ].filter(Boolean).join(" "),
+      });
+    } catch (err) {
+      toast({ title: "Script not written", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
+    } finally {
+      setScriptWriting(null);
+    }
+  };
+
   const submitJob = () => {
     if (imagePackMode) {
       void submitImagePack();
@@ -3519,6 +3594,22 @@ function GenerateWorkspace() {
                 });
               }}
             />
+            {!imagePackMode && generationMode === CreateJobRequestGenerationMode.narrative && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border/60 bg-card/40 px-4 py-3" data-testid="write-song-script">
+                <Button type="button" size="sm" onClick={() => void writeSongScript()} disabled={!!scriptWriting || !prompt.trim() || !scriptAudioReady} data-testid="button-write-script">
+                  {scriptWriting ? <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {scriptWriting}</> : <><Wand2 className="mr-1.5 h-4 w-4" /> Write my script</>}
+                </Button>
+                {selectedAudioObjectPath && !lyricsText.trim() && (
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <input type="checkbox" checked={followLyrics} onChange={(e) => setFollowLyrics(e.target.checked)} data-testid="checkbox-script-lyrics" />
+                    Follow the lyrics (2 credits to hear them)
+                  </label>
+                )}
+                <p className="w-full text-xs text-muted-foreground">
+                  Type a theme or short story above, then write one scene for every 10 seconds of {selectedAudioObjectPath ? "the song, timed to its verses, chorus and energy" : "your video"}{lyricsText.trim() && selectedAudioObjectPath ? ", following your lyrics" : ""}. Writing the script is free.
+                </p>
+              </div>
+            )}
             {!imagePackMode && (
               <div
                 className="flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/[0.07] px-4 py-3"

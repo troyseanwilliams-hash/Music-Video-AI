@@ -63,6 +63,7 @@ export interface AnalyticsEventMap {
   export_accepted: { export_type: "montage" };
   holiday_card_opened: Record<string, never>;
   holiday_card_images: { count: number };
+  song_script_written: { scenes: number; lyrics: boolean; sections: boolean };
   holiday_card_created: { theme: string; photos: number; voice: boolean; paid: boolean; background?: string; recorded?: boolean; freestyle?: boolean; captions?: boolean };
   holiday_card_line_picked: { line: number; group: string; theme: string };
   gallery_images_uploaded: { count: number };
