@@ -418,7 +418,7 @@ router.post("/jobs/preview-shots", async (req, res) => {
 });
 
 // Per-user video capabilities (which resolutions/limits the plan unlocks). Used
-// by the Generate page to gate the 4K option to Pro & Studio.
+// by the Generate page to gate the 4K option to paid plans.
 router.get("/jobs/video-capabilities", async (req, res) => {
   if (!req.isAuthenticated()) {
     res.status(401).json({ error: "Unauthorized" });
@@ -715,10 +715,10 @@ router.post("/jobs", async (req, res) => {
   const tier = isAdmin || userRecord?.subscriptionStatus !== "active"
     ? null : await getUserTier(userRecord ?? {});
 
-  // 4K is a premium tier — Pro & Studio only (admins always allowed).
+  // 4K comes with every paid plan (admins always allowed).
   if (!isAdmin && String(resolution ?? "").toLowerCase() === "4k" && !canRender4k(tier)) {
     res.status(403).json({
-      error: "4K rendering is available on the Pro and Studio plans. Upgrade to unlock 4K, or choose 1080p.",
+      error: "4K rendering comes with every plan. Subscribe to unlock 4K, or choose 1080p.",
       code: "TIER_REQUIRED_4K",
     });
     return;

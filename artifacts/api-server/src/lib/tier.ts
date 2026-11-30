@@ -16,8 +16,9 @@ export async function getUserTier(user: { stripeSubscriptionId?: string | null }
   }
 }
 
-// 4K rendering is a premium tier — Pro & Studio only (admins always allowed).
+// 4K rendering comes with every paid plan (admins always allowed). Plans differ
+// only in monthly credits; 4K costs more credits per second instead.
 export function canRender4k(tier?: string | null): boolean {
   const t = (tier ?? "").toLowerCase();
-  return t === "pro" || t === "studio";
+  return t === "starter" || t === "pro" || t === "studio";
 }

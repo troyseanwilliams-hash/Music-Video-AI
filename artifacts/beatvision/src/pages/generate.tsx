@@ -207,7 +207,7 @@ const RESOLUTIONS = [
   CreateJobRequestResolution["4k"],
 ] as const;
 
-// Friendly labels for the resolution picker. 4K is a premium (Pro/Studio) tier.
+// Friendly labels for the resolution picker. 4K comes with every paid plan.
 const RES_LABELS: Record<string, string> = {
   "720p": "720p",
   "1080p": "1080p HD",
@@ -484,7 +484,7 @@ function GenerateWorkspace() {
   // New settings
   const [aspectRatio, setAspectRatio] = useState<CreateJobRequestAspectRatio>(CreateJobRequestAspectRatio["16:9"]);
   const [resolution, setResolution] = useState<CreateJobRequestResolution>(CreateJobRequestResolution["720p"]);
-  // 4K is a Pro/Studio-only tier — fetch what this user can render.
+  // 4K comes with every paid plan — fetch what this user can render.
   const [can4k, setCan4k] = useState(false);
   const [kling4Available, setKling4Available] = useState(false);
   const [endFrameAsset, setEndFrameAsset] = useState<ReferenceGalleryAsset | null>(null);
@@ -2601,7 +2601,7 @@ function GenerateWorkspace() {
                       >
                         <span>{RES_LABELS[r as string] ?? r}</span>
                         {is4k && (
-                          <span className="text-[10px] text-muted-foreground">{locked ? "Pro/Studio" : "×5"}</span>
+                          <span className="text-[10px] text-muted-foreground">{locked ? (can4k ? "n/a" : "Plans") : "×5"}</span>
                         )}
                         {(r as string) === "1080p" && (
                           <span className="text-[10px] text-muted-foreground">×1.25</span>
@@ -2611,7 +2611,7 @@ function GenerateWorkspace() {
                   })}
                   <div className="px-2 pt-1 pb-1.5">
                     <p className="text-[10px] text-muted-foreground/60 leading-tight">
-                      ×1.25 / ×5 is the credit cost vs 720p. 4K needs a Pro or Studio plan.
+                      ×1.25 / ×5 is the credit cost vs 720p. 4K comes with every plan.
                     </p>
                   </div>
                 </DropdownMenuContent>

@@ -638,8 +638,8 @@ router.post("/studio/render", async (req, res) => {
       transition,
       resolution,
       orientation: input.orientation,
-      // Free-tier Remix exports carry the "Made with AIBeatSync" watermark; only
-      // Pro/Studio (and admins) render clean. Same rule as the video generator.
+      // Free-tier Remix exports carry the "Made with AIBeatSync" watermark; every
+      // paid plan (and admins) renders clean. Same rule as the video generator.
       watermark: watermarkEditor,
       chargeCredits,
       chargeAmount,

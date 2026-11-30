@@ -77,8 +77,8 @@ function runFfmpegWithTimeout(
 }
 
 // Burns a small semi-transparent "AIBeatSync" watermark (bottom-right) onto a
-// finished video. Used for Starter-tier exports so shared videos market the site
-// (Pro/Studio render clean). Returns the watermarked buffer; on any failure it
+// finished video. Used for non-subscriber exports so shared videos market the
+// site (every paid plan renders clean). Returns the watermarked buffer; on any failure it
 // returns the original so a watermark hiccup never fails a render.
 export async function applyWatermark(
   videoBuffer: Buffer,

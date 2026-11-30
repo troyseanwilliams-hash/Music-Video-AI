@@ -94,6 +94,16 @@ const INCLUDED_INSTRUMENTALS: Record<string, number> = {
   studio: 300,
 };
 
+// Identical on every plan: plans differ only in credits (and included instrumentals).
+const PLAN_FEATURES = [
+  "All video, image, music and narration tools",
+  "38 narration voices, with subtitles timed to the voice",
+  "Watermark-free exports up to 4K",
+  "Your own watermark and brand kit",
+  "Unlimited Creator Studio exports and tag-free video cards",
+  "Cancel or change plans anytime",
+] as const;
+
 const TIER_ICONS: Record<string, typeof Zap> = {
   starter: Zap,
   pro: Sparkles,
@@ -408,8 +418,8 @@ export default function Pricing() {
           Choose your <span className="text-gradient-electric">plan</span>
         </h1>
         <p className="text-sm leading-6 text-muted-foreground max-w-2xl mx-auto sm:text-base">
-          Subscribe for credits that refresh every billing cycle, or buy a one-time pack that never expires.
-          Credits cover music, images, narration and AI video.
+          Every plan includes every feature. Plans differ only in how many credits you get, and credits
+          pay for what you make: music, images, narration and AI video.
         </p>
         <p className="mt-2 text-sm">
           <Link href="/gift" className="font-semibold text-primary underline" data-testid="link-pricing-gift">🎁 Gift a plan to a creator</Link>
@@ -477,7 +487,8 @@ export default function Pricing() {
       <div className="mb-3 text-center">
         <h2 className="text-xl font-bold">Subscriptions</h2>
         <p className="mx-auto max-w-xl text-sm text-muted-foreground">
-          Credits refresh every billing cycle. Prefer to pay once? See credit packs below.
+          Everything is included on every plan. Pick the amount of credits you need; they refresh every billing cycle.
+          Prefer to pay once? See credit packs below.
         </p>
       </div>
       {hasYearly && (
@@ -627,32 +638,22 @@ export default function Pricing() {
                 </div>
 
                 <ul className="space-y-2 text-sm">
+                  <li className="flex items-start gap-2 font-semibold" data-testid={`text-everything-${plan.name.toLowerCase()}`}>
+                    <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                    <span>Everything included</span>
+                  </li>
                   {includedInstrumentals !== undefined && (
                     <li className="flex items-start gap-2" data-testid={`text-instrumentals-${plan.name.toLowerCase()}`}>
                       <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                      <span>{includedInstrumentals} included instrumentals each month</span>
+                      <span>{includedInstrumentals} AI instrumentals each month, on top of your credits</span>
                     </li>
                   )}
-                  <li className="flex items-start gap-2">
-                    <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                    <span>Video, image, music and narration tools</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                    <span>38 narration voices, with subtitles timed to the voice</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                    <span>Your own watermark and brand kit</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                    <span>Clean, watermark-free 1080p exports</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                    <span>Cancel or change plans anytime</span>
-                  </li>
+                  {PLAN_FEATURES.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2 text-muted-foreground">
+                      <Check className="h-4 w-4 text-primary/70 mt-0.5 shrink-0" />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
                 </ul>
 
                 <Button
@@ -810,7 +811,7 @@ export default function Pricing() {
               body: [
                 `AI image generation: ${GENERATED_IMAGE_CREDITS_PER_VISUAL} credits per generated image, limited only by your credit balance.`,
                 "Credit-based beat-synced AI music videos and narrative, story-led videos for long-form YouTube content.",
-                "AI Music: paid plans include a monthly number of instrumentals (shown on each plan). Additional instrumentals and vocal songs use credits.",
+                "AI Music: each plan includes a monthly number of instrumentals (shown on each plan). Additional instrumentals and vocal songs use credits.",
                 "AI Narration: 11 credits per started 1,000 script characters, 11-credit minimum. An AI-generated music bed is included.",
                 "Use your own background music at no extra music-generation charge: choose music from AIBeatSync, upload audio, import a Suno song, or use voice only.",
                 "Generation costs vary by model, length and settings, so credit packs do not map to a fixed number of clips.",
@@ -821,10 +822,10 @@ export default function Pricing() {
               title: "Creator Studio exports",
               body: [
                 "Unlimited clean Creator Studio exports during your trial and while subscribed. Expired non-paid accounts get 10 free exports per calendar month, then 15 credits each.",
-                "Trial karaoke lyric-burn exports cost credits; Auto-sync aligns cost credits per run. Paid subscribers retain their plan's Creator Studio features.",
-                "All paid plans include TikTok/Shorts teaser cuts, Spotify Canvas exports, and watermark-free 1080p Full HD downloads.",
+                "Trial karaoke lyric-burn exports cost credits; Auto-sync aligns cost credits per run.",
+                "Every plan includes every feature: TikTok/Shorts teaser cuts, Spotify Canvas exports, and watermark-free downloads in 1080p or 4K (4K uses more credits).",
                 "Your own watermark and brand kit (logo or channel name, card colours, default narrator voice) come with every paid plan and with credit packs. They are not part of the free trial.",
-                "Auto subtitles timed to your AI narration come with the Starter, Pro and Studio plans.",
+                "Auto subtitles timed to your AI narration come with every plan.",
               ],
             },
             {
@@ -848,7 +849,7 @@ export default function Pricing() {
               body: [
                 "Subscriptions renew automatically each month or year. Plan credits refresh with your billing cycle.",
                 "Yearly plans are billed once per year for the full annual credit amount shown.",
-                "Credit packs are one-time purchases. Top-up credits never expire, and holding purchased pack credits unlocks the full site without a subscription. Plan-only extras such as included instrumentals and plan resolution limits still require a plan.",
+                "Credit packs are one-time purchases. Top-up credits never expire, and holding purchased pack credits unlocks the full site without a subscription. The monthly included instrumentals come with subscriptions only.",
                 "Cancel or change plans anytime from Manage Billing.",
               ],
             },
