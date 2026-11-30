@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { analyzeNumberedScenes } from "@/lib/imageCreation";
 import { isSunoShareUrl, SUNO_LINK_ERROR, type ImportedSunoTrack } from "@/lib/sunoImport";
+import { SUNO_DOWNLOAD_STEPS } from "@/lib/sunoHelp";
 import { useSunoImportRequest } from "@/hooks/useSunoImportRequest";
 import { AudioWaveformSelector } from "@/components/AudioWaveformSelector";
 import SignupTeaser from "@/components/SignupTeaser";
@@ -1082,8 +1083,9 @@ function GenerateWorkspace() {
     if (!pending) return;
     sunoDeepLinkHandled.current = true;
     localStorage.removeItem("pendingSunoUrl");
-    setSourceType(CreateJobRequestAudioSourceType.suno);
-    setSunoInputUrl(pending);
+    // Suno links can no longer be imported (Suno encrypts its audio): upload instead.
+    setSourceType(CreateJobRequestAudioSourceType.upload);
+    toast({ title: "Upload your Suno song", description: SUNO_DOWNLOAD_STEPS });
   }, [isAuthenticated]);
 
   const invalidateSunoImport = () => {
@@ -1403,7 +1405,7 @@ function GenerateWorkspace() {
       }
 
       if (!audioObjectPath) {
-        setLyricsSyncNote("No audio source found — upload a track or load a Suno link.");
+        setLyricsSyncNote("No audio source found — upload a track first.");
         return;
       }
 
@@ -2308,7 +2310,7 @@ function GenerateWorkspace() {
 
         <TutorialTip id="generate" title="Making a video">
             <>
-              Add audio (upload, Suno link, or from My Music), describe the look, pick your engine — <strong>Runway</strong> (premium)
+              Add audio (upload a file, including songs you download from Suno, or pick from My Music), describe the look, pick your engine — <strong>Runway</strong> (premium)
               or <strong>Kling</strong> (value) — and a length. For a spoken narrative or podcast, <Link href="/images" className="underline text-primary">create a still image pack</Link>, then use Creator Studio
               to place those images against your full audio and set each image&apos;s hold time to follow your timeline.
               <Link href="/tutorial/script-to-video" className="ml-1 underline text-primary hover:text-primary/80">Learn how</Link>. We charge credits only when it succeeds.
@@ -2761,13 +2763,6 @@ function GenerateWorkspace() {
                 <span>Narration</span>
               </TabsTrigger>
               <TabsTrigger
-                value={CreateJobRequestAudioSourceType.suno}
-                className="flex items-center gap-1.5 text-xs sm:text-sm"
-              >
-                <MonitorPlay className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-[#1DB954]" />
-                <span>Suno</span>
-              </TabsTrigger>
-              <TabsTrigger
                 value={CreateJobRequestAudioSourceType.none}
                 className="flex items-center gap-1.5 text-xs sm:text-sm"
               >
@@ -2793,6 +2788,7 @@ function GenerateWorkspace() {
             </div>
 
             <TabsContent value={CreateJobRequestAudioSourceType.upload} className="mt-0 space-y-4">
+              <p className="text-xs text-muted-foreground" data-testid="text-suno-download-help">{SUNO_DOWNLOAD_STEPS}</p>
               {/* Hidden native file input */}
               <input
                 ref={fileInputRef}
@@ -3180,50 +3176,11 @@ function GenerateWorkspace() {
               })} />
             </TabsContent>
 
-            <TabsContent value={CreateJobRequestAudioSourceType.suno} className="mt-0">
-              <div className="space-y-3">
-                <Label htmlFor="suno-url">Suno share link</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="suno-url"
-                    placeholder="https://suno.com/song/..."
-                    value={sunoInputUrl}
-                    onChange={(e) => {
-                      setSunoInputUrl(e.target.value);
-                      invalidateSunoImport();
-                      setFieldErrors((fe) => ({ ...fe, audio: undefined }));
-                    }}
-                    className={`h-12 bg-background/50 ${fieldErrors.audio ? "border-destructive" : "border-input"}`}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-12 px-4 shrink-0"
-                    onClick={() => void handleSunoResolve()}
-                    disabled={sunoImporting || !sunoInputUrl.trim()}
-                  >
-                    {sunoImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Import"}
-                  </Button>
-                </div>
-                {sunoImporting && <p role="status" className="text-sm text-muted-foreground">Resolving and importing track…</p>}
-                {sunoResolved && (
-                  <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#1DB954]/10 border border-[#1DB954]/30 text-sm">
-                    <CheckCircle2 className="h-4 w-4 text-[#1DB954] shrink-0" />
-                    <span className="font-medium">{sunoResolved.title}</span>
-                  </div>
-                )}
-                {sunoError && (
-                  <p className="flex items-center gap-1.5 text-sm text-destructive">
-                    <XCircle className="h-4 w-4 shrink-0" /> {sunoError}
-                  </p>
-                )}
-              </div>
-            </TabsContent>
 
             <TabsContent value={CreateJobRequestAudioSourceType.none} className="mt-0">
               <TutorialTip id="no-audio" title="Score it later — most AI video generators can't do this">
                 Render your visuals now with no soundtrack, then add the perfect track once you've found
-                it — your own upload, a Suno link, or AI-generated music — right in the Editor's Remix
+                it — your own upload (Suno downloads work too) or AI-generated music — right in the Editor's Remix
                 Lab. No need to have a song picked out before you start creating.
               </TutorialTip>
               <div className="mt-3 flex items-start gap-3 rounded-xl border border-border/60 bg-background/30 p-4">
@@ -3232,7 +3189,7 @@ function GenerateWorkspace() {
                   <p className="text-sm font-medium">Silent video — add music later</p>
                   <p className="text-sm text-muted-foreground">
                     Renders your visuals with no soundtrack. Once it's ready, open it in the Editor
-                    (Creator Studio) to add a track — your own upload, a Suno link, or music from My Music.
+                    (Creator Studio) to add a track — your own upload (Suno downloads work too) or music from My Music.
                   </p>
                   <p className="text-sm text-muted-foreground pt-1">
                     Need exact words on screen — a title card or a CTA? Don't type them into the prompt

@@ -122,6 +122,15 @@ router.post("/audio/import-from-link", async (req, res) => {
     res.json({ objectPath, url: signedUrl, title, soundtrackId });
   } catch (err) {
     req.log.warn({ err, url: rawUrl }, "Audio import failed");
+    // Suno now encrypts its song audio, so links can't be imported: point people
+    // to downloading the file from Suno and uploading it instead.
+    if (isSuno && err instanceof Error && /Suno audio is unavailable/i.test(err.message)) {
+      res.status(422).json({
+        error: "Suno no longer allows importing from a link. Open the song on suno.com, choose ⋯ → Download → MP3 Audio (or WAV), then upload the file.",
+        code: "SUNO_LINKS_UNSUPPORTED",
+      });
+      return;
+    }
     res.status(502).json({ error: err instanceof Error ? err.message : "Could not import audio from link" });
   }
 });

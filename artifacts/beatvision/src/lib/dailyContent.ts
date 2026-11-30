@@ -80,7 +80,7 @@ export const DAILY_CONTENT: DailyItem[] = [
   { type: "tip", text: "You can pin the AI Generator to any 5 or 10-second window of your track — not just the beginning — to capture your favorite drop or hook." },
   { type: "tip", text: "In Creator Studio you can drop your own photos in alongside video clips and sync everything to the beat — no watermark on export." },
   { type: "tip", text: FREE_OFFER_COPY.short },
-  { type: "tip", text: "You can paste a Suno share link straight into the generator — no need to download and re-upload your track." },
+  { type: "tip", text: "Made a song in Suno? Download it as MP3 or WAV and upload it on Generate, then tap Write my script for a scene every 10 seconds." },
   { type: "tip", text: "Prompt can generate lyrics for 3 credits — handy for finishing a song idea fast." },
   { type: "tip", text: "Creator Studio supports smooth transitions between every clip on your timeline — crossfade, Circle Open, and more." },
   { type: "tip", text: "You can generate 5-second Spotify Canvas clips, perfectly sized and beat-synced, ready to upload straight to Spotify for Artists." },

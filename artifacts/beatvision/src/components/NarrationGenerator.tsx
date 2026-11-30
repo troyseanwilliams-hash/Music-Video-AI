@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { SUNO_DOWNLOAD_SHORT } from "@/lib/sunoHelp";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -582,12 +583,11 @@ export function NarrationGenerator({ onHandoff, onExit, onCostError }: Narration
       <div className="space-y-4 pt-4 border-t">
         <Label className="text-base">Background Music</Label>
         <Tabs value={musicSource} onValueChange={(v: any) => { setMusicSource(v); clearMusicSelection(); }}>
-          <TabsList className="grid h-auto w-full grid-cols-3 gap-1 sm:grid-cols-5">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
             <TabsTrigger value="none" className="min-w-0 px-2 text-xs sm:text-sm">None</TabsTrigger>
             <TabsTrigger value="generated" className="min-w-0 px-2 text-xs sm:text-sm">Generate</TabsTrigger>
             <TabsTrigger value="soundtrack" className="min-w-0 px-2 text-xs sm:text-sm">My Music</TabsTrigger>
             <TabsTrigger value="upload" className="min-w-0 px-2 text-xs sm:text-sm">Upload</TabsTrigger>
-            <TabsTrigger value="suno" className="min-w-0 px-2 text-xs sm:text-sm">Suno</TabsTrigger>
           </TabsList>
 
           <div className="mt-4">
@@ -639,6 +639,7 @@ export function NarrationGenerator({ onHandoff, onExit, onCostError }: Narration
             </TabsContent>
 
             <TabsContent value="upload">
+              <p className="mb-2 text-xs text-muted-foreground">{SUNO_DOWNLOAD_SHORT}</p>
               {musicObjectPath && musicTitle && musicSource === "upload" ? (
                 <div className="border border-primary/20 bg-primary/5 p-4 rounded-lg flex items-center justify-between">
                   <div className="flex items-center gap-3 min-w-0">
@@ -672,37 +673,6 @@ export function NarrationGenerator({ onHandoff, onExit, onCostError }: Narration
               )}
             </TabsContent>
 
-            <TabsContent value="suno">
-              {musicObjectPath && musicTitle && musicSource === "suno" ? (
-                <div className="border border-[#1DB954]/20 bg-[#1DB954]/5 p-4 rounded-lg flex items-center justify-between">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <MonitorPlay className="w-5 h-5 text-[#1DB954] shrink-0" />
-                    <div className="min-w-0">
-                      <p className="font-medium text-sm truncate">{musicTitle}</p>
-                      <p className="text-xs text-muted-foreground">Imported from Suno</p>
-                    </div>
-                  </div>
-                  <Button variant="ghost" size="icon" onClick={clearMusicSelection}>
-                    <Trash2 className="w-4 h-4 text-muted-foreground" />
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="Paste a Suno song link..."
-                    value={sunoInputUrl}
-                    onChange={(e) => setSunoInputUrl(e.target.value)}
-                    disabled={isImportingSuno}
-                  />
-                  <Button
-                    onClick={handleSunoImport}
-                    disabled={!sunoInputUrl || isImportingSuno}
-                  >
-                    {isImportingSuno ? <Loader2 className="w-4 h-4 animate-spin" /> : "Import"}
-                  </Button>
-                </div>
-              )}
-            </TabsContent>
 
             {/* Audio preview player for library, upload, and suno */}
             {musicPreviewUrl && ["soundtrack", "upload", "suno"].includes(musicSource) && (

@@ -1,23 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useLocation, Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Music2, Wand2, Clapperboard, Mic2, ArrowRight, Sparkles } from "lucide-react";
+import { Download, Wand2, Clapperboard, Mic2, ArrowRight, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
 import { AuroraBackground } from "@/components/AuroraBackground";
-import { isSunoShareUrl, SUNO_LINK_ERROR } from "@/lib/sunoImport";
+import { buildAuthUrl } from "@/lib/authIntent";
 
 /**
  * SEO landing page: "Turn your Suno song into a music video."
- * Public (no auth) — captures the pasted link, stashes it so it survives
- * login/register, and deep-links into the generator via /generate?suno=.
+ * Suno encrypts its song links, so Suno tracks come in as downloaded files
+ * (MP3, M4A or WAV) uploaded on the Generate page.
  */
 export default function SunoLanding() {
   const { isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
-  const [url, setUrl] = useState("");
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     document.title = "Suno to Music Video — AIBeatSync";
@@ -25,7 +22,7 @@ export default function SunoLanding() {
     const prev = meta?.getAttribute("content") ?? null;
     meta?.setAttribute(
       "content",
-      "Import a public Suno song and create a beat-synced AI music video. Review generation costs before you start; lyric overlays are optional.",
+      "Download your Suno song, upload it, and create a beat-synced AI music video with a script written for the whole song. Review costs before you start.",
     );
     return () => {
       document.title = "AIBeatSync";
@@ -34,36 +31,24 @@ export default function SunoLanding() {
   }, []);
 
   function handleGo() {
-    const trimmed = url.trim();
-    if (!isSunoShareUrl(trimmed)) {
-      setError(SUNO_LINK_ERROR);
-      return;
-    }
-    setError(null);
-    // Survives the login/register detour for logged-out visitors.
-    localStorage.setItem("pendingSunoUrl", trimmed);
-    if (isAuthenticated) {
-      setLocation(`/generate?suno=${encodeURIComponent(trimmed)}`);
-    } else {
-      setLocation("/register");
-    }
+    setLocation(isAuthenticated ? "/generate" : buildAuthUrl("/register", { returnTo: "/generate" }));
   }
 
   const steps = [
     {
-      icon: Music2,
-      title: "Paste your Suno link",
-      body: "Any public Suno song works — we pull the audio straight from Suno, no download or re-upload needed.",
+      icon: Download,
+      title: "Download your Suno song",
+      body: "Open the song on suno.com and choose ⋯ → Download → MP3 Audio (or WAV). MP3, M4A and WAV all work.",
     },
     {
       icon: Wand2,
-      title: "Pick a style",
-      body: "Cinematic, anime, neon, abstract and more. We analyze the BPM, energy and structure of your track to drive the visuals.",
+      title: "Upload it and write your script",
+      body: "Upload the file, type a theme, and Write my script plans a scene for every 10 seconds of the song, paced to its verses, chorus and lyrics.",
     },
     {
       icon: Clapperboard,
       title: "Get your video",
-      body: "A beat-synced AI music video, ready for YouTube, TikTok or Spotify Canvas — with optional karaoke-style lyrics.",
+      body: "A beat-synced AI music video, ready for YouTube, TikTok or Spotify Canvas, with optional karaoke-style lyrics.",
     },
   ];
 
@@ -72,7 +57,6 @@ export default function SunoLanding() {
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[700px] bg-primary/8 rounded-full blur-[160px] pointer-events-none" />
       <AuroraBackground className="opacity-60" />
 
-      {/* Hero */}
       <section className="container mx-auto px-6 pt-20 pb-16 max-w-3xl text-center relative z-10">
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
           <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium text-primary mb-6">
@@ -83,37 +67,19 @@ export default function SunoLanding() {
             Turn your <span className="bg-gradient-electric bg-clip-text text-transparent">Suno song</span> into a music video
           </h1>
           <p className="text-muted-foreground text-lg mb-8">
-            Paste a Suno link, pick a style, and get an AI-generated video cut to your beat —
+            Upload the song you downloaded from Suno, describe your story, and get an AI-generated video cut to your beat,
             with an optional, separately priced karaoke lyric overlay.
           </p>
-
-          <div className="flex flex-col sm:flex-row gap-3 max-w-xl mx-auto">
-            <Input
-              placeholder="https://suno.com/song/…"
-              value={url}
-              onChange={(e) => { setUrl(e.target.value); setError(null); }}
-              onKeyDown={(e) => e.key === "Enter" && handleGo()}
-              className="h-12 text-base"
-              data-testid="input-suno-landing-url"
-            />
-            <Button
-              size="lg"
-              onClick={handleGo}
-              className="h-12 px-6 bg-gradient-electric text-white shadow-glow shrink-0"
-              data-testid="button-suno-landing-go"
-            >
-              Make my video
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
-          </div>
-          {error && <p className="text-sm text-destructive mt-3">{error}</p>}
+          <Button size="lg" onClick={handleGo} className="h-12 px-6 bg-gradient-electric text-white shadow-glow" data-testid="button-suno-landing-go">
+            Upload my Suno song
+            <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
           <p className="text-xs text-muted-foreground mt-4">
-            AI video generation uses credits. Review the cost before confirming. Your song must be public on Suno.
+            AI video generation uses credits. Review the cost before confirming. Writing the script is free.
           </p>
         </motion.div>
       </section>
 
-      {/* Steps */}
       <section className="container mx-auto px-6 pb-16 max-w-4xl relative z-10">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {steps.map((s, i) => (
@@ -129,15 +95,14 @@ export default function SunoLanding() {
         </div>
       </section>
 
-      {/* Karaoke callout */}
       <section className="container mx-auto px-6 pb-20 max-w-3xl relative z-10">
         <div className="rounded-xl border border-primary/25 bg-primary/5 p-6 flex items-start gap-4">
           <Mic2 className="h-6 w-6 text-primary shrink-0 mt-0.5" />
           <div>
             <h3 className="font-semibold mb-1">Karaoke lyric sync, built in</h3>
             <p className="text-sm text-muted-foreground">
-              Paste your Suno lyrics and every word fills in on-screen as it's sung. Got an .lrc
-              file with timestamps? We'll sync to it exactly.
+              Paste your Suno lyrics, or let us hear them from the song, and every word fills in on-screen as it's sung.
+              Got an .lrc file with timestamps? We'll sync to it exactly.
             </p>
           </div>
         </div>

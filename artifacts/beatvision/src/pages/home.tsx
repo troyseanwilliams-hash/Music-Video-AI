@@ -100,7 +100,7 @@ const FAQ = [
   },
   {
     q: "What audio can I use?",
-    a: "MP3, WAV, FLAC, AAC or MP4 files up to 50 MB, a Suno link, a script you paste in, or music you generate here. Use audio you own or have the rights to.",
+    a: "MP3, M4A, WAV, FLAC, AAC or MP4 files up to 50 MB (including songs you download from Suno), a script you paste in, or music you generate here. Use audio you own or have the rights to.",
   },
   {
     q: "Do I need editing skills?",

@@ -165,13 +165,13 @@ export function InstrumentalLanding() {
 export function SunoToVideoLanding() {
   return <UseCaseLanding cfg={{
     docTitle: "Suno to Video — Turn Your Suno Song Into an AI Music Video | AIBeatSync",
-    metaDescription: "Made a song in Suno? Turn it into a cinematic, beat-synced AI music video. Paste your Suno link or upload the track, pick a style, and export for YouTube, TikTok, and Reels.",
+    metaDescription: "Made a song in Suno? Turn it into a cinematic, beat-synced AI music video. Download your Suno song, upload the MP3 or WAV, pick a style, and export for YouTube, TikTok, and Reels.",
     badge: "From Suno track to finished video.",
     h1a: "Turn your", h1accent: "Suno song", h1b: "into a video",
-    subhead: "Love the track you made in Suno? Paste the link or upload the file and our AI builds a beat-synced cinematic music video around it — then hands you social cuts for every platform.",
+    subhead: "Love the track you made in Suno? Download the MP3 or WAV from Suno, upload it, and our AI builds a beat-synced cinematic music video around it — then hands you social cuts for every platform.",
     ctaLabel: "Turn my Suno song into a video", ctaHref: "/generate",
     steps: [
-      { icon: Upload, title: "Bring your Suno track", body: "Paste your Suno share link or upload the exported MP3 — no re-recording needed." },
+      { icon: Upload, title: "Bring your Suno track", body: "Download your song from Suno (⋯ → Download → MP3 or WAV) and upload the file. No re-recording needed." },
       { icon: Wand2, title: "Pick a look", body: "The AI reads your song's beat and energy and generates cinematic shots timed to each section." },
       { icon: Film, title: "Export & post", body: "Download up to 4K, plus one-click TikTok/Reels/Shorts cuts and a Spotify Canvas loop." },
     ],

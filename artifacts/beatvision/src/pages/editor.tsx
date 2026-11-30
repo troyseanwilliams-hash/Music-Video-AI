@@ -2383,7 +2383,7 @@ export default function Editor() {
         <EditorTabPanel tab="media" active={activeTab}>
       <div className="mb-4">
         <TutorialTip id="remixlab" title="Creator Studio basics">
-          Add your clips and photos, add music (upload, Suno, or from My Music), then arrange them on the
+          Add your clips and photos, add music (upload a file, including Suno downloads, or pick from My Music), then arrange them on the
           timeline. To turn a narrated podcast or story into a still-image video, add the full audio, arrange your images in story order,
           and set each image&apos;s hold time to match the narration. Making a commentary or reaction video? Add an overlay clip or text cards in
           Overlays &amp; text cards, or{" "}
@@ -2508,28 +2508,25 @@ export default function Editor() {
           <Music className="mr-2 h-4 w-4" /> {music ? "Change music" : "Background music"}
         </Button>
         <Button variant="outline" onClick={() => setSunoDialogOpen(true)} data-testid="add-music-from-link">
-          <Link2 className="mr-2 h-4 w-4" /> Add from Suno
+          <Link2 className="mr-2 h-4 w-4" /> Suno song?
         </Button>
         <Dialog open={sunoDialogOpen} onOpenChange={(open) => { if (open) setSunoDialogOpen(true); else closeSunoDialog(); }}>
           <DialogContent className="w-[calc(100vw-2rem)] max-w-md">
             <DialogHeader>
               <DialogTitle>Add music from Suno</DialogTitle>
-              <DialogDescription>Paste a public Suno song link. Your current music stays in place until the import succeeds.</DialogDescription>
+              <DialogDescription>Suno now protects its song links, so bring your Suno song in as a downloaded file.</DialogDescription>
             </DialogHeader>
-            <form onSubmit={(event) => { event.preventDefault(); void addMusicFromLink(); }} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="editor-suno-url">Suno song link</Label>
-                <Input id="editor-suno-url" value={sunoLink} onChange={(event) => { setSunoLink(event.target.value); setSunoImportError(null); }}
-                  placeholder="https://suno.com/song/…" aria-invalid={!!sunoImportError} aria-describedby={sunoImportError ? "editor-suno-error" : undefined}
-                  disabled={sunoImporting} className="min-h-11" data-testid="editor-suno-url" />
-                {sunoImportError && <p id="editor-suno-error" role="alert" className="text-sm text-destructive">{sunoImportError}</p>}
-                {sunoImporting && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Resolving and importing track…</p>}
-              </div>
+            <div className="space-y-4">
+              <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground" data-testid="editor-suno-steps">
+                <li>Open your song on suno.com.</li>
+                <li>Choose ⋯ → Download → MP3 Audio (or WAV).</li>
+                <li>Upload that file here as your music. MP3, M4A and WAV all work.</li>
+              </ol>
               <DialogFooter className="flex flex-col-reverse gap-2 sm:flex-row">
                 <Button type="button" variant="outline" className="min-h-11" onClick={closeSunoDialog}>Cancel</Button>
-                <Button type="submit" className="min-h-11" disabled={sunoImporting}>{sunoImporting ? "Importing…" : "Import track"}</Button>
+                <Button type="button" className="min-h-11" onClick={() => { closeSunoDialog(); musicInputRef.current?.click(); }} data-testid="editor-suno-upload">Upload the file</Button>
               </DialogFooter>
-            </form>
+            </div>
           </DialogContent>
         </Dialog>
         <SoundtrackPickerDialog

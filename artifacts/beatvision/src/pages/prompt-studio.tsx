@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { SUNO_DOWNLOAD_STEPS } from "@/lib/sunoHelp";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -369,36 +370,7 @@ export default function PromptStudio() {
               </div>
             )}
             {!planningAudio && (
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Input
-                  type="url"
-                  value={planningSunoUrl}
-                  onChange={(event) => setPlanningSunoUrl(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      void importPlanningSunoTrack();
-                    }
-                  }}
-                  placeholder="Paste a Suno song link…"
-                  aria-label="Suno song link"
-                  disabled={planningAudioBusy}
-                  className="min-w-0 flex-1"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={planningAudioBusy || !planningSunoUrl.trim()}
-                  onClick={() => void importPlanningSunoTrack()}
-                  className="sm:self-center"
-                >
-                  {planningAudioBusy
-                    ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                    : <Link2 className="mr-1.5 h-3.5 w-3.5" />}
-                  Import Suno
-                </Button>
-              </div>
+              <p className="text-xs text-muted-foreground" data-testid="text-suno-download-help">{SUNO_DOWNLOAD_STEPS}</p>
             )}
             {planningAudioBusy && <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading and analyzing audio…</p>}
             {planningAudioError && <p className="text-xs text-destructive">{planningAudioError}</p>}

@@ -799,7 +799,7 @@ export default function Pricing() {
                 "Credit-based beat-synced AI music videos and narrative, story-led videos for long-form YouTube content.",
                 "AI Music: instrumentals and vocal songs use credits.",
                 "AI Narration: 11 credits per started 1,000 script characters, 11-credit minimum. An AI-generated music bed is included.",
-                "Use your own background music at no extra music-generation charge: choose music from AIBeatSync, upload audio, import a Suno song, or use voice only.",
+                "Use your own background music at no extra music-generation charge: choose music from AIBeatSync, upload audio (including songs downloaded from Suno), or use voice only.",
                 "Generation costs vary by model, length and settings, so credit packs do not map to a fixed number of clips.",
               ],
             },
