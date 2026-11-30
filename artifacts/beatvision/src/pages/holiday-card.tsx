@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Bot, Gift, ImagePlus, Images, Loader2, Lock, Mic, Music, Play, Pause, Sparkles, Wand2, X } from "lucide-react";
 import { GENERATED_IMAGE_CREDITS_PER_VISUAL } from "@/lib/creditPricing";
+import { CardCostTable } from "@/components/CardCostTable";
 import { GREETING_GROUPS, greetingLinesFor, greetingMessage, lineHasGreeting, spokenGreeting, type GreetingGroup, type GreetingLine } from "@/lib/holidayGreetings";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -17,7 +18,7 @@ import { probeAudioDuration } from "@/components/montage/audioClipTypes";
 import { normalizeCaptions } from "@/components/montage/captions";
 import { storageUrl } from "@/components/montage/overlayTypes";
 import {
-  CARD_BACKGROUNDS, type CardBackground, HOLIDAY_RECORDED_VOICE_CREDITS, HOLIDAY_RECORDING_MAX_SEC,
+  CARD_BACKGROUNDS, type CardBackground, HOLIDAY_AI_VOICE_CREDITS, HOLIDAY_RECORDED_VOICE_CREDITS, HOLIDAY_RECORDING_MAX_SEC,
   drawHolidayCard, HOLIDAY_LOOKS, HOLIDAY_MAX_PHOTOS, HOLIDAY_MESSAGE_MAX, HOLIDAY_MESSAGE_MIN, HOLIDAY_THEME_IDS,
   holidayFrame, holidayTimeline, renderHolidayCardFile, TRIAL_HOLIDAY_THEME, VOICE_START_SEC, INTRO_SEC, OUTRO_SEC,
   type HolidayTheme,
@@ -27,7 +28,7 @@ interface Status { paid: boolean; made: number; firstFree: boolean; cardCredits:
 interface Voice { id: string; label: string; previewPath: string }
 interface Photo { id: string; name: string; objectPath: string; preview: string }
 
-const NARRATION_CREDITS_PER_1000 = 11;
+const NARRATION_CREDITS_PER_1000 = HOLIDAY_AI_VOICE_CREDITS;
 /** Who speaks the message: an AI voice, the person themselves, or nobody. */
 type VoiceMode = "ai" | "own" | "none";
 
@@ -367,6 +368,7 @@ export default function HolidayCard() {
         <Button asChild size="lg" className="rounded-full"><Link href={buildAuthUrl("/register", { returnTo: "/holiday-card" })}>Make your free card</Link></Button>
         <div className="mx-auto mt-8 w-[220px]"><CardExampleVideo where="landing" /></div>
         <p className="mt-2 text-xs text-muted-foreground">An example card made with AIBeatSync. Your first card is free.</p>
+        <div className="mx-auto mt-8 max-w-md text-left"><CardCostTable open /></div>
       </div>
     );
   }
@@ -381,6 +383,7 @@ export default function HolidayCard() {
             {status.firstFree ? "Your first card is free. After that, each" : "Each"} card uses {status.nextCardCredits} credits (you have {status.creditsRemaining}), plus the voice if you add one. Make as many as your credits allow, in any theme. The closing card shows a small &ldquo;aibeatsync.com&rdquo;; <Link href="/pricing" className="font-semibold text-primary underline">any plan or credit pack</Link> makes unlimited cards without it.
           </p>
         )}
+        <CardCostTable paid={!!status?.paid} />
       </div>
 
       <div className="mb-6"><CardHowItWorks where="card_page" /></div>

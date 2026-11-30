@@ -29,6 +29,10 @@ export const HOLIDAY_LOOKS: Record<HolidayTheme, HolidayLook> = {
 export const HOLIDAY_THEME_IDS = Object.keys(HOLIDAY_LOOKS) as HolidayTheme[];
 
 export const HOLIDAY_MESSAGE_MIN = 40;
+/** Credits per card after the first, for accounts without a plan or credit pack (mirrors api-server). */
+export const HOLIDAY_CARD_CREDITS = 10;
+/** Credits for the AI voice reading a message (11 per 1,000 characters; messages max out at 600). */
+export const HOLIDAY_AI_VOICE_CREDITS = 11;
 /** Credits for using your own recorded voice (mirrors api-server lib/holidayCards.ts). */
 export const HOLIDAY_RECORDED_VOICE_CREDITS = 5;
 /** Longest voice recording, in seconds. */
