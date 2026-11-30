@@ -12,14 +12,14 @@ export const FREE_OFFER = {
 export const FREE_OFFER_COPY = {
   headline: "Get 150 free credits when you create your account.",
   short: "Get 150 free credits when you create your account.",
-  example: "Enough for about 21 images, or 1 video clip plus several images. Actual usage varies by model and settings.",
-  expiry: "Unused welcome credits expire when your 7-day trial ends.",
-  videoExample: "For the clip-plus-images example, choose a 5-second 720p Kling clip; higher-cost settings may leave fewer credits for images.",
-  music: "New accounts use credits for music. Paid subscribers also retain monthly included instrumentals (Starter 25, Pro 100, Studio 300); vocal songs use credits.",
-  trialExtras: "Clean Creator Studio exports are included during the active trial. Karaoke lyric-burn exports and Auto-sync aligns use credits; paid subscriber features retain their plan benefits.",
-  afterTrial: "After the trial, non-paid accounts get 10 clean Creator Studio exports per calendar month, then 15 credits per export.",
-  credits: "Music beyond paid subscriber included instrumentals, AI images, video and narration use credits and are subject to plan rules. Creator Studio access continues within the applicable trial and post-trial limits even when credits run out.",
-  paid: "No card is required to create an account. Paid checkout charges immediately; account credits are not a free trial of paid AI plans.",
+  example: "That's about 21 AI images, or a short video clip plus a few images.",
+  expiry: "Welcome credits last for your 7-day trial.",
+  videoExample: "The clip-plus-images example uses a 5-second 720p clip.",
+  music: "Music, AI images, video and voiceovers use credits.",
+  trialExtras: "Clean Creator Studio exports are free during the trial. Karaoke lyric-burn exports and Auto-sync aligns use credits.",
+  afterTrial: "After the trial, you get 10 free Creator Studio exports a month, then 15 credits each.",
+  credits: "Creator Studio keeps working even when you run out of credits.",
+  paid: "No card needed to sign up. Paid plans are charged at checkout.",
   referral: "Your invitation code will be applied when you sign up.",
 } as const;
 

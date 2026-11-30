@@ -52,7 +52,7 @@ export const publicRouteSeo: Record<string, RouteSeo> = {
   "/pricing": {
     path: "/pricing",
     title: "AI Video, Image & Music Pricing | AIBeatSync",
-    description: "Get 150 free credits when you create your AIBeatSync account. Enough for about 21 images, or 1 video clip plus several images. Actual usage varies by model and settings. Unused welcome credits expire when your 7-day trial ends. Explore plans for music, images and video.",
+    description: "Get 150 free credits when you create your AIBeatSync account. That's about 21 AI images, or a short video clip plus a few images. No card needed. Explore plans for music, images and video.",
   },
   // /gallery is the signed-in customer's library, not the public community gallery.
   "/gallery": {
@@ -70,7 +70,7 @@ export const publicRouteSeo: Record<string, RouteSeo> = {
   "/register": {
     path: "/register",
     title: "Create Your AIBeatSync Account | AIBeatSync",
-    description: "Get 150 free credits when you create your AIBeatSync account. Enough for about 21 images, or 1 video clip plus several images. Actual usage varies by model and settings. Unused welcome credits expire when your 7-day trial ends.",
+    description: "Get 150 free credits when you create your AIBeatSync account. That's about 21 AI images, or a short video clip plus a few images. No card needed.",
     noindex: true,
   },
   "/explore": {
