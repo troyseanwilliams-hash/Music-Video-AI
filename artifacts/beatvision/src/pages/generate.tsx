@@ -514,7 +514,8 @@ function GenerateWorkspace() {
   }, [resolution]);
   const [character, setCharacter] = useState<CharacterValue>("none");
   const [requestedDuration, setRequestedDuration] = useState<CreateJobRequestRequestedDuration>(CreateJobRequestRequestedDuration.NUMBER_10);
-  const [silentFilmDurationSeconds, setSilentFilmDurationSeconds] = useState(180);
+  // Starts short so switching to "No audio" never jumps to a long, costly film.
+  const [silentFilmDurationSeconds, setSilentFilmDurationSeconds] = useState(30);
   const [aiProvider, setAiProvider] = useState<AiProvider>("kling");
   const [clipStartTime, setClipStartTime] = useState(0);
   // Full-track renders do not need a Lip Sync segment. This is intentionally
@@ -2743,6 +2744,13 @@ function GenerateWorkspace() {
               // No audio to derive a "full length" from — force a concrete duration.
               if (next === CreateJobRequestAudioSourceType.none && requestedDuration === CreateJobRequestRequestedDuration.full) {
                 setRequestedDuration(CreateJobRequestRequestedDuration.NUMBER_30);
+              }
+              // Switching to "No audio": keep the length already chosen (30s if
+              // it was "full track"), instead of whatever the silent box held.
+              if (next === CreateJobRequestAudioSourceType.none && sourceType !== CreateJobRequestAudioSourceType.none) {
+                const chosen = durationToSeconds(requestedDuration) ?? 30;
+                const min = aiProvider === "kling_v4" ? 3 : 5;
+                setSilentFilmDurationSeconds(Math.max(min, Math.min(MAX_FULL_SECONDS, chosen)));
               }
             }}
             className="w-full"
