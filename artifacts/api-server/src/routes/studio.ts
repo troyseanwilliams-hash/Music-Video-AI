@@ -17,6 +17,7 @@ import { FREE_EDITOR_EXPORTS_PER_MONTH, EDITOR_OVERAGE_COST, TRIAL_LYRIC_EXPORTS
 import { canUseBrandKit, canUseSubtitles, hasPurchasedTopupCredits } from "../lib/paidCreditEntitlement.js";
 import { HOLIDAY_CARD_CREDITS, HOLIDAY_RECORDED_VOICE_CREDITS, HOLIDAY_THEME_IDS, isHolidayMusicPath, isRecordedVoice } from "../lib/holidayCards.js";
 import { holidayCardsMade } from "./holiday.js";
+import { HOLIDAY_PRESET_VOICE_CREDITS, isPresetVoicePath } from "../lib/holidayPresetVoices.js";
 import { LYRIC_OVERLAY_COST, LYRIC_ALIGN_COST, TRIAL_FREE_ALIGNS } from "../lib/creditCost.js";
 import { MAX_LYRICS_LENGTH } from "../lib/lyricLimits.js";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage.js";
@@ -191,8 +192,8 @@ async function validateOwnedEditorMedia(
   const audioReferences = [...(music ? [music] : []), ...audioClips];
   for (const audio of audioReferences) {
     const musicPath = audio.objectPath;
-    // Holiday theme music is a shared asset every account may use.
-    const ownerScoped = musicPath.startsWith(userUploadPrefix) || musicPath.startsWith(userAudioPrefix) || isHolidayMusicPath(musicPath);
+    // Holiday theme music and ready-made card voices are shared assets every account may use.
+    const ownerScoped = musicPath.startsWith(userUploadPrefix) || musicPath.startsWith(userAudioPrefix) || isHolidayMusicPath(musicPath) || isPresetVoicePath(musicPath);
     const [track] = ownerScoped ? [] : await db.select({ id: soundtracksTable.id }).from(soundtracksTable).where(and(
       eq(soundtracksTable.userId, userId),
       eq(soundtracksTable.objectPath, musicPath),
@@ -605,18 +606,21 @@ router.post("/studio/render", async (req, res) => {
       }
     }
 
-    // A card voiced with the person's own recording adds a small fee.
+    // A card voiced with the person's own recording, or with a ready-made
+    // voice, adds a small fee.
     const recordedVoice = !!input.holidayCard && !isAdmin
       && (input.audioClips ?? []).some((clip) => isRecordedVoice(clip, userId));
-    if (recordedVoice) {
-      chargeAmount = (chargeCredits ? chargeAmount : 0) + HOLIDAY_RECORDED_VOICE_CREDITS;
+    const presetVoice = !!input.holidayCard && !isAdmin && !recordedVoice
+      && (input.audioClips ?? []).some((clip) => isPresetVoicePath(clip.objectPath));
+    if (recordedVoice || presetVoice) {
+      chargeAmount = (chargeCredits ? chargeAmount : 0) + (recordedVoice ? HOLIDAY_RECORDED_VOICE_CREDITS : HOLIDAY_PRESET_VOICE_CREDITS);
       chargeCredits = true;
       const userCredits = await loadCredits();
       if (userCredits.creditsRemaining < chargeAmount) {
         rejection = {
           status: 402,
           body: {
-            error: `This card uses ${chargeAmount} credits with your recorded voice (you have ${userCredits.creditsRemaining}). Add a credit pack, or pick an AI voice or no voice.`,
+            error: `This card uses ${chargeAmount} credits with ${recordedVoice ? "your recorded voice" : "the ready-made voice"} (you have ${userCredits.creditsRemaining}). Add a credit pack, or choose Music only.`,
             code: "INSUFFICIENT_CREDITS",
             creditsRequired: chargeAmount,
             creditsRemaining: userCredits.creditsRemaining,

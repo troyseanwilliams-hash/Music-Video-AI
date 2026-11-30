@@ -1,14 +1,16 @@
 import { GENERATED_IMAGE_CREDITS_PER_VISUAL } from "@/lib/creditPricing";
-import { HOLIDAY_AI_VOICE_CREDITS, HOLIDAY_CARD_CREDITS, HOLIDAY_MAX_PHOTOS, HOLIDAY_RECORDED_VOICE_CREDITS } from "@/lib/holidayCards";
+import { HOLIDAY_AI_VOICE_CREDITS, HOLIDAY_CARD_CREDITS, HOLIDAY_MAX_PHOTOS, HOLIDAY_PRESET_VOICE_CREDITS, HOLIDAY_RECORDED_VOICE_CREDITS } from "@/lib/holidayCards";
 
 const CARD = HOLIDAY_CARD_CREDITS;
 const AI_PHOTO = GENERATED_IMAGE_CREDITS_PER_VISUAL;
 const AI_VOICE = HOLIDAY_AI_VOICE_CREDITS;
 const OWN_VOICE = HOLIDAY_RECORDED_VOICE_CREDITS;
+const READY_VOICE = HOLIDAY_PRESET_VOICE_CREDITS;
 
 /** Example cards: credits without a plan (after the free first card) and with one. */
 export const CARD_COST_EXAMPLES = [
   { label: "3 of your photos + holiday music", extra: 0 },
+  { label: "3 of your photos + ready-made voiced message", extra: READY_VOICE },
   { label: "3 of your photos + AI voice", extra: AI_VOICE },
   { label: "3 of your photos + your own voice", extra: OWN_VOICE },
   { label: "3 AI-made photos + AI voice", extra: 3 * AI_PHOTO + AI_VOICE },
@@ -26,6 +28,7 @@ export function CardCostTable({ paid = false, open = false }: { paid?: boolean; 
           <tr><td className={cell}>Your own photos (up to {HOLIDAY_MAX_PHOTOS})</td><td className={`${cell} text-right`}>Free</td></tr>
           <tr><td className={cell}>AI-made photos</td><td className={`${cell} text-right`}>{AI_PHOTO} each</td></tr>
           <tr><td className={cell}>Holiday music</td><td className={`${cell} text-right`}>Free</td></tr>
+          <tr><td className={cell}>Ready-made funny or sentimental message, already voiced</td><td className={`${cell} text-right`}>{READY_VOICE}</td></tr>
           <tr><td className={cell}>AI voice reads your message</td><td className={`${cell} text-right`}>{AI_VOICE}</td></tr>
           <tr><td className={cell}>Your own recorded voice, with captions</td><td className={`${cell} text-right`}>{OWN_VOICE}</td></tr>
         </tbody>

@@ -18,7 +18,7 @@ import { probeAudioDuration } from "@/components/montage/audioClipTypes";
 import { normalizeCaptions } from "@/components/montage/captions";
 import { storageUrl } from "@/components/montage/overlayTypes";
 import {
-  CARD_BACKGROUNDS, type CardBackground, HOLIDAY_AI_VOICE_CREDITS, HOLIDAY_RECORDED_VOICE_CREDITS, HOLIDAY_RECORDING_MAX_SEC,
+  CARD_BACKGROUNDS, type CardBackground, HOLIDAY_AI_VOICE_CREDITS, HOLIDAY_PRESET_VOICE_CREDITS, HOLIDAY_RECORDED_VOICE_CREDITS, HOLIDAY_RECORDING_MAX_SEC,
   drawHolidayCard, HOLIDAY_LOOKS, HOLIDAY_MAX_PHOTOS, HOLIDAY_MESSAGE_MAX, HOLIDAY_MESSAGE_MIN, HOLIDAY_THEME_IDS,
   holidayFrame, holidayTimeline, renderHolidayCardFile, TRIAL_HOLIDAY_THEME, VOICE_START_SEC, INTRO_SEC, OUTRO_SEC,
   type HolidayTheme,
@@ -31,6 +31,13 @@ interface Photo { id: string; name: string; objectPath: string; preview: string 
 const NARRATION_CREDITS_PER_1000 = HOLIDAY_AI_VOICE_CREDITS;
 /** Who speaks the message: an AI voice, the person themselves, or nobody. */
 type VoiceMode = "ai" | "own" | "none";
+/** Ready-made messages come already recorded in a female and a male voice that suit their tone. */
+type PresetVoiceKey = "female" | "male";
+interface PresetTake { objectPath: string; sec: number; captions?: unknown }
+const PRESET_VOICE_FALLBACK: Record<GreetingGroup, { key: PresetVoiceKey; name: string }[]> = {
+  funny: [{ key: "female", name: "Jessica" }, { key: "male", name: "Roger" }],
+  sentimental: [{ key: "female", name: "Lauren" }, { key: "male", name: "Jerry" }],
+};
 
 async function uploadFile(file: File): Promise<string> {
   const res = await fetch("/api/storage/uploads/request-url", {
@@ -124,6 +131,11 @@ export default function HolidayCard() {
   const [greetingGroup, setGreetingGroup] = useState<GreetingGroup>("funny");
   const [pickedLine, setPickedLine] = useState<GreetingLine | null>(null);
   const generatedMessage = useRef("");
+  const [presetKey, setPresetKey] = useState<PresetVoiceKey>("female");
+  const [customVoice, setCustomVoice] = useState(false);
+  const [presetNames, setPresetNames] = useState(PRESET_VOICE_FALLBACK);
+  const [presetLoading, setPresetLoading] = useState(false);
+  const presetCache = useRef(new Map<string, Promise<PresetTake>>());
 
   // Cards made without a plan or credit pack show "aibeatsync.com" on the final card.
   const siteTag = !!status && !status.paid;
@@ -139,6 +151,10 @@ export default function HolidayCard() {
         setVoices(d.voices);
         setVoiceId(d.defaultVoiceId || d.voices[0]?.id || "");
       })
+      .catch(() => {});
+    fetch("/api/holiday/preset-voices", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { voices?: typeof PRESET_VOICE_FALLBACK } | null) => { if (d?.voices?.funny && d.voices.sentimental) setPresetNames(d.voices); })
       .catch(() => {});
     trackEvent("holiday_card_opened");
     return () => previewRef.current?.pause();
@@ -165,6 +181,47 @@ export default function HolidayCard() {
     setPickedLine(line);
     setMessage(next);
     trackEvent("holiday_card_line_picked", { line: line.id, group: line.group, theme });
+  }
+
+  /** The ready-made recording for a line, made on first use and shared after that. */
+  function presetTake(lineId: number, key: PresetVoiceKey): Promise<PresetTake> {
+    const id = `${theme}/${lineId}-${key}`;
+    let take = presetCache.current.get(id);
+    if (!take) {
+      take = fetch("/api/holiday/preset-voice", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ theme, lineId, voice: key }),
+      }).then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.objectPath) throw new Error(data?.error || "The ready-made voice isn't available right now.");
+        return data as PresetTake;
+      });
+      take.catch(() => presetCache.current.delete(id));
+      presetCache.current.set(id, take);
+    }
+    return take;
+  }
+
+  async function togglePresetPreview() {
+    previewRef.current?.pause();
+    if (previewing) return setPreviewing(false);
+    if (!pickedLine) return;
+    setPresetLoading(true);
+    try {
+      const take = await presetTake(pickedLine.id, presetKey);
+      const audio = new Audio(storageUrl(take.objectPath));
+      previewRef.current = audio;
+      audio.onended = () => setPreviewing(false);
+      setPreviewing(true);
+      await audio.play().catch(() => setPreviewing(false));
+      trackEvent("holiday_card_preset_previewed", { line: pickedLine.id, voice: presetKey, theme });
+    } catch (err) {
+      toast({ title: "Couldn't play it", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
+    } finally {
+      setPresetLoading(false);
+    }
   }
 
   async function addPhotos(files: FileList | null) {
@@ -248,8 +305,12 @@ export default function HolidayCard() {
 
   const chars = message.trim().length;
   const recordMode = voiceMode === "own";
-  const withVoice = voiceMode === "ai" && !!voiceId && chars > 0;
-  const voiceCredits = withVoice ? Math.max(NARRATION_CREDITS_PER_1000, Math.ceil(chars / 1000) * NARRATION_CREDITS_PER_1000) : 0;
+  // An unedited ready-made message plays the recording made for it, unless they chose another voice.
+  const presetAvailable = voiceMode === "ai" && !!pickedLine && chars > 0 && message === generatedMessage.current;
+  const usingPreset = presetAvailable && !customVoice;
+  const withVoice = voiceMode === "ai" && !usingPreset && !!voiceId && chars > 0;
+  const voiceCredits = usingPreset ? (user?.isAdmin ? 0 : HOLIDAY_PRESET_VOICE_CREDITS)
+    : withVoice ? Math.max(NARRATION_CREDITS_PER_1000, Math.ceil(chars / 1000) * NARRATION_CREDITS_PER_1000) : 0;
   const recordCredits = recordMode && ownTake && !user?.isAdmin ? HOLIDAY_RECORDED_VOICE_CREDITS : 0;
   const themeLocked = !!status?.themes.find((t) => t.id === theme)?.locked;
   const cardCredits = status && !status.paid ? status.cardCredits : 0;
@@ -284,6 +345,10 @@ export default function HolidayCard() {
       if (recordMode && ownTake?.objectPath) {
         const captions = ownTake.captions.map((c) => ({ ...c, t: c.t.trim() })).filter((c) => c.t);
         voice = { objectPath: ownTake.objectPath, sec: ownTake.recording.sec, captions, captionsOn: ownTake.captionsOn };
+      } else if (usingPreset && pickedLine) {
+        setBusy("Adding the voice…");
+        const take = await presetTake(pickedLine.id, presetKey);
+        voice = { objectPath: take.objectPath, sec: take.sec, captions: normalizeCaptions(take.captions) };
       } else if (withVoice) {
         setBusy("Recording the voice…");
         const res = await fetch("/api/narrations", {
@@ -349,7 +414,7 @@ export default function HolidayCard() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || `Your card could not be started (${res.status}).`);
-      trackEvent("holiday_card_created", { theme, photos: photos.length, voice: withVoice, paid: !!status?.paid, background, recorded: recordMode && !!ownTake, ...(recordMode ? { freestyle: ownMode === "free", captions: !!voice?.captions?.length && !!voice.captionsOn } : {}) });
+      trackEvent("holiday_card_created", { theme, photos: photos.length, voice: withVoice || usingPreset, preset: usingPreset, paid: !!status?.paid, background, recorded: recordMode && !!ownTake, ...(recordMode ? { freestyle: ownMode === "free", captions: !!voice?.captions?.length && !!voice.captionsOn } : {}) });
       setLocation(`/jobs/${data.job.id}`);
     } catch (err) {
       toast({ title: "Card not created", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
@@ -567,7 +632,30 @@ export default function HolidayCard() {
             </label>
             </>)}
 
-            {voiceMode === "ai" && (
+            {usingPreset && pickedLine && (
+            <div className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3" data-testid="holiday-preset-voice">
+              <p className="text-xs"><span className="font-semibold">Already recorded</span> in a {pickedLine.group === "funny" ? "playful" : "warm"} voice. Ready instantly · {HOLIDAY_PRESET_VOICE_CREDITS} credits.</p>
+              <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Ready-made voice">
+                {presetNames[pickedLine.group].map((v) => (
+                  <Button key={v.key} type="button" size="sm" role="radio" aria-checked={presetKey === v.key} variant={presetKey === v.key ? "default" : "outline"}
+                    onClick={() => { previewRef.current?.pause(); setPreviewing(false); setPresetKey(v.key); }}
+                    data-testid={`button-preset-voice-${v.key}`}>{v.name} ({v.key})</Button>
+                ))}
+                <Button type="button" size="sm" variant="outline" onClick={() => void togglePresetPreview()} disabled={presetLoading} data-testid="button-preset-preview">
+                  {presetLoading ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : previewing ? <Pause className="mr-1 h-3.5 w-3.5" /> : <Play className="mr-1 h-3.5 w-3.5" />}
+                  {presetLoading ? "Getting it ready…" : previewing ? "Stop" : "Hear it"}
+                </Button>
+              </div>
+              <button type="button" className="text-[11px] text-primary underline" onClick={() => { previewRef.current?.pause(); setPreviewing(false); setCustomVoice(true); }}
+                data-testid="button-preset-custom">Choose any voice instead ({HOLIDAY_AI_VOICE_CREDITS} credits)</button>
+            </div>
+            )}
+            {presetAvailable && customVoice && (
+              <button type="button" className="text-[11px] text-primary underline" onClick={() => { previewRef.current?.pause(); setPreviewing(false); setCustomVoice(false); }}
+                data-testid="button-preset-back">Use the ready-made recording instead ({HOLIDAY_PRESET_VOICE_CREDITS} credits, instant)</button>
+            )}
+
+            {voiceMode === "ai" && !usingPreset && (
             <div className="flex flex-wrap items-center gap-2">
               <select aria-label="Voice" value={voiceId} onChange={(e) => { previewRef.current?.pause(); setPreviewing(false); setVoiceId(e.target.value); }}
                 className="h-9 min-w-[12rem] flex-1 rounded-md border border-border/60 bg-background px-2 text-sm" data-testid="select-holiday-voice">
@@ -586,6 +674,8 @@ export default function HolidayCard() {
             <p className="text-[11px] text-muted-foreground" data-testid="text-holiday-cost">
               {recordMode
                 ? `Your own voice adds ${HOLIDAY_RECORDED_VOICE_CREDITS} credits, captions included${cardCredits ? `; this card uses ${cardCredits + HOLIDAY_RECORDED_VOICE_CREDITS} credits in all` : ""}. Your recording plays over the photos, with the holiday music underneath.`
+                : usingPreset
+                ? `The ready-made voice costs ${voiceCredits} credits${subtitlesAllowed ? " · subtitles included" : ""}.${cardCredits ? ` This card uses ${totalCredits} credits in all.` : " Only the voice uses credits."} Edit the message to have any voice read your own words.`
                 : withVoice
                 ? `${chars}/${HOLIDAY_MESSAGE_MAX} characters · the voice costs ${voiceCredits} credits${subtitlesAllowed ? " · subtitles included" : ""}.${cardCredits ? ` This card uses ${totalCredits} credits in all.` : " Only the voice uses credits."}`
                 : cardCredits ? `Music only: your card plays with holiday music and uses ${cardCredits} credits.` : voiceMode === "none" ? "Music only: your card plays with holiday music and uses no credits." : "Write a message and pick a voice to hear it read aloud."}
@@ -612,7 +702,7 @@ export default function HolidayCard() {
         <aside className="space-y-3">
           <h2 className="text-sm font-semibold">Preview</h2>
           <CardPreview theme={theme} kind="intro" headline={headline || HOLIDAY_LOOKS[theme].headline} sub={from.trim() ? `from ${from.trim()}` : ""} portrait={portrait} bg={background} photo={bgPhoto} />
-          <p className="text-center text-[11px] text-muted-foreground">Your photos play here, with music{withVoice || (recordMode && ownTake) ? " and your message" : ""}.</p>
+          <p className="text-center text-[11px] text-muted-foreground">Your photos play here, with music{withVoice || usingPreset || (recordMode && ownTake) ? " and your message" : ""}.</p>
           <CardPreview theme={theme} kind="outro" headline={closing || HOLIDAY_LOOKS[theme].closing} sub={from.trim() ? `Love, ${from.trim()}` : ""} site={siteTag} portrait={portrait} bg={background} photo={bgPhoto} />
         </aside>
       </div>

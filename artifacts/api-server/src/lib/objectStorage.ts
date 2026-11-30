@@ -391,6 +391,16 @@ export class ObjectStorageService {
     return `/objects/holiday-music/${theme}.mp3`;
   }
 
+  /** A ready-made card voice (or its timing JSON), shared by every card. */
+  async uploadHolidayVoice(name: string, buffer: Buffer, contentType: string): Promise<string> {
+    if (!/^[a-z]+\/\d+-(female|male)\.(mp3|json)$/.test(name)) throw new Error("Bad holiday voice name");
+    const objectEntityPath = `${this.getPrivateObjectDir()}/holiday-voices/${name}`;
+    const { bucketName, objectName } = parseObjectPath(objectEntityPath);
+    const file = objectStorageClient.bucket(bucketName).file(objectName);
+    await writeBufferAbortable(file, buffer, { metadata: { contentType }, resumable: false });
+    return `/objects/holiday-voices/${name}`;
+  }
+
   async uploadAudioBuffer(buffer: Buffer, songId: string, ext = "mp3", userId?: string): Promise<string> {
     const privateObjectDir = this.getPrivateObjectDir();
     const ownerPrefix = userId ? `${userId}/` : "";

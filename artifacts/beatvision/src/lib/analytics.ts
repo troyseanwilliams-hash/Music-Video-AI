@@ -65,8 +65,9 @@ export interface AnalyticsEventMap {
   holiday_card_images: { count: number };
   song_script_written: { scenes: number; lyrics: boolean; sections: boolean };
   image_example_used: { style: string };
-  holiday_card_created: { theme: string; photos: number; voice: boolean; paid: boolean; background?: string; recorded?: boolean; freestyle?: boolean; captions?: boolean };
+  holiday_card_created: { theme: string; photos: number; voice: boolean; preset?: boolean; paid: boolean; background?: string; recorded?: boolean; freestyle?: boolean; captions?: boolean };
   holiday_card_line_picked: { line: number; group: string; theme: string };
+  holiday_card_preset_previewed: { line: number; voice: string; theme: string };
   gallery_images_uploaded: { count: number };
   partner_application_sent: { subscribers: string };
   partner_channel_clicked: { channel: string };

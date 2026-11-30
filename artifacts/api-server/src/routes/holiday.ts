@@ -4,7 +4,12 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { db, jobsTable, lockActiveCredits, usersTable } from "@workspace/db";
 import { canUseBrandKit } from "../lib/paidCreditEntitlement.js";
 import { HOLIDAY_THEMES, HOLIDAY_THEME_IDS, holidayMusicPath, HOLIDAY_CARD_CREDITS, type HolidayTheme } from "../lib/holidayCards.js";
-import { synthesizeMusic } from "../lib/narration.js";
+import { synthesizeMusic, synthesizeNarration } from "../lib/narration.js";
+import { alignmentToCaptions, type NarrationCaption } from "../lib/narrationCaptions.js";
+import {
+  allPresets, HOLIDAY_PRESET_VOICE_CREDITS, PRESET_VOICE_KEYS, PRESET_VOICES, presetLine, presetScript,
+  presetVoiceMetaPath, presetVoicePath, type PresetVoiceKey,
+} from "../lib/holidayPresetVoices.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
 import { captionsForRecording, recordingCaptionsAvailable, transcribeRecording } from "../lib/recordingCaptions.js";
 
@@ -66,6 +71,89 @@ router.post("/holiday/music/:theme", async (req, res) => {
     req.log.error({ error, theme }, "Holiday music failed");
     res.status(503).json({ error: "Holiday music is busy right now. Please try again in a minute." });
   }
+});
+
+// Ready-made voices: each ready-made message is recorded once per theme and
+// voice, then shared by every card (see lib/holidayPresetVoices.ts).
+interface PresetVoice { objectPath: string; sec: number; captions: NarrationCaption[] }
+const presetPending = new Map<string, Promise<PresetVoice>>();
+const isAdminEmail = (email?: string | null) =>
+  !!(process.env.ADMIN_EMAIL && email && email.toLowerCase() === process.env.ADMIN_EMAIL.toLowerCase());
+
+async function ensurePresetVoice(theme: HolidayTheme, lineId: number, voice: PresetVoiceKey): Promise<PresetVoice> {
+  const line = presetLine(theme, lineId);
+  if (!line) throw new Error("Unknown ready-made message");
+  const objectPath = presetVoicePath(theme, lineId, voice);
+  const metaPath = presetVoiceMetaPath(theme, lineId, voice);
+  if (await storage.objectExists(metaPath)) {
+    const meta = JSON.parse((await storage.downloadObjectBuffer(metaPath)).toString("utf8")) as Omit<PresetVoice, "objectPath">;
+    return { objectPath, sec: meta.sec, captions: meta.captions ?? [] };
+  }
+  const key = `${theme}/${lineId}-${voice}`;
+  let job = presetPending.get(key);
+  if (!job) {
+    job = (async () => {
+      const speech = await synthesizeNarration(presetScript(line, theme), PRESET_VOICES[line.group][voice].id);
+      const ends = speech.alignment?.character_end_times_seconds ?? [];
+      const sec = Math.round((ends.length ? Math.max(...ends) : 0) * 100) / 100;
+      if (!sec) throw new Error("Ready-made voice came back without timing");
+      const captions = alignmentToCaptions(speech.alignment);
+      await storage.uploadHolidayVoice(`${key}.mp3`, speech.buffer, "audio/mpeg");
+      // The timing file is written last: it marks the recording as finished.
+      await storage.uploadHolidayVoice(`${key}.json`, Buffer.from(JSON.stringify({ sec, captions })), "application/json");
+      return { objectPath, sec, captions };
+    })().finally(() => presetPending.delete(key));
+    presetPending.set(key, job);
+  }
+  return job;
+}
+
+router.get("/holiday/preset-voices", (_req, res) => {
+  res.json({
+    credits: HOLIDAY_PRESET_VOICE_CREDITS,
+    voices: Object.fromEntries(Object.entries(PRESET_VOICES).map(([group, v]) => [group,
+      PRESET_VOICE_KEYS.map((key) => ({ key, name: v[key].name }))])),
+  });
+});
+
+router.post("/holiday/preset-voice", async (req, res) => {
+  if (!req.isAuthenticated()) return void res.status(401).json({ error: "Unauthorized" });
+  const theme = req.body?.theme as HolidayTheme;
+  const lineId = Number(req.body?.lineId);
+  const voice = req.body?.voice as PresetVoiceKey;
+  if (!PRESET_VOICE_KEYS.includes(voice) || !Number.isInteger(lineId) || !presetLine(theme, lineId)) {
+    return void res.status(400).json({ error: "Pick a ready-made message for this theme." });
+  }
+  try {
+    res.json(await ensurePresetVoice(theme, lineId, voice));
+  } catch (error) {
+    req.log.error({ error, theme, lineId, voice }, "Ready-made card voice failed");
+    res.status(503).json({ error: "The ready-made voice isn't available right now. Try again, or pick another voice." });
+  }
+});
+
+// Admin: record every ready-made voice ahead of time so each one plays instantly.
+let warming: { done: number; failed: number; total: number; running: boolean } | null = null;
+router.post("/admin/holiday/preset-voices/warm", (req, res) => {
+  if (!req.isAuthenticated() || !isAdminEmail(req.user.email)) return void res.status(403).json({ error: "Forbidden" });
+  if (warming?.running) return void res.json(warming);
+  const all = allPresets();
+  const state = { done: 0, failed: 0, total: all.length, running: true };
+  warming = state;
+  void (async () => {
+    for (const p of all) {
+      try { await ensurePresetVoice(p.theme, p.line.id, p.voice); state.done++; } catch (error) {
+        state.failed++;
+        req.log.error({ error, theme: p.theme, lineId: p.line.id, voice: p.voice }, "Warming ready-made voice failed");
+      }
+    }
+    state.running = false;
+  })();
+  res.json(state);
+});
+router.get("/admin/holiday/preset-voices/warm", (req, res) => {
+  if (!req.isAuthenticated() || !isAdminEmail(req.user.email)) return void res.status(403).json({ error: "Forbidden" });
+  res.json(warming ?? { done: 0, failed: 0, total: allPresets().length, running: false });
 });
 
 /** Caption requests per account per day (each one is a paid transcription). */
