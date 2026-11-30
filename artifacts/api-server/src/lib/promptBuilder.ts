@@ -679,7 +679,9 @@ export async function writeTimedScenes(input: TimedScenesInput): Promise<{ scene
   let source = "";
   for (let start = 0; start < count; start += size) {
     const end = Math.min(count, start + size);
-    const part = await writeTimedSceneBatch(input, start, end, all);
+    // One retry: a single bad reply shouldn't drop the whole script.
+    const part = await writeTimedSceneBatch(input, start, end, all)
+      ?? await writeTimedSceneBatch(input, start, end, all);
     if (!part) return null;
     all.push(...part.scenes);
     source = part.source;
@@ -728,16 +730,17 @@ async function writeTimedSceneBatch(
       `Write exactly ${count} scenes for these segments:\n${segmentList}`,
       ...(partial ? [`Return only these ${count} new scenes (${from + 1}-${to}), not the scenes already written.`] : []),
     ].join("\n\n"),
-    Math.min(8000, 300 + count * 110),
+    // Room for the whole video: some replies write every scene, not just this batch.
+    Math.min(8000, 400 + (partial ? totalCount : count) * 150),
     0.8,
     90_000,
   );
   const parsed = out ? extractJson<{ scenes?: unknown }>(out.text) : null;
   let raw = Array.isArray(parsed?.scenes) ? parsed!.scenes : [];
-  // Some replies repeat the earlier scenes before the new ones: keep the new ones.
-  if (partial && from > 0 && raw.length >= to) raw = raw.slice(from, to);
+  // Some replies write the earlier (or all) scenes too: keep this batch's ones.
+  if (partial && raw.length > count && raw.length >= to) raw = raw.slice(from, to);
   if (raw.length < count) {
-    logger.warn({ from, to, got: raw.length }, "Timed scene batch returned too few scenes");
+    logger.warn({ from, to, got: raw.length, replyChars: out?.text.length ?? 0, parsed: Boolean(parsed) }, "Timed scene batch returned too few scenes");
     return null;
   }
   const maxPrompt = Math.max(120, Math.min(420, Math.floor((MAX_SCENE_SCRIPT_LENGTH - totalCount * 8) / totalCount)));
