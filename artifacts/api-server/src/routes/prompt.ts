@@ -258,7 +258,11 @@ router.post("/prompt/video-scenes", async (req: Request, res: Response) => {
           plan = replanned;
           written = draft.scenes;
           source = draft.source;
+        } else {
+          logger.warn({ written: draft.scenes.length, replanned: replanned.shots.length, expected: base.shots.length }, "Timed scene script did not re-plan to the same scene count");
         }
+      } else {
+        logger.warn({ length: script.length }, "Timed scene script too long");
       }
     }
     if (!written) logger.warn({ scenes: base.shots.length }, "Timed scene writer unavailable; using planner prompts");

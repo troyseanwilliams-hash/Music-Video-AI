@@ -684,7 +684,10 @@ export async function writeTimedScenes(input: TimedScenesInput): Promise<{ scene
     all.push(...part.scenes);
     source = part.source;
   }
-  if (new Set(all.map((sc) => sc.imagePrompt.toLowerCase())).size < Math.ceil(count * 0.8)) return null;
+  if (new Set(all.map((sc) => sc.imagePrompt.toLowerCase())).size < Math.ceil(count * 0.8)) {
+    logger.warn({ count }, "Timed scene batches repeated scenes");
+    return null;
+  }
   return { scenes: all, source };
 }
 
@@ -723,23 +726,35 @@ async function writeTimedSceneBatch(
         ...(previous.length ? [`Scenes already written (continue from here, keep characters consistent, do not repeat them):\n${previous.map((sc, i) => `${i + 1}. ${sc.title}`).join("\n")}\nLast scene: ${previous[previous.length - 1]!.imagePrompt}`] : []),
       ] : []),
       `Write exactly ${count} scenes for these segments:\n${segmentList}`,
+      ...(partial ? [`Return only these ${count} new scenes (${from + 1}-${to}), not the scenes already written.`] : []),
     ].join("\n\n"),
     Math.min(8000, 300 + count * 110),
     0.8,
     90_000,
   );
   const parsed = out ? extractJson<{ scenes?: unknown }>(out.text) : null;
-  const raw = Array.isArray(parsed?.scenes) ? parsed!.scenes : [];
-  if (raw.length < count) return null;
+  let raw = Array.isArray(parsed?.scenes) ? parsed!.scenes : [];
+  // Some replies repeat the earlier scenes before the new ones: keep the new ones.
+  if (partial && from > 0 && raw.length >= to) raw = raw.slice(from, to);
+  if (raw.length < count) {
+    logger.warn({ from, to, got: raw.length }, "Timed scene batch returned too few scenes");
+    return null;
+  }
   const maxPrompt = Math.max(120, Math.min(420, Math.floor((MAX_SCENE_SCRIPT_LENGTH - totalCount * 8) / totalCount)));
   const scenes = raw.slice(0, count).map((item, i) => {
     const rec = item && typeof item === "object" ? item as Record<string, unknown> : {};
     const imagePrompt = compactSceneText(rec.imagePrompt, maxPrompt, "").replace(/\n/g, " ");
     return { title: compactSceneText(rec.title, 60, `Scene ${from + i + 1}`), imagePrompt };
   });
-  if (scenes.some((sc) => sc.imagePrompt.length < 20)) return null;
+  if (scenes.some((sc) => sc.imagePrompt.length < 20)) {
+    logger.warn({ from, to }, "Timed scene batch had an empty scene");
+    return null;
+  }
   // Reject output that just repeats one scene.
-  if (new Set(scenes.map((sc) => sc.imagePrompt.toLowerCase())).size < Math.ceil(count * 0.8)) return null;
+  if (new Set(scenes.map((sc) => sc.imagePrompt.toLowerCase())).size < Math.ceil(count * 0.8)) {
+    logger.warn({ from, to }, "Timed scene batch repeated one scene");
+    return null;
+  }
   return { scenes, source: out!.source };
 }
 
