@@ -629,7 +629,8 @@ Rules:
 - Return exactly the requested number of scenes, in order, one for each segment.
 - Build a real story arc across the segments: opening and setup, rising action, a turning point, climax and resolution. Pace it to the running time.
 - Every scene must show something new: a different moment, action, setting, angle or emotional beat. Never repeat or paraphrase the story idea as a scene.
-- Each imagePrompt is 25-45 words, concrete and visual: the subject and what they are doing, the setting, then lighting, mood and composition. It describes one moment and one location that can be animated for about 10 seconds.
+- Each imagePrompt is concrete and visual: the subject and what they are doing, the setting, then lighting, mood and composition, in one location. For segments of about 10 seconds or less, write 25-45 words describing one moment.
+- Segments longer than about 12 seconds need more direction: write 45-80 words describing a short continuous sequence in that one location, how it starts, what changes, and where it ends, plus the camera move (for example a slow push in or a pan), so the whole segment has purposeful motion.
 - Keep recurring characters consistent: give the main character the same short visible description in every scene they appear in (for example "a scruffy golden retriever with a red collar").
 - When segments list the song part and energy, pace the story to the music: build up through verses and quiet parts, put the biggest, most dramatic moments on high-energy parts such as the chorus or drop, and use calmer, more intimate scenes for low-energy parts, intros and outros.
 - When a segment lists what is sung, show imagery that reflects those words, literally or as a visual metaphor, while keeping the story continuous. Never write the lyrics on screen.
@@ -743,7 +744,8 @@ async function writeTimedSceneBatch(
     logger.warn({ from, to, got: raw.length, replyChars: out?.text.length ?? 0, parsed: Boolean(parsed) }, "Timed scene batch returned too few scenes");
     return null;
   }
-  const maxPrompt = Math.max(120, Math.min(420, Math.floor((MAX_SCENE_SCRIPT_LENGTH - totalCount * 8) / totalCount)));
+  const longScenes = input.segments.some((seg) => seg.duration > 12);
+  const maxPrompt = Math.max(120, Math.min(longScenes ? 600 : 420, Math.floor((MAX_SCENE_SCRIPT_LENGTH - totalCount * 8) / totalCount)));
   const scenes = raw.slice(0, count).map((item, i) => {
     const rec = item && typeof item === "object" ? item as Record<string, unknown> : {};
     const imagePrompt = compactSceneText(rec.imagePrompt, maxPrompt, "").replace(/\n/g, " ");

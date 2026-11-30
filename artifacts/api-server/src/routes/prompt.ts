@@ -170,6 +170,8 @@ const VideoSceneListBody = z.object({
   requestedDuration: z.string().trim().regex(/^(full|\d{1,4})$/).optional(),
   /** Song lyrics (plain or timed LRC); scenes follow what is sung in each segment. */
   lyrics: z.string().max(MAX_LYRICS_LENGTH).optional(),
+  /** Generate's chosen engine, so scenes match its segment lengths (Kling 4.0: up to 30s). */
+  aiProvider: z.enum(["runway", "kling", "kling_v4"]).optional(),
 });
 
 router.post("/prompt/video-scenes", async (req: Request, res: Response) => {
@@ -224,6 +226,7 @@ router.post("/prompt/video-scenes", async (req: Request, res: Response) => {
       requestedDuration,
       generationMode: "narrative" as const,
       analysis: verifiedAnalysis as never,
+      aiProvider: parsed.data.aiProvider ?? null,
     };
     const base = planShots({ prompt: story, ...planInput });
     const timing = base.shots.map((shot) => ({

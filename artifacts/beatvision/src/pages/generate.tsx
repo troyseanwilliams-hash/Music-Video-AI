@@ -1487,6 +1487,7 @@ function GenerateWorkspace() {
         body: JSON.stringify({
           story: prompt.trim(),
           style: selectedStyle,
+          aiProvider,
           hasReferenceImage: Boolean(refImageObjectPath),
           ...(noAudio
             ? { durationSeconds: Math.max(10, Math.round(silentFilmDurationSeconds)) }
@@ -3571,7 +3572,7 @@ function GenerateWorkspace() {
                   </label>
                 )}
                 <p className="w-full text-xs text-muted-foreground">
-                  Type a theme or short story above, then write one scene for every 10 seconds of {selectedAudioObjectPath ? "the song, timed to its verses, chorus and energy" : "your video"}{lyricsText.trim() && selectedAudioObjectPath ? ", following your lyrics" : ""}. Writing the script is free.
+                  Type a theme or short story above, then write one scene for {aiProvider === "kling_v4" ? "each Kling 4.0 segment (up to 30 seconds, with fuller direction)" : "every 10 seconds"} of {selectedAudioObjectPath ? "the song, timed to its verses, chorus and energy" : "your video"}{lyricsText.trim() && selectedAudioObjectPath ? ", following your lyrics" : ""}. Writing the script is free.
                 </p>
               </div>
             )}
