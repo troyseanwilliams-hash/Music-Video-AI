@@ -96,6 +96,85 @@ from = "/podcast/*"
 to = "/seo/private.html"
 
 [[services.production.rewrites]]
+from = "/holiday-card"
+to = "/seo/holiday-card.html"
+[[services.production.rewrites]]
+from = "/gift"
+to = "/seo/gift.html"
+[[services.production.rewrites]]
+from = "/nbnf"
+to = "/seo/nbnf.html"
+[[services.production.rewrites]]
+from = "/sot"
+to = "/seo/sot.html"
+[[services.production.rewrites]]
+from = "/ai-music-video-generator"
+to = "/seo/ai-music-video-generator.html"
+[[services.production.rewrites]]
+from = "/ai-lyric-video"
+to = "/seo/ai-lyric-video.html"
+[[services.production.rewrites]]
+from = "/instrumental-generator"
+to = "/seo/instrumental-generator.html"
+[[services.production.rewrites]]
+from = "/suno-to-video"
+to = "/seo/suno-to-video.html"
+[[services.production.rewrites]]
+from = "/podcast-to-video"
+to = "/seo/podcast-to-video.html"
+[[services.production.rewrites]]
+from = "/slideshow-maker"
+to = "/seo/slideshow-maker.html"
+[[services.production.rewrites]]
+from = "/wedding-slideshow-maker"
+to = "/seo/wedding-slideshow-maker.html"
+[[services.production.rewrites]]
+from = "/capcut-alternative"
+to = "/seo/capcut-alternative.html"
+[[services.production.rewrites]]
+from = "/suno"
+to = "/seo/suno.html"
+[[services.production.rewrites]]
+from = "/spotify-canvas"
+to = "/seo/spotify-canvas.html"
+[[services.production.rewrites]]
+from = "/partners"
+to = "/seo/partners.html"
+[[services.production.rewrites]]
+from = "/tutorial/script-to-video"
+to = "/seo/tutorial/script-to-video.html"
+[[services.production.rewrites]]
+from = "/support"
+to = "/seo/support.html"
+[[services.production.rewrites]]
+from = "/terms"
+to = "/seo/terms.html"
+[[services.production.rewrites]]
+from = "/privacy"
+to = "/seo/privacy.html"
+[[services.production.rewrites]]
+from = "/dmca"
+to = "/seo/dmca.html"
+[[services.production.rewrites]]
+from = "/hip-hop-music-video-generator"
+to = "/seo/hip-hop-music-video-generator.html"
+[[services.production.rewrites]]
+from = "/edm-music-video-generator"
+to = "/seo/edm-music-video-generator.html"
+[[services.production.rewrites]]
+from = "/rock-music-video-generator"
+to = "/seo/rock-music-video-generator.html"
+[[services.production.rewrites]]
+from = "/pop-music-video-generator"
+to = "/seo/pop-music-video-generator.html"
+[[services.production.rewrites]]
+from = "/country-music-video-generator"
+to = "/seo/country-music-video-generator.html"
+[[services.production.rewrites]]
+from = "/lofi-music-video-generator"
+to = "/seo/lofi-music-video-generator.html"
+
+[[services.production.rewrites]]
 from = "/*"
 to = "/index.html"
 

@@ -88,6 +88,118 @@ export const publicRouteSeo: Record<string, RouteSeo> = {
     title: "Script to Story Video | AIBeatSync",
     description: "Paste your story. AIBeatSync adds narration, AI scenes and captions for a ready-to-post story video.",
   },
+  // Landing, help and legal pages. These also come out as static HTML, so search
+  // engines see each page's own title, description and canonical before any script runs.
+  "/ai-music-video-generator": {
+    path: "/ai-music-video-generator",
+    title: "AI Music Video Generator — Turn a Song Into a Video | AIBeatSync",
+    description: "Turn any song into a cinematic, beat-synced AI music video in minutes. Upload a track or generate one, pick a style, and download a video ready for YouTube, TikTok, and Reels.",
+  },
+  "/ai-lyric-video": {
+    path: "/ai-lyric-video",
+    title: "AI Lyric Video Maker — Add Animated Lyrics to Your Song | AIBeatSync",
+    description: "Make a lyric video from your song with AI. Generate a beat-synced music video and burn in karaoke-style animated lyrics — synced to the beat and ready to post.",
+  },
+  "/instrumental-generator": {
+    path: "/instrumental-generator",
+    title: "AI Instrumental Generator — Royalty-Free Beats | AIBeatSync",
+    description: "Generate royalty-free instrumental music with AI using credits. New accounts get 150 free credits; unused welcome credits expire when the 7-day trial ends.",
+  },
+  "/suno-to-video": {
+    path: "/suno-to-video",
+    title: "Suno to Video — Turn Your Suno Song Into an AI Music Video | AIBeatSync",
+    description: "Made a song in Suno? Turn it into a cinematic, beat-synced AI music video. Paste your Suno link or upload the track, pick a style, and export for YouTube, TikTok, and Reels.",
+  },
+  "/podcast-to-video": {
+    path: "/podcast-to-video",
+    title: "Podcast to Video — Turn Your Episode Into an AI Music Video | AIBeatSync",
+    description: "Made an episode on AIPodSync (or recorded your own)? Turn the audio into a cinematic AI video — upload the file, pick a style, and export for YouTube, TikTok, and Reels.",
+  },
+  "/slideshow-maker": {
+    path: "/slideshow-maker",
+    title: "AI Slideshow Maker — Turn Photos Into a Video With Music | AIBeatSync",
+    description: "Turn your photos into a beautiful slideshow video with music and smooth transitions. Perfect for weddings, events, and work presentations — no editing skills needed. Free to start.",
+  },
+  "/wedding-slideshow-maker": {
+    path: "/wedding-slideshow-maker",
+    title: "Wedding Slideshow Maker — Photos to a Video With Music | AIBeatSync",
+    description: "Make a beautiful wedding slideshow from your photos in minutes. Add music and smooth transitions and export a video to share — no editing skills needed. Free to start.",
+  },
+  "/capcut-alternative": {
+    path: "/capcut-alternative",
+    title: "A Simpler CapCut Alternative — AI Video & Slideshow Editor | AIBeatSync",
+    description: "Looking for a CapCut alternative? AIBeatSync's Creator Studio is a simple, AI-powered editor for slideshows, music videos, and social clips — timeline editing, music, transitions, and one-click social exports.",
+  },
+  "/suno": {
+    path: "/suno",
+    title: "Suno to Music Video | AIBeatSync",
+    description: "Import a public Suno song and create a beat-synced AI music video. Review generation costs before you start; lyric overlays are optional.",
+  },
+  "/spotify-canvas": {
+    path: "/spotify-canvas",
+    title: "Spotify Canvas Maker | AIBeatSync",
+    description: "Make a looping Spotify Canvas for your track in one click. AI-generated 9:16 visuals synced to your music — ready to upload in Spotify for Artists.",
+  },
+  "/partners": {
+    path: "/partners",
+    title: "YouTube Partners | AIBeatSync",
+    description: "Watch our YouTube channels, and apply to the AIBeatSync YouTube Partner program: free monthly credits to make videos for your channel.",
+  },
+  "/tutorial/script-to-video": {
+    path: "/tutorial/script-to-video",
+    title: "Script to Video Tutorial: Overlays, Music & Captions | AIBeatSync",
+    description: "Step-by-step guide to Creator Studio: add your main video, layer overlays, time background music and text, then export for TikTok, Reels and Shorts.",
+  },
+  "/support": {
+    path: "/support",
+    title: "Help & Support | AIBeatSync",
+    description: "Get help with AIBeatSync videos, credits, billing and your account. Send us a ticket and we'll get back to you.",
+  },
+  "/terms": {
+    path: "/terms",
+    title: "Terms of Service | AIBeatSync",
+    description: "The terms that apply when you use AIBeatSync to create AI videos, images and music.",
+  },
+  "/privacy": {
+    path: "/privacy",
+    title: "Privacy Policy | AIBeatSync",
+    description: "How AIBeatSync collects, uses and protects your information.",
+  },
+  "/dmca": {
+    path: "/dmca",
+    title: "DMCA & Copyright Policy | AIBeatSync",
+    description: "How to report content on AIBeatSync that you believe infringes your copyright, and how we respond.",
+  },
+  "/hip-hop-music-video-generator": {
+    path: "/hip-hop-music-video-generator",
+    title: "Hip-Hop Music Video Generator — AI Hip-Hop Videos | AIBeatSync",
+    description: "Turn your Hip-Hop track into a cinematic, beat-synced AI music video. Upload or generate a Hip-Hop song, pick a look, and export visuals ready for YouTube, TikTok, and Reels.",
+  },
+  "/edm-music-video-generator": {
+    path: "/edm-music-video-generator",
+    title: "EDM Music Video Generator — AI EDM Videos | AIBeatSync",
+    description: "Turn your EDM track into a cinematic, beat-synced AI music video. Upload or generate a EDM song, pick a look, and export visuals ready for YouTube, TikTok, and Reels.",
+  },
+  "/rock-music-video-generator": {
+    path: "/rock-music-video-generator",
+    title: "Rock Music Video Generator — AI Rock Videos | AIBeatSync",
+    description: "Turn your Rock track into a cinematic, beat-synced AI music video. Upload or generate a Rock song, pick a look, and export visuals ready for YouTube, TikTok, and Reels.",
+  },
+  "/pop-music-video-generator": {
+    path: "/pop-music-video-generator",
+    title: "Pop Music Video Generator — AI Pop Videos | AIBeatSync",
+    description: "Turn your Pop track into a cinematic, beat-synced AI music video. Upload or generate a Pop song, pick a look, and export visuals ready for YouTube, TikTok, and Reels.",
+  },
+  "/country-music-video-generator": {
+    path: "/country-music-video-generator",
+    title: "Country Music Video Generator — AI Country Videos | AIBeatSync",
+    description: "Turn your Country track into a cinematic, beat-synced AI music video. Upload or generate a Country song, pick a look, and export visuals ready for YouTube, TikTok, and Reels.",
+  },
+  "/lofi-music-video-generator": {
+    path: "/lofi-music-video-generator",
+    title: "Lo-Fi Music Video Generator — AI Lo-Fi Videos | AIBeatSync",
+    description: "Turn your Lo-Fi track into a cinematic, beat-synced AI music video. Upload or generate a Lo-Fi song, pick a look, and export visuals ready for YouTube, TikTok, and Reels.",
+  },
 };
 
 const privatePaths = new Set([
@@ -96,16 +208,8 @@ const privatePaths = new Set([
   "/suite", "/podcast",
 ]);
 
-export const legacyPublicPaths = new Set([
-  "/terms", "/dmca", "/privacy", "/support", "/suno",
-  "/spotify-canvas", "/ai-music-video-generator", "/ai-lyric-video",
-  "/instrumental-generator", "/suno-to-video", "/tutorial/script-to-video",
-  "/podcast-to-video", "/hip-hop-music-video-generator",
-  "/edm-music-video-generator", "/rock-music-video-generator",
-  "/pop-music-video-generator", "/country-music-video-generator",
-  "/lofi-music-video-generator", "/slideshow-maker",
-  "/wedding-slideshow-maker", "/capcut-alternative", "/lyric-sync",
-]);
+// Pages that still set their own title and description in the browser.
+export const legacyPublicPaths = new Set(["/lyric-sync"]);
 
 export function seoForPath(pathname: string): RouteSeo {
   const path = pathname.replace(/\/+$/, "") || "/";

@@ -65,14 +65,14 @@ function routeHtmlPlugin(): Plugin {
       writeRoute("index.html", renderRouteHtml(html, publicRouteSeo["/"]));
       for (const [route, seo] of Object.entries(publicRouteSeo)) {
         if (route === "/") continue;
+        // Only seo/<route>.html (served by the rewrites in .replit-artifact/artifact.toml).
+        // A <route>/index.html folder makes the static host redirect /route to /route/,
+        // which then falls through to the home page's title and canonical.
         writeRoute(`seo${route}.html`, renderRouteHtml(html, seo));
-        writeRoute(`${route.slice(1)}/index.html`, renderRouteHtml(html, seo));
       }
-      writeRoute("signup/index.html", renderRouteHtml(html, publicRouteSeo["/register"]));
       for (const route of ["/dashboard", "/editor", "/settings", "/prompt-studio", "/forgot-password",
         "/reset-password", "/redeem", "/admin", "/podcast", "/suite"]) {
         const privateHtml = renderRouteHtml(html, seoForPath(route));
-        writeRoute(`${route.slice(1)}/index.html`, privateHtml);
         writeRoute(`seo${route}.html`, privateHtml);
       }
       // Tokenized/private IDs cannot have a known canonical at build time.
