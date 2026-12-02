@@ -20,6 +20,8 @@ import {
 import { AuroraBackground } from "@/components/AuroraBackground";
 import { useSEO } from "@/hooks/useSEO";
 import { FREE_OFFER_COPY, freeOfferTerms } from "@/lib/freeOffer";
+import { cardSeasonLive } from "@/lib/cardSeason";
+import { CardExampleVideo } from "@/components/cards/CardExample";
 
 // One path per kind of audio. Each card goes straight into the right tool.
 const AUDIO_PATHS = [
@@ -145,12 +147,55 @@ export default function Home() {
   };
   const startHref = isAuthenticated ? "/generate" : buildAuthUrl("/register", { returnTo: "/generate" });
   const studioHref = isAuthenticated ? "/editor" : buildAuthUrl("/register", { returnTo: "/editor" });
+  // Through Valentine's Day the page leads with video cards, which visitors can
+  // make without an account. The any-audio hero follows right below.
+  const cardSeason = cardSeasonLive();
+  const AudioHeading = cardSeason ? "h2" : "h1";
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-black text-white selection:bg-primary/30">
       <main className="flex-1">
+        {/* Seasonal hero: video cards, no account needed to start. */}
+        {cardSeason && (
+          <section className="relative overflow-hidden border-b border-white/5 bg-gradient-to-br from-[#7a1020] via-[#3a0a12] to-black" data-testid="section-card-hero">
+            <div className="container mx-auto max-w-6xl px-4 pt-10 pb-12 md:pt-16 md:pb-16">
+              <div className="flex flex-col items-center gap-8 lg:flex-row lg:gap-12">
+                <div className="flex flex-1 flex-col items-center text-center lg:items-start lg:text-left">
+                  <div className="mb-5 inline-flex items-center rounded-full border border-[#e8c46a]/30 bg-black/30 px-4 py-1.5 text-xs font-medium text-[#f0d080] sm:text-sm">
+                    <Gift className="mr-2 h-4 w-4" />
+                    Christmas · Hanukkah · New Year · birthdays · Valentine's Day
+                  </div>
+                  <h1 className="mb-5 text-4xl font-extrabold leading-[1.05] tracking-tighter sm:text-5xl md:text-6xl" data-testid="text-card-hero-title">
+                    Make a holiday video card{" "}
+                    <span className="text-[#e8c46a]">in a minute.</span>
+                  </h1>
+                  <p className="mb-7 max-w-xl text-base leading-relaxed text-white/75 sm:text-lg">
+                    Your photos, holiday music and a warm voice reading your message. Send it by email or text, or post it anywhere.
+                  </p>
+                  <div className="flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row lg:items-start">
+                    <Link href="/holiday-card" onClick={() => trackCTA("card_hero", "open_holiday", "Make a card free")} data-testid="link-card-hero">
+                      <Button size="lg" className="w-full rounded-full bg-[#e8c46a] px-8 text-base font-semibold text-black hover:bg-[#f0d080] sm:w-auto">
+                        Make a card free <ArrowRight className="ml-2 h-5 w-5" />
+                      </Button>
+                    </Link>
+                    <a href="#make-videos" onClick={() => trackCTA("card_hero", "see_videos", "Or make short videos")} className="text-sm text-white/70 underline-offset-4 hover:text-white hover:underline" data-testid="link-card-hero-videos">
+                      Or turn any audio into short videos
+                    </a>
+                  </div>
+                  <p className="mt-3 text-xs text-white/60" data-testid="text-card-hero-free">
+                    Your first card is free. Start right away, no account needed until you create it.
+                  </p>
+                </div>
+                <div className="w-full max-w-[240px] shrink-0 sm:max-w-[280px]">
+                  <CardExampleVideo where="home_hero" className="rounded-3xl border-white/10 shadow-2xl shadow-black/50" />
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Hero: the promise, one example, one primary action. */}
-        <section className="relative overflow-hidden border-b border-white/5">
+        <section id="make-videos" className="relative scroll-mt-16 overflow-hidden border-b border-white/5">
           <div className="absolute inset-0 z-0">
             <AuroraBackground />
           </div>
@@ -162,10 +207,10 @@ export default function Home() {
                   <Sparkles className="mr-2 h-4 w-4 text-primary" />
                   Songs · podcasts · stories · your own footage
                 </div>
-                <h1 className="mb-5 text-4xl font-extrabold leading-[1.05] tracking-tighter sm:text-5xl md:text-6xl" data-testid="text-hero-title">
+                <AudioHeading className="mb-5 text-4xl font-extrabold leading-[1.05] tracking-tighter sm:text-5xl md:text-6xl" data-testid="text-hero-title">
                   Turn any audio into{" "}
                   <span className="bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">short videos.</span>
-                </h1>
+                </AudioHeading>
                 <p className="mb-7 max-w-xl text-base font-light leading-relaxed text-white/65 sm:text-lg">
                   Drop in a song, a podcast episode, a voice note or a script. Get captioned, beat-synced videos for TikTok, Reels, Shorts and YouTube in minutes.
                 </p>
@@ -210,15 +255,15 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Seasonal: holiday video cards */}
-        <section className="border-b border-white/5 bg-gradient-to-r from-[#7a1020] via-[#3a0a12] to-black py-6" data-testid="section-holiday-banner">
+        {/* Seasonal: holiday video cards (the card hero above covers it during card season) */}
+        {!cardSeason && <section className="border-b border-white/5 bg-gradient-to-r from-[#7a1020] via-[#3a0a12] to-black py-6" data-testid="section-holiday-banner">
           <div className="container mx-auto flex max-w-5xl flex-col items-center gap-3 px-4 text-center md:flex-row md:justify-between md:text-left">
             <p className="flex items-center gap-2 text-white"><Gift className="h-5 w-5 shrink-0 text-[#e8c46a]" /><span><strong>New: holiday video cards.</strong> Your photos, holiday music and a voice reading your message. Birthday and Valentine's cards too. Your first card is free.</span></p>
             <Link href="/holiday-card" onClick={() => trackCTA("holiday_banner", "open_holiday", "Make a holiday card")} data-testid="link-holiday-banner">
               <Button size="sm" className="rounded-full bg-[#e8c46a] text-black hover:bg-[#f0d080]">Make a holiday card <ArrowRight className="ml-1 h-4 w-4" /></Button>
             </Link>
           </div>
-        </section>
+        </section>}
 
         {/* What audio do you have? */}
         <section className="border-b border-white/5 bg-black py-14 md:py-20" aria-labelledby="audio-paths-title">

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAuth } from "@/hooks/useAuth";
 import { buildAuthUrl } from "@/lib/authIntent";
+import { cardSeasonLive } from "@/lib/cardSeason";
 import { useGetDashboardStats, getGetDashboardStatsQueryKey } from "@workspace/api-client-react";
 import {
   Video, ImageIcon, LayoutDashboard, Wand2, LogOut, Loader2, ShieldCheck,
@@ -48,7 +49,10 @@ export function Navbar() {
     { href: "/soundtracks", label: "Music", desc: "Generate songs and instrumentals", icon: Music2 },
     { href: "/images", label: "Images", desc: "AI images for scenes and thumbnails", icon: ImageIcon },
   ];
+  // Video cards get their own top-menu link through Valentine's Day.
+  const cardSeason = cardSeasonLive();
   const topBarLinks = [
+    ...(cardSeason ? [{ href: "/holiday-card", label: "Video Cards", icon: Gift }] : []),
     ...(isAuthenticated ? [{ href: "/gallery", label: "My Gallery", icon: Film }] : []),
     { href: "/pricing", label: "Pricing", icon: CreditCard },
     { href: "/support", label: "Help", icon: LifeBuoy },
@@ -124,7 +128,8 @@ export function Navbar() {
                 <span className="sm:hidden">{processingCount}</span>
               </Link>
             )}
-            <ThemeToggle />
+            {/* On phones the Cards link takes this spot during card season. */}
+            <span className={cardSeason ? "hidden sm:inline-flex" : "contents"}><ThemeToggle /></span>
             {isAuthenticated && stats && (
               <div
                 className="hidden sm:flex items-center gap-2 rounded-full border border-border/50 bg-secondary/50 px-3 py-1 text-sm font-medium"
@@ -235,6 +240,12 @@ export function Navbar() {
               </>
             ) : (
               <div className="flex items-center gap-3">
+                {cardSeason && location !== "/holiday-card" && (
+                  <Link href="/holiday-card" className="lg:hidden flex items-center gap-1 whitespace-nowrap text-sm font-medium text-amber-600 hover:text-amber-500 dark:text-[#e8c46a] dark:hover:text-[#f0d080]" data-testid="nav-mobile-cards">
+                    <Gift className="h-4 w-4" aria-hidden="true" />
+                    Cards
+                  </Link>
+                )}
                 <Link href={buildAuthUrl("/login", { returnTo: "/editor" })} className="text-sm font-medium text-muted-foreground hover:text-foreground hidden sm:block">
                   Sign in
                 </Link>
