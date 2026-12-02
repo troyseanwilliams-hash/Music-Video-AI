@@ -1,3 +1,4 @@
+import { metaStartCreation } from "@/lib/metaPixel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Bot, Gift, ImagePlus, Images, Loader2, Lock, Mic, Music, Play, Pause, Sparkles, Wand2, X } from "lucide-react";
@@ -437,6 +438,7 @@ export default function HolidayCard() {
 
   async function create() {
     if (problems.length || busy || uploading) return;
+    metaStartCreation("card");
     if (!isAuthenticated) return void continueToSignUp(true);
     if (photos.some((p) => !p.objectPath)) return;
     try {

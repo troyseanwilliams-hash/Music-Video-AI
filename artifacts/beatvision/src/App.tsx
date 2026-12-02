@@ -4,6 +4,7 @@ import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wo
 import { useEffect, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { startAnalytics, trackPageview } from "@/lib/analytics";
+import { metaPageView } from "@/lib/metaPixel";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -102,7 +103,7 @@ function GenerateRoute() {
 function AnalyticsTracker() {
   const [location] = useLocation();
   useEffect(() => { startAnalytics(); }, []);
-  useEffect(() => { trackPageview(location); }, [location]);
+  useEffect(() => { trackPageview(location); metaPageView(location); }, [location]);
   return null;
 }
 

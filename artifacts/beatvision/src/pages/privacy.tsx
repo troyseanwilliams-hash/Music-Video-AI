@@ -64,7 +64,7 @@ export default function Privacy() {
             <li><strong>Cloud infrastructure</strong> — our hosting and storage providers, who store your uploaded and generated files on our behalf.</li>
           </ul>
           <p>
-            We do not sell your personal information, and we do not share it with advertisers.
+            We do not sell your personal information. The site uses the Meta Pixel to measure advertising, which sets cookies and sends page and conversion events (no names, emails or content) to Meta.
           </p>
         </section>
 

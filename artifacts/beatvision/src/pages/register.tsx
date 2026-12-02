@@ -128,10 +128,10 @@ export default function Register() {
         elapsedMs: Date.now() - openedAt.current,
         ...(turnstileToken ? { turnstileToken } : {}),
       });
+      metaCompleteRegistration();
       // Account creation is tracked authoritatively by the server. Keep the
       // selected plan as an explicit next step; never start checkout here.
       setIsSuccess(true);
-      metaCompleteRegistration();
       setConfirmPassword("");
       if (!result || result.signedIn) {
         // Straight in: they confirm their email later, when they download or share.

@@ -76,6 +76,7 @@ const AUTH_ROUTES = new Set([
   "/wedding-slideshow-maker",
   "/capcut-alternative",
   "/holiday-card",
+  "/gift",
   "/confirm-email",
 ]);
 

@@ -1,4 +1,4 @@
-import { metaPurchase } from "@/lib/metaPixel";
+import { metaInitiateCheckout, metaPurchase } from "@/lib/metaPixel";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
@@ -272,6 +272,10 @@ export default function Pricing() {
       purchase_type: purchaseType,
       authenticated: isAuthenticated,
     });
+    const checkoutPrice = [...subscriptions, ...topups]
+      .flatMap((item) => item.prices)
+      .find((price) => price.id === priceId);
+    metaInitiateCheckout(plan, checkoutPrice ? checkoutPrice.unitAmount / 100 : undefined);
     const normalizedPlan = normalizeAuthPlan(plan);
     const normalizedInterval = normalizeAuthInterval(billingInterval);
     const normalizedTopup = normalizeTopupIdentifier(

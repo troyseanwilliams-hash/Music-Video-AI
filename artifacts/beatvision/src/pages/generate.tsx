@@ -1,3 +1,4 @@
+import { metaStartCreation } from "@/lib/metaPixel";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { analyzeNumberedScenes } from "@/lib/imageCreation";
@@ -1597,6 +1598,7 @@ function GenerateWorkspace() {
       has_lyrics: lyricsEnabled && lyricsText.trim().length > 0,
       ...(Number.isFinite(trackedDuration) ? { duration_seconds: trackedDuration } : {}),
     });
+    metaStartCreation("video");
     createJob.mutate(
       {
         data: {
@@ -1764,6 +1766,7 @@ function GenerateWorkspace() {
       creation_type: "image_pack",
       image_count: effectiveImagePackCount,
     });
+    metaStartCreation("image_pack");
 
     createImagePack.mutate({
       data: {

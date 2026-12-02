@@ -1,4 +1,4 @@
-import { metaPurchase } from "@/lib/metaPixel";
+import { metaInitiateCheckout, metaPurchase, metaStartCreation } from "@/lib/metaPixel";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Check, Copy, Film, Gift, Image as ImageIcon, Loader2, Mic, Music, PartyPopper, Scissors, Sparkles } from "lucide-react";
@@ -83,7 +83,7 @@ export default function GiftPage() {
         setPaid(d);
         setPaidState("done");
         trackEvent("gift_purchased", { plan: d.planName, months: d.months });
-        metaPurchase(typeof d.amount === "number" ? d.amount : undefined);
+        metaPurchase();
       } else if (d && !d.paid && tries++ < 10) {
         setPaidState("pending");
         setTimeout(load, 3000);
@@ -98,6 +98,7 @@ export default function GiftPage() {
   const chosen = options.find((o) => o.plan === plan)?.lengths.find((l) => l.months === months);
 
   async function buy() {
+    metaStartCreation("card");
     setBuying(true);
     try {
       const res = await fetch("/api/gifts/checkout", {
@@ -109,6 +110,7 @@ export default function GiftPage() {
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.url) throw new Error(d.error || "Checkout could not start.");
       trackEvent("gift_checkout_started", { plan, months });
+      metaInitiateCheckout(plan, chosen ? chosen.priceCents / 100 : undefined);
       window.location.href = d.url;
     } catch (err) {
       toast({ title: "Checkout didn't start", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });

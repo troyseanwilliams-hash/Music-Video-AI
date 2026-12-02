@@ -1,81 +1,51 @@
-// Meta (Facebook/Instagram) Pixel for measuring ad campaigns.
-//
-// Sends page views plus a handful of funnel milestones so Ads Manager can show
-// what the ads led to: signups, cards made, checkouts and purchases. Nothing
-// personal is sent (no names, emails or message text), only event names and,
-// for purchases, an amount.
+// Meta (Facebook) Pixel helper for AIBeatSync.
+// The base code in index.html loads the pixel and fires the first PageView.
+// Every call is a no-op if the pixel failed to load, and nothing here may throw.
+// Never pass personal data (names, emails, prompts, lyrics, file names).
 
-export const META_PIXEL_ID = "1664308058500239";
+const PURCHASE_STASH_KEY = "bv-meta-pending-purchase";
+type FbqParams = Record<string, string | number | boolean>;
 
-type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...a: unknown[]) => void; queue?: unknown[][]; loaded?: boolean; version?: string; push?: unknown };
 declare global {
-  interface Window { fbq?: Fbq; _fbq?: Fbq }
+  interface Window { fbq?: (...args: unknown[]) => void; }
 }
 
-let started = false;
-
-/** Our own analytics events that also go to Meta, and what Meta calls them. */
-const META_EVENTS: Record<string, { name: string; custom?: boolean }> = {
-  holiday_card_created: { name: "CardCreated", custom: true },
-  plan_selected: { name: "InitiateCheckout" },
-  gift_checkout_started: { name: "InitiateCheckout" },
-};
-
-function enabled(): boolean {
-  if (typeof window === "undefined") return false;
-  // Production site only, so local testing and previews don't pollute the data.
-  return /(^|\.)aibeatsync\.com$/.test(window.location.hostname);
-}
-
-/** Loads the pixel once. The first page view is sent by metaPageview. */
-export function startMetaPixel(): void {
-  if (started || !enabled()) return;
-  started = true;
+function fbq(...args: unknown[]): void {
   try {
-    if (!window.fbq) {
-      const fbq: Fbq = function (...args: unknown[]) {
-        if (fbq.callMethod) fbq.callMethod(...args);
-        else fbq.queue!.push(args);
-      } as Fbq;
-      fbq.push = fbq;
-      fbq.loaded = true;
-      fbq.version = "2.0";
-      fbq.queue = [];
-      window.fbq = fbq;
-      if (!window._fbq) window._fbq = fbq;
-      const s = document.createElement("script");
-      s.async = true;
-      s.src = "https://connect.facebook.net/en_US/fbevents.js";
-      document.head.appendChild(s);
-    }
-    window.fbq("init", META_PIXEL_ID);
-  } catch {
-    // Measurement must never affect the product.
-  }
+    if (typeof window !== "undefined" && typeof window.fbq === "function") window.fbq(...args);
+  } catch { /* never affect the product */ }
 }
 
-function send(...args: unknown[]): void {
-  if (!started) return;
-  try { window.fbq?.(...args); } catch { /* ignore */ }
+let lastPath: string | null = null;
+
+/** Call on every route change. First call is skipped (index.html already sent PageView). */
+export function metaPageView(path: string): void {
+  if (lastPath === null) { lastPath = path; return; }
+  if (path === lastPath) return;
+  lastPath = path;
+  fbq("track", "PageView");
 }
 
-/** Call on every route change (the site is a single-page app). */
-export function metaPageview(): void {
-  send("track", "PageView");
+export function metaCompleteRegistration(): void { fbq("track", "CompleteRegistration"); }
+
+export function metaStartCreation(contentType: string): void {
+  fbq("trackCustom", "StartCreation", { content_type: contentType });
 }
 
-/** Forwards one of our analytics events to Meta when it is one that matters for ads. */
-export function metaFromAnalytics(type: string): void {
-  const e = META_EVENTS[type];
-  if (!e) return;
-  send(e.custom ? "trackCustom" : "track", e.name);
+/** value = price in dollars (e.g. 9.99), or undefined if unknown. */
+export function metaInitiateCheckout(plan: string, value?: number): void {
+  const params: FbqParams = { content_name: plan, currency: "USD" };
+  if (typeof value === "number" && Number.isFinite(value)) params.value = value;
+  fbq("track", "InitiateCheckout", params);
+  try { sessionStorage.setItem(PURCHASE_STASH_KEY, JSON.stringify(params)); } catch { /* private mode */ }
 }
 
-export function metaCompleteRegistration(): void {
-  send("track", "CompleteRegistration");
-}
-
-/** A completed payment; amount in US dollars when known. */
-export function metaPurchase(value?: number): void {
-  send("track", "Purchase", { currency: "USD", value: typeof value === "number" && Number.isFinite(value) ? value : 0 });
+/** Call once when checkout returns with status=success. */
+export function metaPurchase(): void {
+  let params: FbqParams = { currency: "USD", value: 0 };
+  try {
+    const raw = sessionStorage.getItem(PURCHASE_STASH_KEY);
+    if (raw) { params = { ...params, ...(JSON.parse(raw) as FbqParams) }; sessionStorage.removeItem(PURCHASE_STASH_KEY); }
+  } catch { /* use defaults */ }
+  fbq("track", "Purchase", params);
 }

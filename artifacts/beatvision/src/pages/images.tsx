@@ -1,3 +1,4 @@
+import { metaStartCreation } from "@/lib/metaPixel";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -137,6 +138,7 @@ export default function CreateImages() {
     if (message) { setError(message); setReviewOpen(false); return; }
     setError("");
     trackEvent("creation_started", { creation_type: "image_pack", image_count: imageCount });
+    metaStartCreation("image_pack");
     create.mutate({
       data: { prompt: prompt.trim(), style, imageCount, aspectRatio: ratio, referenceImagePath: referencePath || null, approvedScenes: scenes ?? undefined },
     }, {

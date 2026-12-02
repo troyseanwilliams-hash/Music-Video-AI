@@ -1,3 +1,4 @@
+import { metaStartCreation } from "@/lib/metaPixel";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useRoute } from "wouter";
@@ -132,6 +133,7 @@ export default function Podcast() {
     if (!title.trim()) { setFormError("Add an episode title before creating your package."); return; }
     setSubmitting(true); setFormError(null);
     trackEvent("creation_started", { creation_type: "podcast", has_audio: true });
+    metaStartCreation("podcast");
     try {
       const response = await fetch("/api/podcast/jobs", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },

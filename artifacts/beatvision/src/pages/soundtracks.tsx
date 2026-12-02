@@ -1,3 +1,4 @@
+import { metaStartCreation } from "@/lib/metaPixel";
 import { StorageRetentionNotice } from "@/components/StorageRetentionNotice";
 import { useState, useEffect, useRef } from "react";
 import { useLocation, Link } from "wouter";
@@ -268,6 +269,7 @@ export default function Soundtracks() {
         duration_seconds: withVocals ? estimatedVocalDuration : Math.max(duration, loopToSeconds),
         has_lyrics: withVocals && lyrics.trim().length > 0,
       });
+      metaStartCreation("soundtrack");
       // Fold the chosen vocal style (male/female/duet/…) into the prompt — the
       // song model reads the voice from the prompt text.
       const styleDesc = VOCAL_STYLES.find((s) => s.key === vocalStyle)?.desc;
