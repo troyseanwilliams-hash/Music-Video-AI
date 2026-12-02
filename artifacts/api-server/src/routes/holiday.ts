@@ -102,7 +102,7 @@ async function ensurePresetVoice(theme: HolidayTheme, lineId: number, voice: Pre
   let job = presetPending.get(key);
   if (!job) {
     job = (async () => {
-      const speech = await synthesizeNarration(presetScript(line, theme), PRESET_VOICES[line.group][voice].id);
+      const speech = await synthesizeNarration(presetScript(line, theme), PRESET_VOICES[line.recordingGroup ?? line.group][voice].id);
       const ends = speech.alignment?.character_end_times_seconds ?? [];
       const sec = Math.round((ends.length ? Math.max(...ends) : 0) * 100) / 100;
       if (!sec) throw new Error("Ready-made voice came back without timing");

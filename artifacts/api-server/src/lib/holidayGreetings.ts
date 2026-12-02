@@ -14,11 +14,12 @@ const HOLIDAY_LOOKS: Record<HolidayTheme, { headline: string }> = {
   valentine: { headline: "Happy Valentine's Day" },
 };
 
-export type GreetingGroup = "funny" | "sentimental";
+export type GreetingGroup = "funny" | "sentimental" | "cheeky";
 
 export const GREETING_GROUPS: { id: GreetingGroup; label: string }[] = [
   { id: "funny", label: "Funny" },
-  { id: "sentimental", label: "Funny & sentimental" },
+  { id: "sentimental", label: "Sentimental" },
+  { id: "cheeky", label: "Cheeky" },
 ];
 
 export type Occasion = "holiday" | "birthday" | "valentine";
@@ -28,6 +29,8 @@ export interface GreetingLine {
   group: GreetingGroup;
   text: string;
   occasion?: Occasion; // holiday when unset
+  /** Preserve the original cached recording's voice when a line changes tabs. */
+  recordingGroup?: "funny" | "sentimental";
 }
 
 /** Which set of ready-made lines a theme uses. */
@@ -136,7 +139,7 @@ const VALENTINE_SENTIMENTAL = [
 const extra = (texts: string[], start: number, group: GreetingGroup, occasion: Occasion) =>
   texts.map((text, i) => ({ id: start + i, group, text, occasion }));
 
-export const GREETING_LINES: GreetingLine[] = [
+const ORIGINAL_GREETING_LINES: GreetingLine[] = [
   ...FUNNY.map((text, i) => ({ id: i + 1, group: "funny" as const, text })),
   ...SENTIMENTAL.map((text, i) => ({ id: i + 21, group: "sentimental" as const, text })),
   ...extra(BIRTHDAY_FUNNY, 101, "funny", "birthday"),
@@ -144,6 +147,17 @@ export const GREETING_LINES: GreetingLine[] = [
   ...extra(VALENTINE_FUNNY, 201, "funny", "valentine"),
   ...extra(VALENTINE_SENTIMENTAL, 211, "sentimental", "valentine"),
 ];
+
+// Keep IDs and text unchanged: existing recordings and saved drafts use them.
+const CHEEKY_IDS = new Set([1, 5, 6, 8, 15, 102, 104, 105, 106, 206, 207, 209]);
+const WARM_HOLIDAY_IDS = new Set([14, 16, 31, 40]);
+export const GREETING_LINES: GreetingLine[] = ORIGINAL_GREETING_LINES.map((line) => ({
+  ...line,
+  recordingGroup: line.group as "funny" | "sentimental",
+  group: CHEEKY_IDS.has(line.id) ? "cheeky"
+    : line.id <= 40 ? (WARM_HOLIDAY_IDS.has(line.id) ? "sentimental" : "funny")
+    : line.id === 208 ? "sentimental" : line.group,
+}));
 
 const CHRISTMAS_WORDS = /christmas|santa|carol|\btree\b|silent night|eggnog/i;
 

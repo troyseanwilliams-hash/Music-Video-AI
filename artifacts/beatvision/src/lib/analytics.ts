@@ -82,6 +82,8 @@ export interface AnalyticsEventMap {
   cyber_monday_code_copied: { where: string };
   card_example_played: { where: string };
   cyber_monday_banner_clicked: { where: string };
+  holiday_sale_code_copied: { where: string };
+  holiday_sale_banner_clicked: { where: string };
   export_completed: { export_type: "montage" };
   export_downloaded: { export_type: "video" | "soundtrack" | "podcast" };
   soundtrack_sent_to_video: { destination: "generate" | "montage" };

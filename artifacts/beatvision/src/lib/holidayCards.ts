@@ -36,7 +36,12 @@ export const HOLIDAY_AI_VOICE_CREDITS = 11;
 /** Credits for using your own recorded voice (mirrors api-server lib/holidayCards.ts). */
 export const HOLIDAY_RECORDED_VOICE_CREDITS = 5;
 /** Credits for a ready-made message already recorded in a voice that suits it (mirrors api-server lib/holidayPresetVoices.ts). */
-export const HOLIDAY_PRESET_VOICE_CREDITS = 5;
+export const HOLIDAY_PRESET_VOICE_CREDITS = 0;
+export const HOLIDAY_ALTERNATE_PRESET_VOICE_CREDITS = 5;
+export const DEFAULT_PRESET_VOICE_KEY = "female" as const;
+export function holidayPresetVoiceCredits(key: "female" | "male"): number {
+  return key === DEFAULT_PRESET_VOICE_KEY ? HOLIDAY_PRESET_VOICE_CREDITS : HOLIDAY_ALTERNATE_PRESET_VOICE_CREDITS;
+}
 /** Longest voice recording, in seconds. */
 export const HOLIDAY_RECORDING_MAX_SEC = 90;
 export const HOLIDAY_MESSAGE_MAX = 600;

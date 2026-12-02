@@ -4,6 +4,7 @@
  * sign-up page. Drafts older than a day are ignored. Nothing leaves the device.
  */
 import type { HolidayTheme, CardBackground } from "./holidayCards";
+import type { GreetingGroup } from "./holidayGreetings";
 
 export interface CardDraftFields {
   theme: HolidayTheme;
@@ -16,7 +17,7 @@ export interface CardDraftFields {
   closing: string;
   message: string;
   voiceId: string;
-  greetingGroup: "funny" | "sentimental";
+  greetingGroup: GreetingGroup;
   pickedLineId: number | null;
   presetKey: "female" | "male";
   customVoice: boolean;

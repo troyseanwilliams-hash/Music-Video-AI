@@ -1,17 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { GREETING_LINES, greetingLinesFor, greetingMessage } from "./holidayGreetings";
+import { GREETING_GROUPS, GREETING_LINES, greetingLinesFor, greetingMessage } from "./holidayGreetings";
 import { HOLIDAY_MESSAGE_MAX, HOLIDAY_MESSAGE_MIN } from "./holidayCards";
 
 describe("holiday greeting lines", () => {
-  it("has 20 holiday lines in each group and 10 per group for birthdays and Valentine's", () => {
+  it("preserves every line and ID across Funny, Sentimental and Cheeky for every occasion", () => {
     const holiday = GREETING_LINES.filter((l) => !l.occasion);
-    expect(holiday.filter((l) => l.group === "funny")).toHaveLength(20);
-    expect(holiday.filter((l) => l.group === "sentimental")).toHaveLength(20);
-    for (const theme of ["birthday", "valentine"] as const) {
-      expect(greetingLinesFor(theme, "funny")).toHaveLength(10);
-      expect(greetingLinesFor(theme, "sentimental")).toHaveLength(10);
+    expect(holiday).toHaveLength(40);
+    expect(GREETING_GROUPS.map((g) => g.label)).toEqual(["Funny", "Sentimental", "Cheeky"]);
+    for (const [theme, counts] of [["classic", [31, 4, 5]], ["birthday", [6, 10, 4]], ["valentine", [6, 11, 3]]] as const) {
+      expect(GREETING_GROUPS.map((g) => greetingLinesFor(theme, g.id).length)).toEqual(counts);
     }
+    expect(GREETING_LINES.map((l) => l.id)).toEqual([
+      ...Array.from({ length: 40 }, (_, i) => i + 1),
+      ...Array.from({ length: 20 }, (_, i) => i + 101),
+      ...Array.from({ length: 20 }, (_, i) => i + 201),
+    ]);
     expect(new Set(GREETING_LINES.map((l) => l.id)).size).toBe(GREETING_LINES.length);
+  });
+
+  it("puts warm family lines in Sentimental and the five edgy holiday lines in Cheeky", () => {
+    expect(greetingLinesFor("classic", "sentimental").map((l) => l.id)).toEqual([14, 16, 31, 40]);
+    expect(greetingLinesFor("classic", "cheeky").map((l) => l.id)).toEqual([1, 5, 6, 8, 15]);
+    expect(GREETING_LINES.find((l) => l.id === 14)?.recordingGroup).toBe("funny");
+    expect(GREETING_LINES.find((l) => l.id === 21)?.recordingGroup).toBe("sentimental");
   });
 
   it("keeps each occasion's lines to its own themes", () => {
@@ -41,9 +52,9 @@ describe("holiday greeting lines", () => {
   });
 
   it("leaves Christmas lines out for Hanukkah", () => {
-    const lines = [...greetingLinesFor("hanukkah", "funny"), ...greetingLinesFor("hanukkah", "sentimental")];
+    const lines = GREETING_GROUPS.flatMap((g) => greetingLinesFor("hanukkah", g.id));
     expect(lines.length).toBeGreaterThan(10);
     expect(lines.some((l) => /christmas|santa/i.test(l.text))).toBe(false);
-    expect(greetingLinesFor("classic", "funny")).toHaveLength(20);
+    expect(GREETING_GROUPS.flatMap((g) => greetingLinesFor("classic", g.id))).toHaveLength(40);
   });
 });

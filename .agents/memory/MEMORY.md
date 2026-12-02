@@ -79,3 +79,4 @@
 - [Trust proxy chain](trust-proxy-chain.md) — trust private hops only; hop count 1 collapses all visitors onto a proxy IP and blocks signups under the per-IP cap.
 - [Credit-pack full access](credit-pack-full-access.md) — purchased pack credits unlock every feature gate like a trial; plan-only allowances stay plan perks.
 - [Source reads in jsdom tests](vitest-jsdom-source-reads.md) — Vitest can rewrite import.meta.url to HTTP; resolve source assertions from the package directory.
+- [Holiday-card pricing](holiday-card-pricing.md) — the owner made the default ready-made recording free; different voices and combinations still use credits.

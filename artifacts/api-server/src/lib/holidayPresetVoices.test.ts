@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { GREETING_LINES } from "./holidayGreetings.js";
 import { NARRATION_VOICES } from "./narration.js";
-import { allPresets, isPresetVoicePath, presetLine, presetScript, presetVoicePath, PRESET_VOICES } from "./holidayPresetVoices.js";
+import { allPresets, holidayCardVoiceCredits, isPresetVoicePath, presetLine, presetScript, presetVoicePath, PRESET_VOICES } from "./holidayPresetVoices.js";
 
 describe("ready-made card voices", () => {
   it("uses voices from the narration list", () => {
@@ -32,6 +32,23 @@ describe("ready-made card voices", () => {
     const all = allPresets();
     expect(all.length).toBeGreaterThan(300);
     expect(all.every((p) => presetScript(p.line, p.theme).length <= 600)).toBe(true);
+    expect(new Set(all.map((p) => presetVoicePath(p.theme, p.line.id, p.voice))).size).toBe(all.length);
+  });
+
+  it("charges zero for the default ready-made recording for every theme and line", () => {
+    for (const { theme, line, voice } of allPresets().filter((p) => p.voice === "female")) {
+      expect(holidayCardVoiceCredits([{ role: "voice", objectPath: presetVoicePath(theme, line.id, voice) }], "test-user")).toBe(0);
+    }
+  });
+
+  it("keeps alternate recordings, combinations and own voice at five credits", () => {
+    const female = { role: "voice", objectPath: presetVoicePath("classic", 1, "female") };
+    const male = { role: "voice", objectPath: presetVoicePath("classic", 1, "male") };
+    expect(holidayCardVoiceCredits([male], "test-user")).toBe(5);
+    expect(holidayCardVoiceCredits([female, male], "test-user")).toBe(5);
+    expect(holidayCardVoiceCredits([female, { ...female, objectPath: presetVoicePath("classic", 2, "female") }], "test-user")).toBe(5);
+    expect(holidayCardVoiceCredits([{ role: "voice", objectPath: "/objects/uploads/test-user/voice.webm" }], "test-user")).toBe(5);
+    expect(holidayCardVoiceCredits([{ role: "music", objectPath: "/objects/uploads/test-user/song.mp3" }], "test-user")).toBe(0);
   });
 
   it("matches the lines the card page shows", () => {

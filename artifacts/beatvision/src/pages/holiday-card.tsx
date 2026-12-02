@@ -20,10 +20,10 @@ import { probeAudioDuration } from "@/components/montage/audioClipTypes";
 import { normalizeCaptions } from "@/components/montage/captions";
 import { storageUrl } from "@/components/montage/overlayTypes";
 import {
-  CARD_BACKGROUNDS, type CardBackground, HOLIDAY_AI_VOICE_CREDITS, HOLIDAY_PRESET_VOICE_CREDITS, HOLIDAY_RECORDED_VOICE_CREDITS, HOLIDAY_RECORDING_MAX_SEC,
+  CARD_BACKGROUNDS, type CardBackground, HOLIDAY_AI_VOICE_CREDITS, HOLIDAY_ALTERNATE_PRESET_VOICE_CREDITS, HOLIDAY_RECORDED_VOICE_CREDITS, HOLIDAY_RECORDING_MAX_SEC,
   drawHolidayCard, HOLIDAY_LOOKS, HOLIDAY_MAX_PHOTOS, HOLIDAY_MESSAGE_MAX, HOLIDAY_MESSAGE_MIN, HOLIDAY_THEME_IDS,
   holidayFrame, holidayTimeline, renderHolidayCardFile, TRIAL_HOLIDAY_THEME, VOICE_START_SEC, INTRO_SEC, OUTRO_SEC,
-  type HolidayTheme,
+  DEFAULT_PRESET_VOICE_KEY, holidayPresetVoiceCredits, type HolidayTheme,
 } from "@/lib/holidayCards";
 
 interface Status { paid: boolean; made: number; firstFree: boolean; cardCredits: number; nextCardCredits: number; creditsRemaining: number; signedIn?: false; themes: { id: HolidayTheme; label: string; locked: boolean }[] }
@@ -39,8 +39,10 @@ type PresetVoiceKey = "female" | "male";
 interface PresetTake { objectPath: string; sec: number; captions?: unknown }
 const PRESET_VOICE_FALLBACK: Record<GreetingGroup, { key: PresetVoiceKey; name: string }[]> = {
   funny: [{ key: "female", name: "Jessica" }, { key: "male", name: "Roger" }],
+  cheeky: [{ key: "female", name: "Jessica" }, { key: "male", name: "Roger" }],
   sentimental: [{ key: "female", name: "Lauren" }, { key: "male", name: "Jerry" }],
 };
+const recordedGroupFor = (line: GreetingLine): GreetingGroup => line.recordingGroup ?? line.group;
 
 async function uploadFile(file: File): Promise<string> {
   const res = await fetch("/api/storage/uploads/request-url", {
@@ -134,7 +136,7 @@ export default function HolidayCard() {
   const [greetingGroup, setGreetingGroup] = useState<GreetingGroup>("funny");
   const [pickedLine, setPickedLine] = useState<GreetingLine | null>(null);
   const generatedMessage = useRef("");
-  const [presetKey, setPresetKey] = useState<PresetVoiceKey>("female");
+  const [presetKey, setPresetKey] = useState<PresetVoiceKey>(DEFAULT_PRESET_VOICE_KEY);
   const [customVoice, setCustomVoice] = useState(false);
   const [presetNames, setPresetNames] = useState(PRESET_VOICE_FALLBACK);
   const [presetLoading, setPresetLoading] = useState(false);
@@ -188,7 +190,10 @@ export default function HolidayCard() {
       setGreetingGroup(f.greetingGroup); setPresetKey(f.presetKey); setCustomVoice(f.customVoice);
       editedHeadline.current = f.editedHeadline; editedClosing.current = f.editedClosing;
       generatedMessage.current = f.generatedMessage;
-      setPickedLine(f.pickedLineId == null ? null : greetingLinesFor(f.theme, f.greetingGroup).find((l) => l.id === f.pickedLineId) ?? null);
+      const restoredLine = f.pickedLineId == null ? null
+        : GREETING_GROUPS.flatMap((g) => greetingLinesFor(f.theme, g.id)).find((l) => l.id === f.pickedLineId) ?? null;
+      setPickedLine(restoredLine);
+      if (restoredLine) setGreetingGroup(restoredLine.group);
       setPhotos(d.photos.map((p) => {
         const file = new File([p.blob], p.name, { type: p.type });
         return { id: p.id, name: p.name, objectPath: "", preview: URL.createObjectURL(file), file };
@@ -258,6 +263,11 @@ export default function HolidayCard() {
     generatedMessage.current = next;
     setPickedLine(line);
     setMessage(next);
+    previewRef.current?.pause();
+    setPreviewing(false);
+    setLinePlaying(null);
+    setPresetKey(DEFAULT_PRESET_VOICE_KEY);
+    setCustomVoice(false);
     trackEvent("holiday_card_line_picked", { line: line.id, group: line.group, theme });
   }
 
@@ -414,7 +424,7 @@ export default function HolidayCard() {
   const presetAvailable = voiceMode === "ai" && !!pickedLine && chars > 0 && message === generatedMessage.current;
   const usingPreset = presetAvailable && !customVoice;
   const withVoice = voiceMode === "ai" && !usingPreset && !!voiceId && chars > 0;
-  const voiceCredits = usingPreset ? (user?.isAdmin ? 0 : HOLIDAY_PRESET_VOICE_CREDITS)
+  const voiceCredits = usingPreset ? (user?.isAdmin ? 0 : holidayPresetVoiceCredits(presetKey))
     : withVoice ? Math.max(NARRATION_CREDITS_PER_1000, Math.ceil(chars / 1000) * NARRATION_CREDITS_PER_1000) : 0;
   const recordCredits = recordMode && ownTake && !user?.isAdmin ? HOLIDAY_RECORDED_VOICE_CREDITS : 0;
   const themeLocked = !!status?.themes.find((t) => t.id === theme)?.locked;
@@ -550,27 +560,25 @@ export default function HolidayCard() {
 
   return (
     <div className="container mx-auto max-w-5xl px-4 py-8" data-testid="page-holiday-card">
-      <div className="mb-6">
-        <h1 className="flex items-center gap-2 text-3xl font-extrabold tracking-tight"><Gift className="h-7 w-7 text-primary" /> Video card</h1>
-        <p className="mt-1 text-muted-foreground">Holidays, birthdays and Valentine's Day: your photos, a theme with its own music, and a voice reading your message.</p>
-        {visitor && (
-          <div className="mt-3 flex flex-col gap-4 rounded-lg border border-primary/30 bg-primary/10 p-3 sm:flex-row sm:items-center" data-testid="text-holiday-visitor">
-            <div className="w-[120px] shrink-0 self-center"><CardExampleVideo where="landing" /></div>
-            <p className="text-sm">
-              <span className="font-semibold">Start right here, no account needed.</span> Pick a theme, add your photos and hear the voices.
-              When you press <span className="font-semibold">Create my card</span>, you make a free account in a few seconds and your card is made straight away. Your first card is free.
-            </p>
+      <div className="mb-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight sm:text-3xl"><Gift className="h-6 w-6 text-primary" /> Make a video card</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Photos, music and your message.</p>
           </div>
+          <a href="#holiday-preview" className="mt-1 shrink-0 rounded-full border border-border/70 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10" data-testid="link-holiday-preview">Preview</a>
+        </div>
+        {visitor && (
+          <p className="mt-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm font-medium" data-testid="text-holiday-visitor">
+            Your first card is free — your 150 welcome credits cover it.
+          </p>
         )}
         {!visitor && status && !status.paid && (
           <p className="mt-3 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm" data-testid="text-holiday-trial">
             {status.firstFree ? "Your first card is free. After that, each" : "Each"} card uses {status.nextCardCredits} credits (you have {status.creditsRemaining}), plus the voice if you add one. Make as many as your credits allow, in any theme. The closing card shows a small &ldquo;aibeatsync.com&rdquo;; <Link href="/pricing" className="font-semibold text-primary underline">any plan or credit pack</Link> makes unlimited cards without it.
           </p>
         )}
-        <CardCostTable paid={!!status?.paid} />
       </div>
-
-      <div className="mb-6"><CardHowItWorks where="card_page" /></div>
 
       <div className="grid gap-8 md:grid-cols-[1fr_320px]">
         <div className="space-y-6">
@@ -745,22 +753,12 @@ export default function HolidayCard() {
                     onClick={() => setGreetingGroup(g.id)} data-testid={`button-greeting-group-${g.id}`}>{g.label}</Button>
                 ))}
               </div>
-              {voiceMode === "ai" && (
-                <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Recorded voice">
-                  <span className="text-[11px] text-muted-foreground">Recorded voice</span>
-                  {presetNames[greetingGroup].map((v) => (
-                    <Button key={v.key} type="button" size="sm" role="radio" aria-checked={presetKey === v.key} variant={presetKey === v.key ? "default" : "outline"} className="h-7 px-2 text-xs"
-                      onClick={() => { previewRef.current?.pause(); setPreviewing(false); setLinePlaying(null); setPresetKey(v.key); }}
-                      data-testid={`button-list-voice-${v.key}`}>{v.name} ({v.key})</Button>
-                  ))}
-                </div>
-              )}
               <div className="max-h-48 space-y-1 overflow-y-auto pr-1">
                 {greetingLinesFor(theme, greetingGroup).map((l) => (
                   <div key={l.id} className={`flex items-start gap-1 rounded hover:bg-muted ${pickedLine?.id === l.id && message === generatedMessage.current ? "bg-primary/15 ring-1 ring-primary/50" : ""}`}>
                     {voiceMode === "ai" && (
                       <button type="button" onClick={() => void toggleLinePreview(l)}
-                        aria-label={linePlaying?.id === l.id ? "Stop" : `Hear this message (${presetNames[l.group].find((v) => v.key === presetKey)?.name ?? "voice"})`}
+                        aria-label={linePlaying?.id === l.id ? "Stop" : `Hear this message (${presetNames[recordedGroupFor(l)].find((v) => v.key === presetKey)?.name ?? "voice"})`}
                         className="mt-1 shrink-0 rounded-full border border-border/60 p-1 text-primary hover:border-primary"
                         data-testid={`button-greeting-play-${l.id}`}>
                         {linePlaying?.id === l.id ? (linePlaying.loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Pause className="h-3 w-3" />) : <Play className="h-3 w-3" />}
@@ -783,30 +781,50 @@ export default function HolidayCard() {
             </label>
             </>)}
 
-            {usingPreset && pickedLine && (
+            {presetAvailable && pickedLine && (
             <div className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-3" data-testid="holiday-preset-voice">
-              <p className="text-xs"><span className="font-semibold">Already recorded</span> in a {pickedLine.group === "funny" ? "playful" : "warm"} voice. Ready instantly · {HOLIDAY_PRESET_VOICE_CREDITS} credits.</p>
-              <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Ready-made voice">
-                {presetNames[pickedLine.group].map((v) => (
-                  <Button key={v.key} type="button" size="sm" role="radio" aria-checked={presetKey === v.key} variant={presetKey === v.key ? "default" : "outline"}
-                    onClick={() => { previewRef.current?.pause(); setPreviewing(false); setPresetKey(v.key); }}
-                    data-testid={`button-preset-voice-${v.key}`}>{v.name} ({v.key})</Button>
-                ))}
+              <p className="text-xs"><span className="font-semibold">Already recorded</span> in a {recordedGroupFor(pickedLine) === "sentimental" ? "warm" : "playful"} voice. Ready instantly · {voiceCredits ? `${voiceCredits} credits` : "Free"}.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium">
+                  {presetNames[recordedGroupFor(pickedLine)].find((v) => v.key === presetKey)?.name ?? "Female"} · {voiceCredits ? `${voiceCredits} credits` : "Free"}
+                </span>
                 <Button type="button" size="sm" variant="outline" onClick={() => void togglePresetPreview()} disabled={presetLoading} data-testid="button-preset-preview">
                   {presetLoading ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : previewing ? <Pause className="mr-1 h-3.5 w-3.5" /> : <Play className="mr-1 h-3.5 w-3.5" />}
                   {presetLoading ? "Getting it ready…" : previewing ? "Stop" : "Hear it"}
                 </Button>
               </div>
-              <button type="button" className="text-[11px] text-primary underline" onClick={() => { previewRef.current?.pause(); setPreviewing(false); setCustomVoice(true); }}
-                data-testid="button-preset-custom">Choose any voice instead ({HOLIDAY_AI_VOICE_CREDITS} credits)</button>
+              <details key={pickedLine.id} className="rounded-md border border-border/60 bg-background/50 px-2.5 py-2" data-testid="details-preset-alternatives">
+                <summary className="cursor-pointer text-xs font-semibold">Change voice (uses credits)</summary>
+                <div className="space-y-2 pt-2">
+                  <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Ready-made voice">
+                    {presetNames[recordedGroupFor(pickedLine)].filter((v) => v.key !== DEFAULT_PRESET_VOICE_KEY).map((v) => (
+                      <Button key={v.key} type="button" size="sm" role="radio" aria-checked={!customVoice && presetKey === v.key} variant={!customVoice && presetKey === v.key ? "default" : "outline"}
+                        onClick={() => { previewRef.current?.pause(); setPreviewing(false); setPresetKey(v.key); setCustomVoice(false); }}
+                        data-testid={`button-preset-voice-${v.key}`}>{v.name} ({HOLIDAY_ALTERNATE_PRESET_VOICE_CREDITS} credits)</Button>
+                    ))}
+                    <Button type="button" size="sm" variant={customVoice ? "default" : "outline"}
+                      onClick={() => { previewRef.current?.pause(); setPreviewing(false); setCustomVoice(true); }}
+                      data-testid="button-preset-custom">Choose an AI voice ({HOLIDAY_AI_VOICE_CREDITS} credits)</Button>
+                  </div>
+                  {customVoice && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select aria-label="Voice" value={voiceId} onChange={(e) => { previewRef.current?.pause(); setPreviewing(false); setVoiceId(e.target.value); }}
+                        className="h-9 min-w-[12rem] flex-1 rounded-md border border-border/60 bg-background px-2 text-sm" data-testid="select-holiday-voice">
+                        {voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+                      </select>
+                      <Button type="button" size="sm" variant="outline" onClick={togglePreview} disabled={!voiceId}>
+                        {previewing ? <Pause className="mr-1 h-3.5 w-3.5" /> : <Play className="mr-1 h-3.5 w-3.5" />} {previewing ? "Stop" : "Hear voice"}
+                      </Button>
+                    </div>
+                  )}
+                  {customVoice && <button type="button" className="text-[11px] text-primary underline" onClick={() => { previewRef.current?.pause(); setPreviewing(false); setPresetKey(DEFAULT_PRESET_VOICE_KEY); setCustomVoice(false); }}
+                    data-testid="button-preset-back">Use the free ready-made recording</button>}
+                </div>
+              </details>
             </div>
             )}
-            {presetAvailable && customVoice && (
-              <button type="button" className="text-[11px] text-primary underline" onClick={() => { previewRef.current?.pause(); setPreviewing(false); setCustomVoice(false); }}
-                data-testid="button-preset-back">Use the ready-made recording instead ({HOLIDAY_PRESET_VOICE_CREDITS} credits, instant)</button>
-            )}
 
-            {voiceMode === "ai" && !usingPreset && (
+            {voiceMode === "ai" && !presetAvailable && (
             <div className="flex flex-wrap items-center gap-2">
               <select aria-label="Voice" value={voiceId} onChange={(e) => { previewRef.current?.pause(); setPreviewing(false); setVoiceId(e.target.value); }}
                 className="h-9 min-w-[12rem] flex-1 rounded-md border border-border/60 bg-background px-2 text-sm" data-testid="select-holiday-voice">
@@ -861,12 +879,23 @@ export default function HolidayCard() {
           )}
         </div>
 
-        <aside className="space-y-3">
+        <aside id="holiday-preview" className="space-y-3 scroll-mt-20">
           <h2 className="text-sm font-semibold">Preview</h2>
           <CardPreview theme={theme} kind="intro" headline={headline || HOLIDAY_LOOKS[theme].headline} sub={from.trim() ? `from ${from.trim()}` : ""} portrait={portrait} bg={background} photo={bgPhoto} />
           <p className="text-center text-[11px] text-muted-foreground">Your photos play here, with music{withVoice || usingPreset || (recordMode && ownTake) ? " and your message" : ""}.</p>
           <CardPreview theme={theme} kind="outro" headline={closing || HOLIDAY_LOOKS[theme].closing} sub={from.trim() ? `Love, ${from.trim()}` : ""} site={siteTag} portrait={portrait} bg={background} photo={bgPhoto} />
         </aside>
+      </div>
+      <div className="mt-6 space-y-3">
+        <CardCostTable paid={!!status?.paid} firstFree={visitor || !!status?.firstFree} />
+        <details className="rounded-lg border border-border/60 px-3 py-2">
+          <summary className="cursor-pointer text-sm font-semibold">How it works</summary>
+          <div className="pt-3"><CardHowItWorks where="card_page" /></div>
+        </details>
+        <details className="rounded-lg border border-border/60 px-3 py-2">
+          <summary className="cursor-pointer text-sm font-semibold">See an 18-second example</summary>
+          <div className="max-w-xs pt-3"><CardExampleVideo where="landing" /></div>
+        </details>
       </div>
     </div>
   );

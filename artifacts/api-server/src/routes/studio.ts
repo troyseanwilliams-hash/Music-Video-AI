@@ -15,9 +15,9 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { FREE_EDITOR_EXPORTS_PER_MONTH, EDITOR_OVERAGE_COST, TRIAL_LYRIC_EXPORTS } from "../lib/editorCost.js";
 import { canUseBrandKit, canUseSubtitles, hasPurchasedTopupCredits } from "../lib/paidCreditEntitlement.js";
-import { HOLIDAY_CARD_CREDITS, HOLIDAY_RECORDED_VOICE_CREDITS, HOLIDAY_THEME_IDS, isHolidayMusicPath, isRecordedVoice } from "../lib/holidayCards.js";
+import { HOLIDAY_CARD_CREDITS, HOLIDAY_THEME_IDS, isHolidayMusicPath, isRecordedVoice } from "../lib/holidayCards.js";
 import { holidayCardsMade } from "./holiday.js";
-import { HOLIDAY_PRESET_VOICE_CREDITS, isPresetVoicePath } from "../lib/holidayPresetVoices.js";
+import { holidayCardVoiceCredits, isPresetVoicePath } from "../lib/holidayPresetVoices.js";
 import { LYRIC_OVERLAY_COST, LYRIC_ALIGN_COST, TRIAL_FREE_ALIGNS } from "../lib/creditCost.js";
 import { MAX_LYRICS_LENGTH } from "../lib/lyricLimits.js";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage.js";
@@ -606,14 +606,14 @@ router.post("/studio/render", async (req, res) => {
       }
     }
 
-    // A card voiced with the person's own recording, or with a ready-made
-    // voice, adds a small fee.
+    // Default ready-made recordings are free. Own recordings, alternate voices
+    // and combinations retain their surcharge; custom AI speech was billed earlier.
     const recordedVoice = !!input.holidayCard && !isAdmin
       && (input.audioClips ?? []).some((clip) => isRecordedVoice(clip, userId));
-    const presetVoice = !!input.holidayCard && !isAdmin && !recordedVoice
-      && (input.audioClips ?? []).some((clip) => isPresetVoicePath(clip.objectPath));
-    if (recordedVoice || presetVoice) {
-      chargeAmount = (chargeCredits ? chargeAmount : 0) + (recordedVoice ? HOLIDAY_RECORDED_VOICE_CREDITS : HOLIDAY_PRESET_VOICE_CREDITS);
+    const voiceCharge = input.holidayCard && !isAdmin
+      ? holidayCardVoiceCredits(input.audioClips ?? [], userId) : 0;
+    if (voiceCharge > 0) {
+      chargeAmount = (chargeCredits ? chargeAmount : 0) + voiceCharge;
       chargeCredits = true;
       const userCredits = await loadCredits();
       if (userCredits.creditsRemaining < chargeAmount) {

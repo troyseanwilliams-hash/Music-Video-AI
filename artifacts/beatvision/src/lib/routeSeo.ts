@@ -19,8 +19,8 @@ export const CARD_SHARE_IMAGE = `${SITE_ORIGIN}/card-example.jpg`;
 export const publicRouteSeo: Record<string, RouteSeo> = {
   "/": {
     path: "/",
-    title: "Turn Any Audio Into Short Videos | AIBeatSync",
-    description: "Turn songs, podcast episodes, scripts and your own footage into captioned short videos for TikTok, Reels, Shorts and YouTube. Get 150 free credits when you create your account.",
+    title: "Holiday Video Cards & Audio-to-Video Maker | AIBeatSync",
+    description: "Make a holiday video card in a minute: your photos, holiday music and a warm voice reading your message. Your first card is free. Or turn any song, podcast or script into short videos.",
   },
   "/images": {
     path: "/images",

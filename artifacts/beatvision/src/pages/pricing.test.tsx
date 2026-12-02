@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Pricing from "./pricing";
+import { CYBER_MONDAY, HOLIDAY_SALE } from "@/lib/cyberMonday";
 
 const navigate = vi.fn();
 const checkout = vi.fn();
@@ -79,6 +80,29 @@ describe("pricing interval selection", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    vi.useRealTimers();
+  });
+
+  it("switches the pricing banner to Holiday on December 3 and expires it after December 31 without changing FIRST15", () => {
+    act(() => root.unmount());
+    vi.useFakeTimers();
+    vi.setSystemTime(CYBER_MONDAY.endsAt - 1_000);
+    root = createRoot(container);
+    render();
+    expect(container.querySelector('[data-testid="text-cyber-monday"]')?.textContent).toContain("CYBERMONDAY40");
+    expect(container.querySelector('[data-testid="text-holiday"]')).toBeNull();
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(container.querySelector('[data-testid="text-cyber-monday"]')).toBeNull();
+    expect(container.querySelector('[data-testid="text-holiday"]')?.textContent).toBe(
+      "Holiday sale: 25% off your first 3 months of any plan. Use code HOLIDAY25. Ends Dec 31.",
+    );
+    expect(container.textContent).toContain("FIRST15");
+    vi.setSystemTime(HOLIDAY_SALE.endsAt - 1);
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    act(() => vi.advanceTimersByTime(1));
+    expect(container.querySelector('[data-testid="text-holiday"]')).toBeNull();
+    expect(container.textContent).toContain("FIRST15");
+    expect(checkout).not.toHaveBeenCalled();
   });
 
   it("uses the selected yearly catalog price for checkout, never a monthly price", () => {

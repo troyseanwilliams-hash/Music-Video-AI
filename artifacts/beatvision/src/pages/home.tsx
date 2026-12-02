@@ -124,8 +124,8 @@ const FAQ = [
 
 export default function Home() {
   useSEO({
-    title: "Turn Any Audio Into Short Videos",
-    description: `Songs, podcast episodes, scripts and your own footage become captioned short videos for TikTok, Reels, Shorts and YouTube. ${FREE_OFFER_COPY.short}`,
+    title: "Holiday Video Cards & Audio-to-Video Maker",
+    description: "Make a holiday video card in a minute: your photos, holiday music and a warm voice reading your message. Your first card is free. Or turn any song, podcast or script into short videos.",
     canonical: "/",
     jsonLd: {
       "@context": "https://schema.org",

@@ -1,8 +1,28 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { applyRouteSeo, publicRouteSeo, renderRouteHtml, seoForPath } from "./routeSeo";
 
 describe("route SEO", () => {
+  it("serves the holiday homepage title and description in the initial HTML and social tags", () => {
+    const title = "Holiday Video Cards & Audio-to-Video Maker | AIBeatSync";
+    const description = "Make a holiday video card in a minute: your photos, holiday music and a warm voice reading your message. Your first card is free. Or turn any song, podcast or script into short videos.";
+    expect(publicRouteSeo["/"].title).toBe(title);
+    expect(publicRouteSeo["/"].description).toBe(description);
+    const shell = readFileSync(`${process.cwd()}/index.html`, "utf8");
+    for (const html of [shell, renderRouteHtml(shell, publicRouteSeo["/"])]) {
+      const parsed = new DOMParser().parseFromString(html, "text/html");
+      expect(parsed.title).toBe(title);
+      for (const selector of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) {
+        expect(parsed.querySelector(selector)?.getAttribute("content")).toBe(description);
+      }
+      for (const selector of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) {
+        expect(parsed.querySelector(selector)?.getAttribute("content")).toBe(title);
+      }
+      expect(parsed.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://aibeatsync.com/");
+      expect(parsed.querySelector('meta[property="og:image"]')?.getAttribute("content")).toBe("https://aibeatsync.com/opengraph.jpg");
+    }
+  });
   it("updates the same tags across client-side navigation and back without duplicates", () => {
     document.head.innerHTML = '<title>Initial</title><meta name="description" content="Old"><link rel="canonical" href="https://aibeatsync.com/">';
     for (const route of ["/", "/images", "/soundtracks", "/gallery", "/login", "/register", "/pricing", "/generate", "/"]) {
