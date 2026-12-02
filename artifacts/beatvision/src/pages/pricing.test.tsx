@@ -118,15 +118,23 @@ describe("pricing interval selection", () => {
     expect(navigate).toHaveBeenCalledWith(expect.stringContaining("plan=studio"));
   });
 
-  it("shows only each tier's own included instrumental count and keeps annual totals", () => {
-    const starter = container.querySelector('[data-testid="card-plan-starter"]')!.textContent!;
-    const pro = container.querySelector('[data-testid="card-plan-pro"]')!.textContent!;
-    const studio = container.querySelector('[data-testid="card-plan-studio"]')!.textContent!;
-    expect(starter).toContain("25 included instrumentals");
-    expect(starter).not.toContain("100 included");
-    expect(pro).toContain("100 included instrumentals");
-    expect(pro).not.toContain("Starter: 25");
-    expect(studio).toContain("300 included instrumentals");
+  it("shows the same complete feature list on every tier and keeps annual totals", () => {
+    const expectedFeatures = [
+      "Everything included",
+      "All video, image, music and narration tools",
+      "38 narration voices, with subtitles timed to the voice",
+      "Watermark-free HD exports (AI video up to 4K)",
+      "Your own watermark and brand kit",
+      "Unlimited Creator Studio exports and tag-free video cards",
+      "Cancel or change plans anytime",
+    ];
+    for (const tier of ["starter", "pro", "studio"]) {
+      const card = container.querySelector(`[data-testid="card-plan-${tier}"]`)!;
+      expect(Array.from(card.querySelectorAll("ul li span"), (item) => item.textContent))
+        .toEqual(expectedFeatures);
+      expect(card.textContent).not.toMatch(/\b(?:25|100|300) included instrumentals/);
+      expect(card.textContent).not.toContain("Starter: 25");
+    }
     click("button-interval-yearly");
     const studioYear = container.querySelector('[data-testid="card-plan-studio"]')!.textContent!;
     expect(studioYear).toContain("60,000 credits per year");
@@ -135,7 +143,9 @@ describe("pricing interval selection", () => {
 
   it("keeps policies in expandable details and free-credit expiry visible", () => {
     expect(container.querySelectorAll("details").length).toBeGreaterThanOrEqual(4);
-    expect(container.querySelector('[data-testid="text-free-offer"]')!.textContent).toContain("expire");
+    const freeOffer = container.querySelector('[data-testid="text-free-offer"]')!.textContent!;
+    expect(freeOffer).toContain("Get 150 free credits when you create your account.");
+    expect(freeOffer).toContain("Welcome credits last for your 7-day trial.");
     const pack = container.querySelector('[data-testid="card-topup-500"]')!.textContent!;
     expect(pack).toContain("never expires");
     expect(pack).not.toMatch(/clips/);

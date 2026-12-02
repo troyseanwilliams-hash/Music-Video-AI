@@ -3,41 +3,35 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import SunoLanding from "./suno-landing";
+import { getAuthIntent } from "@/lib/authIntent";
 
 const navigate = vi.fn();
+let authenticated = true;
 vi.mock("wouter", () => ({
   useLocation: () => ["/suno", navigate],
   Link: ({ children, ...props }: React.PropsWithChildren<{ href: string }>) => <a {...props}>{children}</a>,
 }));
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ isAuthenticated: true }) }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ isAuthenticated: authenticated }) }));
 vi.mock("@/components/AuroraBackground", () => ({ AuroraBackground: () => null }));
 vi.mock("framer-motion", () => ({
   motion: { div: ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>) =>
     <div className={props.className as string}>{children}</div> },
 }));
 
-const validUrl = "https://suno.com/song/12345678-1234-1234-1234-123456789abc";
 let container: HTMLDivElement;
 let root: Root;
 
-function input(value: string) {
-  const element = container.querySelector<HTMLInputElement>('[data-testid="input-suno-landing-url"]')!;
-  // React tracks native setters to detect input changes.
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-  act(() => {
-    setter.call(element, value);
-    element.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
 function click() {
   act(() => container.querySelector<HTMLButtonElement>('[data-testid="button-suno-landing-go"]')!.click());
 }
 
-describe("Suno landing link entry", () => {
+describe("Suno landing uploaded-audio entry", () => {
   beforeEach(() => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     navigate.mockReset();
+    authenticated = true;
     localStorage.clear();
+    window.history.replaceState({}, "", "/suno");
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -48,25 +42,33 @@ describe("Suno landing link entry", () => {
     container.remove();
   });
 
-  it("rejects an arbitrary host, then accepts the corrected HTTPS song link on click", () => {
-    input(`https://evil.example/redirect?next=${encodeURIComponent(validUrl)}`);
-    click();
-    expect(container.querySelector(".text-destructive")?.textContent).toContain("valid HTTPS Suno");
+  it("guides signed-in users to upload downloaded audio without accepting or stashing links", () => {
+    expect(container.querySelector('[data-testid="input-suno-landing-url"]')).toBeNull();
+    expect(container.querySelector("input, textarea")).toBeNull();
+    expect(container.textContent).toContain("Download your Suno song");
+    expect(container.textContent).toContain("MP3, M4A and WAV all work.");
+    expect(container.querySelector('[data-testid="button-suno-landing-go"]')!.textContent)
+      .toContain("Upload my Suno song");
     expect(navigate).not.toHaveBeenCalled();
     expect(localStorage.getItem("pendingSunoUrl")).toBeNull();
-    input(validUrl);
     expect(container.querySelector(".text-destructive")).toBeNull();
     click();
-    expect(localStorage.getItem("pendingSunoUrl")).toBe(validUrl);
-    expect(navigate).toHaveBeenCalledWith(`/generate?suno=${encodeURIComponent(validUrl)}`);
+    expect(localStorage.getItem("pendingSunoUrl")).toBeNull();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/generate");
   });
 
-  it("accepts an allowlisted short share link, not a lookalike", () => {
-    input("https://suno.com.evil.example/s/abc");
-    click();
+  it("sends signed-out users through registration back to Generate, without importing a URL", () => {
+    authenticated = false;
+    window.history.replaceState({}, "", "/suno?suno=https%3A%2F%2Fsuno.com.evil.example%2Fs%2Fabc");
+    act(() => root.render(<SunoLanding />));
+    expect(container.querySelector('[data-testid="input-suno-landing-url"]')).toBeNull();
     expect(navigate).not.toHaveBeenCalled();
-    input("https://suno.com/s/abc_123");
     click();
-    expect(navigate).toHaveBeenCalledWith("/generate?suno=https%3A%2F%2Fsuno.com%2Fs%2Fabc_123");
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/register");
+    const destination = new URL(navigate.mock.calls[0][0] as string, window.location.origin);
+    expect(destination.pathname).toBe("/register");
+    expect(getAuthIntent(navigate.mock.calls[0][0] as string).returnTo).toBe("/generate");
+    expect(destination.searchParams.has("suno")).toBe(false);
+    expect(localStorage.getItem("pendingSunoUrl")).toBeNull();
   });
 });

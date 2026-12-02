@@ -27,22 +27,30 @@ describe("pricing entitlement copy", () => {
 
   it("states credit requirements and the actual export allowances", () => {
     expect(pricingSource).toContain(
-      "AI video, image, and narration generation uses credits",
+      "Credit-based beat-synced AI music videos and narrative, story-led videos for long-form YouTube content.",
     );
     expect(pricingSource).toContain(
-      "Unlimited clean</strong> Creator Studio exports during your trial and while",
+      "AI image generation: ${GENERATED_IMAGE_CREDITS_PER_VISUAL} credits per generated image, limited only by your credit balance.",
+    );
+    expect(pricingSource).toContain(
+      "AI Narration: 11 credits per started 1,000 script characters, 11-credit minimum. An AI-generated music bed is included.",
+    );
+    expect(pricingSource).toContain(
+      "Unlimited clean Creator Studio exports during your trial and while subscribed.",
     );
     expect(pricingSource).toContain("FREE_OFFER_COPY.trialExtras");
     expect(pricingSource).toContain(
-      "expired non-paid accounts get 10 free exports per calendar month, then 15 credits each",
+      "Expired non-paid accounts get 10 free exports per calendar month, then 15 credits each.",
     );
     expect(pricingSource).not.toMatch(/\b3 free (?:videos?|video exports?)\b/i);
     expect(pricingSource).not.toMatch(/\b3 free trial (?:lyric|Auto-sync)/i);
     expect(pricingSource).toContain("Trial karaoke lyric-burn exports cost credits");
   });
 
-  it("reserves included music generations for paid instrumental subscribers only", () => {
-    expect(pricingSource).toContain("Starter: 25, Pro: 100, Studio: 300 included instrumentals each month");
+  it("describes credit-priced music while reserving included generations for paid instrumental subscribers only", () => {
+    expect(pricingSource).toContain("AI Music: instrumentals and vocal songs use credits.");
+    expect(pricingSource).toContain("All video, image, music and narration tools");
+    expect(pricingSource).not.toMatch(/Starter: 25, Pro: 100, Studio: 300 included instrumentals/);
     expect(soundtracksSource).toContain("!withVocals && !!status?.subscriptionActive && (status.freeRemaining ?? 0) > 0");
     expect(soundtracksSource).toContain("includedInstrumental ? 0");
     expect(soundtracksSource).not.toContain("freeVocalSongsRemaining");
