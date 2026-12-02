@@ -10,6 +10,7 @@ import { useSEO } from "@/hooks/useSEO";
 import { CardExampleVideo, CardHowItWorks } from "@/components/cards/CardExample";
 import { OwnVoice, takeReady, type OwnVoiceTake } from "@/components/cards/OwnVoice";
 import { buildAuthUrl } from "@/lib/authIntent";
+import { clearCardDraft, loadCardDraft, saveCardDraft, type CardDraftFields } from "@/lib/cardDraft";
 import { trackEvent } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,9 +25,10 @@ import {
   type HolidayTheme,
 } from "@/lib/holidayCards";
 
-interface Status { paid: boolean; made: number; firstFree: boolean; cardCredits: number; nextCardCredits: number; creditsRemaining: number; themes: { id: HolidayTheme; label: string; locked: boolean }[] }
+interface Status { paid: boolean; made: number; firstFree: boolean; cardCredits: number; nextCardCredits: number; creditsRemaining: number; signedIn?: false; themes: { id: HolidayTheme; label: string; locked: boolean }[] }
 interface Voice { id: string; label: string; previewPath: string }
-interface Photo { id: string; name: string; objectPath: string; preview: string }
+/** A photo picked before signing up has no objectPath yet: its file uploads once they have an account. */
+interface Photo { id: string; name: string; objectPath: string; preview: string; file?: File }
 
 const NARRATION_CREDITS_PER_1000 = HOLIDAY_AI_VOICE_CREDITS;
 /** Who speaks the message: an AI voice, the person themselves, or nobody. */
@@ -138,20 +140,29 @@ export default function HolidayCard() {
   /** The ready-made line playing (or loading) from its own play button in the list. */
   const [linePlaying, setLinePlaying] = useState<{ id: number; loading: boolean } | null>(null);
   const presetCache = useRef(new Map<string, Promise<PresetTake>>());
+  // Visitors build the whole card first; the account comes when they press Create.
+  const [autoCreate, setAutoCreate] = useState(false);
+  const uploadingIds = useRef(new Set<string>());
+  const restored = useRef(false);
 
   // Cards made without a plan or credit pack show "aibeatsync.com" on the final card.
   const siteTag = !!status && !status.paid;
   const subtitlesAllowed = !!user && (user.isAdmin || user.subscriptionStatus === "active");
 
+  // Status (free first card, credits) for visitors and accounts alike; it is
+  // fetched again after sign-up so the real balance shows.
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (isLoading) return;
     fetch("/api/holiday/status", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((s) => s && setStatus(s)).catch(() => {});
+  }, [isLoading, isAuthenticated]);
+
+  useEffect(() => {
     fetch("/api/narrations/voices", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { voices: Voice[]; defaultVoiceId: string } | null) => {
         if (!d) return;
         setVoices(d.voices);
-        setVoiceId(d.defaultVoiceId || d.voices[0]?.id || "");
+        setVoiceId((v) => v || d.defaultVoiceId || d.voices[0]?.id || "");
       })
       .catch(() => {});
     fetch("/api/holiday/preset-voices", { credentials: "include" })
@@ -160,7 +171,71 @@ export default function HolidayCard() {
       .catch(() => {});
     trackEvent("holiday_card_opened");
     return () => previewRef.current?.pause();
-  }, [isAuthenticated]);
+  }, []);
+
+  // Bring back a card started before signing up (photos included).
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const resume = new URLSearchParams(window.location.search).get("resume") === "1";
+    void loadCardDraft().then((d) => {
+      if (!d) return;
+      const f = d.fields;
+      setTheme(f.theme); setPortrait(f.portrait); setBackground(f.background); setVoiceMode(f.voiceMode); setOwnMode(f.ownMode);
+      setHeadline(f.headline); setFrom(f.from); setClosing(f.closing); setMessage(f.message);
+      if (f.voiceId) setVoiceId(f.voiceId);
+      setGreetingGroup(f.greetingGroup); setPresetKey(f.presetKey); setCustomVoice(f.customVoice);
+      editedHeadline.current = f.editedHeadline; editedClosing.current = f.editedClosing;
+      generatedMessage.current = f.generatedMessage;
+      setPickedLine(f.pickedLineId == null ? null : greetingLinesFor(f.theme, f.greetingGroup).find((l) => l.id === f.pickedLineId) ?? null);
+      setPhotos(d.photos.map((p) => {
+        const file = new File([p.blob], p.name, { type: p.type });
+        return { id: p.id, name: p.name, objectPath: "", preview: URL.createObjectURL(file), file };
+      }));
+      trackEvent("holiday_card_draft_resumed", { photos: d.photos.length, theme: f.theme });
+      if (resume && d.pendingCreate) setAutoCreate(true);
+      // The draft has done its job; it is saved again if they leave for sign-up again.
+      void clearCardDraft();
+    });
+  }, []);
+
+  // Photos picked before signing up upload as soon as there is an account.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    for (const p of photos) {
+      if (p.objectPath || !p.file || uploadingIds.current.has(p.id)) continue;
+      uploadingIds.current.add(p.id);
+      setUploading((n) => n + 1);
+      uploadFile(p.file)
+        .then((objectPath) => setPhotos((list) => list.map((x) => (x.id === p.id ? { ...x, objectPath, file: undefined } : x))))
+        .catch((err) => {
+          setPhotos((list) => list.filter((x) => x.id !== p.id));
+          toast({ title: `${p.name} didn't upload`, description: err instanceof Error ? err.message : "Add it again.", variant: "destructive" });
+        })
+        .finally(() => { uploadingIds.current.delete(p.id); setUploading((n) => n - 1); });
+    }
+  }, [isAuthenticated, photos, toast]);
+
+  function draftFields(): CardDraftFields {
+    return {
+      theme, portrait, background, voiceMode, ownMode, headline, from, closing, message, voiceId, greetingGroup,
+      pickedLineId: pickedLine?.id ?? null, presetKey, customVoice, generatedMessage: generatedMessage.current,
+      editedHeadline: editedHeadline.current, editedClosing: editedClosing.current,
+    };
+  }
+
+  /** Saves the card in this browser and goes to sign-up; it comes back filled in. */
+  async function continueToSignUp(pendingCreate: boolean) {
+    previewRef.current?.pause();
+    const files = photos.filter((p) => p.file);
+    await saveCardDraft({
+      fields: draftFields(),
+      photos: files.map((p) => ({ id: p.id, name: p.name, type: p.file!.type, blob: p.file! })),
+      pendingCreate,
+    });
+    trackEvent("holiday_card_draft_saved", { photos: files.length, theme });
+    setLocation(buildAuthUrl("/register", { returnTo: "/holiday-card?resume=1" }));
+  }
 
   function pickTheme(id: HolidayTheme) {
     setTheme(id);
@@ -252,6 +327,11 @@ export default function HolidayCard() {
     const list = Array.from(files ?? []).filter((f) => /^image\/(png|jpeg|webp)$/.test(f.type));
     if (!list.length) return;
     if (list.length > room) toast({ title: `Up to ${HOLIDAY_MAX_PHOTOS} photos`, description: `Only the first ${Math.max(0, room)} were added.` });
+    if (!isAuthenticated) {
+      // Kept in the browser until they sign up.
+      setPhotos((p) => [...p, ...list.slice(0, Math.max(0, room)).map((file) => ({ id: crypto.randomUUID(), name: file.name, objectPath: "", preview: URL.createObjectURL(file), file }))]);
+      return;
+    }
     for (const file of list.slice(0, Math.max(0, room))) {
       setUploading((n) => n + 1);
       try {
@@ -271,7 +351,7 @@ export default function HolidayCard() {
 
   async function openLibrary() {
     setSource("library");
-    if (library) return;
+    if (library || !isAuthenticated) return;
     try {
       const d = await fetch("/api/image-assets?limit=60", { credentials: "include" }).then((r) => r.json());
       setLibrary(Array.isArray(d.assets) ? d.assets.map((a: { id: string; objectPath: string }) => ({ id: a.id, objectPath: a.objectPath })) : []);
@@ -357,6 +437,8 @@ export default function HolidayCard() {
 
   async function create() {
     if (problems.length || busy || uploading) return;
+    if (!isAuthenticated) return void continueToSignUp(true);
+    if (photos.some((p) => !p.objectPath)) return;
     try {
       setBusy("Drawing your cards…");
       const sub = from.trim() ? `from ${from.trim()}` : "";
@@ -439,6 +521,7 @@ export default function HolidayCard() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || `Your card could not be started (${res.status}).`);
       trackEvent("holiday_card_created", { theme, photos: photos.length, voice: withVoice || usingPreset, preset: usingPreset, paid: !!status?.paid, background, recorded: recordMode && !!ownTake, ...(recordMode ? { freestyle: ownMode === "free", captions: !!voice?.captions?.length && !!voice.captionsOn } : {}) });
+      void clearCardDraft();
       setLocation(`/jobs/${data.job.id}`);
     } catch (err) {
       toast({ title: "Card not created", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
@@ -447,27 +530,37 @@ export default function HolidayCard() {
     }
   }
 
-  if (!isAuthenticated) {
-    if (isLoading) return null;
-    return (
-      <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
-        <Gift className="mx-auto mb-4 h-10 w-10 text-primary" />
-        <h1 className="mb-3 text-4xl font-extrabold tracking-tight">Video cards</h1>
-        <p className="mb-6 text-lg text-muted-foreground">Turn your photos into a narrated card for the holidays, a birthday or Valentine's Day. Pick a theme, write a message, and choose a voice to read it.</p>
-        <Button asChild size="lg" className="rounded-full"><Link href={buildAuthUrl("/register", { returnTo: "/holiday-card" })}>Make your free card</Link></Button>
-        <div className="mx-auto mt-8 w-[220px]"><CardExampleVideo where="landing" /></div>
-        <p className="mt-2 text-xs text-muted-foreground">An example card made with AIBeatSync. Your first card is free.</p>
-        <div className="mx-auto mt-8 max-w-md text-left"><CardCostTable open /></div>
-      </div>
-    );
-  }
+  // They pressed Create before signing up: make the card once photos are uploaded.
+  useEffect(() => {
+    if (!autoCreate || !isAuthenticated || !status || status.signedIn === false || busy || uploading > 0) return;
+    if (photos.some((p) => !p.objectPath)) return;
+    setAutoCreate(false);
+    if (problems.length) {
+      toast({ title: "Almost there", description: problems[0] });
+      return;
+    }
+    void create();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoCreate, isAuthenticated, status, busy, uploading, photos, problems]);
+
+  if (isLoading) return null;
+  const visitor = !isAuthenticated;
 
   return (
     <div className="container mx-auto max-w-5xl px-4 py-8" data-testid="page-holiday-card">
       <div className="mb-6">
         <h1 className="flex items-center gap-2 text-3xl font-extrabold tracking-tight"><Gift className="h-7 w-7 text-primary" /> Video card</h1>
         <p className="mt-1 text-muted-foreground">Holidays, birthdays and Valentine's Day: your photos, a theme with its own music, and a voice reading your message.</p>
-        {status && !status.paid && (
+        {visitor && (
+          <div className="mt-3 flex flex-col gap-4 rounded-lg border border-primary/30 bg-primary/10 p-3 sm:flex-row sm:items-center" data-testid="text-holiday-visitor">
+            <div className="w-[120px] shrink-0 self-center"><CardExampleVideo where="landing" /></div>
+            <p className="text-sm">
+              <span className="font-semibold">Start right here, no account needed.</span> Pick a theme, add your photos and hear the voices.
+              When you press <span className="font-semibold">Create my card</span>, you make a free account in a few seconds and your card is made straight away. Your first card is free.
+            </p>
+          </div>
+        )}
+        {!visitor && status && !status.paid && (
           <p className="mt-3 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm" data-testid="text-holiday-trial">
             {status.firstFree ? "Your first card is free. After that, each" : "Each"} card uses {status.nextCardCredits} credits (you have {status.creditsRemaining}), plus the voice if you add one. Make as many as your credits allow, in any theme. The closing card shows a small &ldquo;aibeatsync.com&rdquo;; <Link href="/pricing" className="font-semibold text-primary underline">any plan or credit pack</Link> makes unlimited cards without it.
           </p>
@@ -545,7 +638,13 @@ export default function HolidayCard() {
                 <Images className="mr-1 h-3.5 w-3.5" /> From my images
               </Button>
             </div>
-            {source === "ai" && (
+            {source === "ai" && visitor && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border/60 p-3 text-xs" data-testid="panel-holiday-ai-signup">
+                <span>Creating images with AI needs a free account. Your card so far is kept.</span>
+                <Button type="button" size="sm" variant="outline" onClick={() => void continueToSignUp(false)}>Sign up free</Button>
+              </div>
+            )}
+            {source === "ai" && !visitor && (
               <div className="mt-3 space-y-2 rounded-lg border border-border/60 p-3" data-testid="panel-holiday-ai">
                 <Textarea value={aiPrompt} rows={2} maxLength={500} onChange={(e) => setAiPrompt(e.target.value)}
                   placeholder="A golden retriever in a Santa hat by a glowing Christmas tree, cozy living room"
@@ -563,7 +662,13 @@ export default function HolidayCard() {
                 <p className="text-[11px] text-muted-foreground">Describe a festive scene. Don't name real people; AI images are made-up scenes, not photos of your family.</p>
               </div>
             )}
-            {source === "library" && (
+            {source === "library" && visitor && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border/60 p-3 text-xs" data-testid="panel-holiday-library-signup">
+                <span>Using images you've made before needs a free account. Your card so far is kept.</span>
+                <Button type="button" size="sm" variant="outline" onClick={() => void continueToSignUp(false)}>Sign up free</Button>
+              </div>
+            )}
+            {source === "library" && !visitor && (
               <div className="mt-3 rounded-lg border border-border/60 p-3" data-testid="panel-holiday-library">
                 {!library ? <Loader2 className="h-4 w-4 animate-spin" /> : library.length === 0 ? (
                   <p className="text-xs text-muted-foreground">No images yet. Create some with AI or upload your photos.</p>
@@ -711,7 +816,13 @@ export default function HolidayCard() {
             </div>
             )}
 
-            {recordMode && (
+            {recordMode && visitor && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 p-3 text-xs" data-testid="panel-own-voice-signup">
+                <span>Recording your own voice needs a free account. Your card so far is kept, and you can record right after.</span>
+                <Button type="button" size="sm" variant="outline" onClick={() => void continueToSignUp(false)}>Sign up free</Button>
+              </div>
+            )}
+            {recordMode && !visitor && (
               <OwnVoice mode={ownMode} script={message} maxSec={HOLIDAY_RECORDING_MAX_SEC} upload={uploadFile} value={ownTake} onChange={setOwnTake} />
             )}
 
@@ -741,6 +852,11 @@ export default function HolidayCard() {
             </Button>
             {(themeLocked || usedUp) && <Link href="/pricing" className="text-sm font-semibold text-primary underline">See plans and credit packs</Link>}
           </div>
+          {visitor && (
+            <p className="text-xs text-muted-foreground" data-testid="text-holiday-visitor-create">
+              Next you'll make a free account (Google or email, a few seconds), then your card is made right away. Your photos stay on this device until then.
+            </p>
+          )}
         </div>
 
         <aside className="space-y-3">

@@ -48,13 +48,14 @@ export async function authMiddleware(
     .from(usersTable)
     .where(eq(usersTable.id, session.user.id))
     .limit(1);
-  if (!u || u.isDisabled || (session.authVersion ?? 0) !== u.authVersion ||
-      (u.emailVerificationRequired && !u.emailVerifiedAt)) {
+  if (!u || u.isDisabled || (session.authVersion ?? 0) !== u.authVersion) {
     await clearSession(res, sid);
     next();
     return;
   }
 
-  req.user = session.user;
+  // New accounts are signed in before they confirm their email. They can make
+  // a video card and pay; other writes wait for confirmation (emailConfirmGate).
+  req.user = { ...session.user, emailConfirmed: !(u.emailVerificationRequired && !u.emailVerifiedAt) };
   next();
 }

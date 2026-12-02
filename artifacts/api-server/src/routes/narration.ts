@@ -151,8 +151,9 @@ function view(job: typeof jobsTable.$inferSelect) {
   };
 }
 
-router.get("/narrations/voices", (req, res) => {
-  if (!req.isAuthenticated()) return void res.status(401).json({ error: "Unauthorized" });
+// The voice list and its samples are public so visitors can try a video card
+// before signing up. Samples are made once per voice and cached.
+router.get("/narrations/voices", (_req, res) => {
   res.json({
     voices: NARRATION_VOICES.map((voice) => ({
       ...voice,
@@ -164,7 +165,6 @@ router.get("/narrations/voices", (req, res) => {
 });
 
 router.get("/narrations/voices/:voiceId/preview", async (req, res) => {
-  if (!req.isAuthenticated()) return void res.status(401).json({ error: "Unauthorized" });
   if (!isAllowedNarrationVoice(req.params.voiceId)) {
     return void res.status(404).json({ error: "Voice not found" });
   }

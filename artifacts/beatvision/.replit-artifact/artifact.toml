@@ -67,6 +67,10 @@ to = "/seo/forgot-password.html"
 [[services.production.rewrites]]
 from = "/reset-password"
 to = "/seo/reset-password.html"
+
+[[services.production.rewrites]]
+from = "/confirm-email"
+to = "/seo/confirm-email.html"
 [[services.production.rewrites]]
 from = "/redeem"
 to = "/seo/redeem.html"

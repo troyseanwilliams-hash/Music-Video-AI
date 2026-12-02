@@ -194,13 +194,14 @@ describe("registration signup measurement", () => {
     }));
     expect(eventBuilder.onConflictDoNothing).toHaveBeenCalledTimes(1);
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ requiresEmailVerification: true, emailSent: true });
-    expect(mocks.createSession).not.toHaveBeenCalled();
+    // Signed in straight away; the email is confirmed later (welcome email waits).
+    expect(res.body).toEqual({ requiresEmailVerification: false, emailSent: true, user: expect.objectContaining({ id: user.id }) });
+    expect(mocks.createSession).toHaveBeenCalledTimes(1);
+    expect(res.cookie).toHaveBeenCalledWith("sid", "session-id", expect.objectContaining({ httpOnly: true }));
     expect(mocks.sendWelcomeEmail).not.toHaveBeenCalled();
     expect(mocks.tx.insert.mock.results[0]?.value.values).toHaveBeenCalledWith(expect.objectContaining({
       emailVerificationRequired: true,
       emailVerificationHash: "synthetic-hash",
-      lastLoginAt: null,
     }));
   });
 
@@ -243,12 +244,12 @@ describe("registration signup measurement", () => {
     expect(mocks.db.insert).toHaveBeenCalledWith(analyticsEventsTable);
   });
 
-  it("reports delivery failure while preserving the pending account without a session", async () => {
+  it("reports delivery failure and still signs the new account in", async () => {
     mocks.sendEmailConfirmation.mockResolvedValueOnce(false);
     const res = response();
     await registrationHandler()(request({ name: "New User", email: "new@example.test", password: "password123" }), res);
-    expect(res.body).toEqual({ requiresEmailVerification: true, emailSent: false });
-    expect(mocks.createSession).not.toHaveBeenCalled();
+    expect(res.body).toEqual({ requiresEmailVerification: false, emailSent: false, user: expect.objectContaining({ id: user.id }) });
+    expect(mocks.createSession).toHaveBeenCalledTimes(1);
     expect(mocks.sendWelcomeEmail).not.toHaveBeenCalled();
   });
 

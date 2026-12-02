@@ -75,7 +75,8 @@ export const GetCurrentAuthUserResponse = zod.object({
   "profileImageUrl": zod.string().nullable(),
   "subscriptionStatus": zod.enum(['trial', 'active', 'cancelled', 'none']).describe('Current subscription state of the user'),
   "trialEndsAt": zod.coerce.date().nullish().describe('When the free trial expires (null means no expiry set)'),
-  "isAdmin": zod.boolean().describe('Whether the user has admin\/power-user privileges')
+  "isAdmin": zod.boolean().describe('Whether the user has admin\/power-user privileges'),
+  "emailConfirmed": zod.boolean().optional().describe('False until a new account confirms its email; downloads, sharing and most tools wait for it')
 }),zod.null()])
 })
 
@@ -102,7 +103,18 @@ export const RegisterUserBody = zod.object({
 
 export const RegisterUserResponse = zod.object({
   "requiresEmailVerification": zod.boolean(),
-  "emailSent": zod.boolean()
+  "emailSent": zod.boolean(),
+  "user": zod.object({
+  "id": zod.string(),
+  "email": zod.string().email().nullable(),
+  "firstName": zod.string().nullable(),
+  "lastName": zod.string().nullable(),
+  "profileImageUrl": zod.string().nullable(),
+  "subscriptionStatus": zod.enum(['trial', 'active', 'cancelled', 'none']).describe('Current subscription state of the user'),
+  "trialEndsAt": zod.coerce.date().nullish().describe('When the free trial expires (null means no expiry set)'),
+  "isAdmin": zod.boolean().describe('Whether the user has admin\/power-user privileges'),
+  "emailConfirmed": zod.boolean().optional().describe('False until a new account confirms its email; downloads, sharing and most tools wait for it')
+}).optional()
 })
 
 
@@ -130,7 +142,8 @@ export const LoginUserResponse = zod.object({
   "profileImageUrl": zod.string().nullable(),
   "subscriptionStatus": zod.enum(['trial', 'active', 'cancelled', 'none']).describe('Current subscription state of the user'),
   "trialEndsAt": zod.coerce.date().nullish().describe('When the free trial expires (null means no expiry set)'),
-  "isAdmin": zod.boolean().describe('Whether the user has admin\/power-user privileges')
+  "isAdmin": zod.boolean().describe('Whether the user has admin\/power-user privileges'),
+  "emailConfirmed": zod.boolean().optional().describe('False until a new account confirms its email; downloads, sharing and most tools wait for it')
 }).optional(),
   "requiresTwoFactor": zod.boolean().optional(),
   "requiresEmailVerification": zod.boolean().optional()

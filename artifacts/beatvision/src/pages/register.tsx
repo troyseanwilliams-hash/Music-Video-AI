@@ -5,6 +5,7 @@ import { Link, useLocation } from "wouter";
 import { isAuthTransportError, useAuth } from "@/hooks/useAuth";
 import { useSEO } from "@/hooks/useSEO";
 import { EmailConfirmation } from "@/components/EmailConfirmation";
+import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,6 +42,8 @@ export default function Register() {
     [authLocation],
   );
   const referralCode = authIntent.referralCode;
+  // Coming from a video card they've already built.
+  const fromCard = authIntent.returnTo.startsWith("/holiday-card");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -129,10 +132,14 @@ export default function Register() {
       // selected plan as an explicit next step; never start checkout here.
       setIsSuccess(true);
       metaCompleteRegistration();
-      setEmailSent(result.emailSent);
-      // The password stays in memory only until the email code is confirmed,
-      // so the person isn't asked to type it twice more.
       setConfirmPassword("");
+      if (!result || result.signedIn) {
+        // Straight in: they confirm their email later, when they download or share.
+        setPassword("");
+        setLocation(authIntent.returnTo);
+        return;
+      }
+      setEmailSent(result.emailSent);
     } catch (err) {
       if (isAuthTransportError(err)) {
         track("signup_transport_failed", { category: "network" });
@@ -181,7 +188,8 @@ export default function Register() {
         </div>
 
         <div className="mb-5 sm:mb-8">
-          <h1 className="text-3xl font-bold tracking-tight mb-2">Create your account</h1>
+          <h1 className="text-3xl font-bold tracking-tight mb-2">{fromCard ? "One last step" : "Create your account"}</h1>
+          {fromCard && <p className="text-sm mb-2" data-testid="text-register-card">Make your free account and we'll create your card right away. Your photos and message are saved.</p>}
           <p className="text-muted-foreground text-sm">{FREE_OFFER_COPY.short} {FREE_OFFER_COPY.example} {FREE_OFFER_COPY.expiry}</p>
           <p className="text-muted-foreground text-xs mt-2">{FREE_OFFER_COPY.paid}</p>
           <details className="text-muted-foreground text-xs mt-2">
@@ -198,6 +206,7 @@ export default function Register() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4" aria-busy={isSubmitting}>
+          <GoogleSignInButton returnTo={authIntent.returnTo} referralCode={referralCode} where="register" />
           <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
             <label htmlFor="abs-hp-x7">Leave this empty</label>
             <input id="abs-hp-x7" name="abs-hp-x7" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />

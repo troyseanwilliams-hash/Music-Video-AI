@@ -11,6 +11,8 @@ export interface AuthUser {
   subscriptionStatus: "trial" | "active" | "cancelled" | "none";
   trialEndsAt: string | null;
   isAdmin: boolean;
+  /** False until a new account confirms its email (downloads, sharing and most tools wait for it). */
+  emailConfirmed?: boolean;
 }
 
 export const AUTH_QUERY_KEY = ["auth", "user"] as const;
@@ -86,7 +88,7 @@ export function useAuth() {
   );
 
   const register = useCallback(
-    async (name: string, email: string, password: string, referralCode?: string, botCheck?: { website: string; elapsedMs: number; turnstileToken?: string }): Promise<{ emailSent: boolean }> => {
+    async (name: string, email: string, password: string, referralCode?: string, botCheck?: { website: string; elapsedMs: number; turnstileToken?: string }): Promise<{ emailSent: boolean; signedIn: boolean }> => {
       const anonId = getSignupAnalyticsAnonId();
       let res: Response;
       try {
@@ -107,8 +109,12 @@ export function useAuth() {
       }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Registration failed");
-      // Registration creates no session: email ownership must be confirmed first.
-      return { emailSent: data.emailSent === true };
+      // New accounts are signed in straight away and confirm their email later.
+      if (data.user) {
+        queryClient.setQueryData(AUTH_QUERY_KEY, data.user as AuthUser);
+        await queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
+      }
+      return { emailSent: data.emailSent === true, signedIn: !!data.user };
     },
     [queryClient],
   );

@@ -7,6 +7,7 @@ import { csrfOriginGuard, isAllowedOrigin } from "./lib/originPolicy.js";
 import { parseTrustProxy } from "./lib/trustProxy.js";
 import { logger } from "./lib/logger.js";
 import { authMiddleware } from "./middlewares/authMiddleware.js";
+import { emailConfirmGate } from "./middlewares/emailConfirmGate.js";
 import { retiredDomainRedirect } from "./lib/retiredDomains.js";
 import {
   isInvalidStripeSignatureError,
@@ -120,6 +121,7 @@ app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(authMiddleware);
 
+app.use("/api", emailConfirmGate);
 app.use("/api", router);
 
 export default app;

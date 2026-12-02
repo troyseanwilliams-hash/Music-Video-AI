@@ -1,3 +1,5 @@
+import ConfirmEmail from "@/pages/confirm-email";
+import { ConfirmEmailBanner } from "@/components/ConfirmEmailPanel";
 import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import { useEffect, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -125,6 +127,7 @@ function Router() {
       <ScrollToTop />
       {!isChannelLanding && <Navbar />}
       {!isChannelLanding && <CyberMondayBanner />}
+      {!isChannelLanding && <ConfirmEmailBanner />}
       {!isAuthPage && !isChannelLanding && <CreationGuide />}
       <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col outline-none">
         <Switch>
@@ -134,6 +137,7 @@ function Router() {
           <Route path="/signup" component={Register} />
           <Route path="/forgot-password" component={ForgotPassword} />
           <Route path="/reset-password" component={ResetPassword} />
+          <Route path="/confirm-email" component={ConfirmEmail} />
           <Route path="/generate" component={GenerateRoute} />
           <Route path="/images" component={CreateImages} />
           <Route path="/editor" component={Editor} />

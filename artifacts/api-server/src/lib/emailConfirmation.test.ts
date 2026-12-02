@@ -36,7 +36,7 @@ describe("email confirmation security and delivery", () => {
     expect(await sendEmailConfirmation("fixture", "fixture@example.invalid", "12345678")).toBe(true);
     const email = send.mock.calls[0][0];
     expect(email.html).toContain("12345678");
-    expect(email.text).toContain("15 minutes");
+    expect(email.text).toContain("24 hours");
     expect(email.html.toLowerCase()).not.toContain("unsubscribe");
     expect(email.headers).toBeUndefined();
   });

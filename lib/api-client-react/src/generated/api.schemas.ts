@@ -566,6 +566,8 @@ export interface AuthUser {
   trialEndsAt?: string | null;
   /** Whether the user has admin/power-user privileges */
   isAdmin: boolean;
+  /** False until a new account confirms its email; downloads, sharing and most tools wait for it */
+  emailConfirmed?: boolean;
 }
 
 export interface AuthUserEnvelope {
@@ -618,6 +620,7 @@ export interface LoginResult {
 export interface RegistrationResult {
   requiresEmailVerification: boolean;
   emailSent: boolean;
+  user?: AuthUser;
 }
 
 export type EmailConfirmationInputAction = typeof EmailConfirmationInputAction[keyof typeof EmailConfirmationInputAction];

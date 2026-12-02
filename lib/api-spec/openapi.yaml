@@ -2001,6 +2001,9 @@ components:
         isAdmin:
           type: boolean
           description: Whether the user has admin/power-user privileges
+        emailConfirmed:
+          type: boolean
+          description: False until a new account confirms its email; downloads, sharing and most tools wait for it
     AuthUserEnvelope:
       type: object
       required: [user]
@@ -2075,6 +2078,8 @@ components:
           type: boolean
         emailSent:
           type: boolean
+        user:
+          $ref: '#/components/schemas/AuthUser'
     EmailConfirmationInput:
       type: object
       required: [action, email, password]

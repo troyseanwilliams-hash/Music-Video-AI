@@ -18,7 +18,7 @@ it("does not sign in after registration or an email-confirmation challenge", asy
   function Harness() { auth = useAuth(); return null; }
   const root = createRoot(document.createElement("div"));
   await act(async () => root.render(<QueryClientProvider client={client}><Harness /></QueryClientProvider>));
-  await act(async () => expect(await auth.register("Fixture", "fixture@example.invalid", "fixture-password")).toEqual({ emailSent: false }));
+  await act(async () => expect(await auth.register("Fixture", "fixture@example.invalid", "fixture-password")).toEqual({ emailSent: false, signedIn: false }));
   await act(async () => expect(await auth.login("fixture@example.invalid", "fixture-password")).toEqual({ requiresTwoFactor: false, requiresEmailVerification: true }));
   expect(invalidate).not.toHaveBeenCalled();
   await act(async () => root.unmount());

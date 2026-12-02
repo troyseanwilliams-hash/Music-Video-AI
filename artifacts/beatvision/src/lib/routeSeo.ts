@@ -204,7 +204,7 @@ export const publicRouteSeo: Record<string, RouteSeo> = {
 
 const privatePaths = new Set([
   "/editor", "/dashboard", "/prompt-studio", "/settings", "/redeem",
-  "/forgot-password", "/reset-password", "/admin", "/admin/runway-lipsync",
+  "/forgot-password", "/reset-password", "/confirm-email", "/admin", "/admin/runway-lipsync",
   "/suite", "/podcast",
 ]);
 

@@ -71,7 +71,7 @@ function routeHtmlPlugin(): Plugin {
         writeRoute(`seo${route}.html`, renderRouteHtml(html, seo));
       }
       for (const route of ["/dashboard", "/editor", "/settings", "/prompt-studio", "/forgot-password",
-        "/reset-password", "/redeem", "/admin", "/podcast", "/suite"]) {
+        "/reset-password", "/confirm-email", "/redeem", "/admin", "/podcast", "/suite"]) {
         const privateHtml = renderRouteHtml(html, seoForPath(route));
         writeRoute(`seo${route}.html`, privateHtml);
       }

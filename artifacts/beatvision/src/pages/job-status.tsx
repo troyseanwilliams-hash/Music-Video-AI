@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ConfirmEmailPanel } from "@/components/ConfirmEmailPanel";
 import { useRoute, useLocation, Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { SAMPLE_LYRICS } from "@/lib/sampleLyrics";
@@ -1636,6 +1637,8 @@ function StatusBadge({ status, autoRetrying }: { status: string; autoRetrying: b
 }
 
 function DownloadBar({ jobId, prompt, card = false }: { jobId: string; prompt?: string | null; card?: boolean }) {
+  const { user } = useAuth();
+  const needsConfirm = user?.emailConfirmed === false;
   const [status, setStatus] = useState<"idle" | "small" | "full" | "error">("idle");
   // Video cards made in HD come with a 720p copy that is easier to email.
   const [hasSmall, setHasSmall] = useState(false);
@@ -1691,8 +1694,13 @@ function DownloadBar({ jobId, prompt, card = false }: { jobId: string; prompt?: 
         )}
         {status === "error" && <p className="mt-1 text-xs text-destructive"><AlertCircle className="mr-1 inline h-3 w-3" />Download failed. Try again.</p>}
       </div>
+      {needsConfirm && (
+        <div className="w-full" data-testid="download-confirm-email">
+          <ConfirmEmailPanel compact reason={card ? "Confirm your email to download and share your card." : "Confirm your email to download your video."} />
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
-        {hasSmall ? (
+        {needsConfirm ? null : hasSmall ? (
           <>
             <Button size="sm" onClick={() => void handleDownload("small")} disabled={busy} data-testid="button-download-720p">
               {label("small", "Download 720p (email)")}

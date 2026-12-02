@@ -1,9 +1,12 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { Resend } from "resend";
-import { emailShell } from "./emailTemplates.js";
+import { ctaButton, emailShell } from "./emailTemplates.js";
 import { logger } from "./logger.js";
 
-export const EMAIL_CODE_TTL = 15 * 60_000;
+// New accounts can use the site before confirming, so the code has to last
+// until they want to download or share: a day. Codes are 8 digits and
+// guesses are rate-limited per account and per IP.
+export const EMAIL_CODE_TTL = 24 * 60 * 60_000;
 export const EMAIL_RESEND_COOLDOWN = 60_000;
 
 export function emailCodeHash(userId: string, code: string): string {
@@ -31,13 +34,15 @@ export async function sendEmailConfirmation(userId: string, email: string, code:
     logger.error({ userId }, "Email confirmation service is not configured");
     return false;
   }
+  // The link works only for the signed-in account the code belongs to.
+  const link = `${process.env.APP_URL ?? "https://aibeatsync.com"}/confirm-email?code=${code}`;
   try {
     const { data, error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
       from: "AIBeatSync <notifications@aibeatsync.com>",
       to: email,
       subject: "Confirm your AIBeatSync email address",
-      text: `Your AIBeatSync email confirmation code is ${code}. Enter it on the sign-up confirmation screen along with your password. It expires in 15 minutes. If you did not create this account, ignore this email. Never share this code.`,
-      html: emailShell(`<h1 style="font-size:22px">Confirm your email address</h1><p>Enter this code on the AIBeatSync confirmation screen to finish creating your account:</p><p style="font-size:30px;font-weight:bold;letter-spacing:5px">${code}</p><p>This code expires in 15 minutes. You will also need the password you chose at sign-up.</p><p>If you did not create this account, ignore this email. Never share this code.</p>`),
+      text: `Confirm your AIBeatSync email to download and share what you make: ${link}\n\nOr enter this code on AIBeatSync: ${code}\n\nThe code expires in 24 hours. If you did not create this account, ignore this email. Never share this code.`,
+      html: emailShell(`<h1 style="font-size:22px">Confirm your email address</h1><p>Confirm your email to download and share what you make on AIBeatSync.</p>${ctaButton(link, "Confirm my email")}<p>Or enter this code on AIBeatSync:</p><p style="font-size:30px;font-weight:bold;letter-spacing:5px">${code}</p><p>The link and code expire in 24 hours. If you did not create this account, ignore this email. Never share this code.</p>`),
     });
     if (error || !data?.id) {
       logger.error({ userId }, "Email confirmation delivery was rejected");

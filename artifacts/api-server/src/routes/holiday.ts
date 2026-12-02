@@ -5,6 +5,7 @@ import { db, jobsTable, lockActiveCredits, usersTable } from "@workspace/db";
 import { canUseBrandKit } from "../lib/paidCreditEntitlement.js";
 import { HOLIDAY_THEMES, HOLIDAY_THEME_IDS, holidayMusicPath, HOLIDAY_CARD_CREDITS, type HolidayTheme } from "../lib/holidayCards.js";
 import { synthesizeMusic, synthesizeNarration } from "../lib/narration.js";
+import { WELCOME_CREDITS } from "../lib/welcomeOffer.js";
 import { alignmentToCaptions, type NarrationCaption } from "../lib/narrationCaptions.js";
 import {
   allPresets, HOLIDAY_PRESET_VOICE_CREDITS, PRESET_VOICE_KEYS, PRESET_VOICES, presetLine, presetScript,
@@ -27,7 +28,14 @@ export async function holidayCardsMade(userId: string): Promise<number> {
 }
 
 router.get("/holiday/status", async (req, res) => {
-  if (!req.isAuthenticated()) return void res.status(401).json({ error: "Unauthorized" });
+  // Visitors can build a card before signing up; their first card is free.
+  if (!req.isAuthenticated()) {
+    return void res.json({
+      paid: false, made: 0, firstFree: true, cardCredits: 0, nextCardCredits: HOLIDAY_CARD_CREDITS,
+      creditsRemaining: WELCOME_CREDITS, signedIn: false,
+      themes: HOLIDAY_THEME_IDS.map((id) => ({ id, label: HOLIDAY_THEMES[id].label, locked: false })),
+    });
+  }
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.user.id)).limit(1);
   const paid = await canUseBrandKit(db, user);
   const made = await holidayCardsMade(req.user.id);
@@ -80,7 +88,7 @@ const presetPending = new Map<string, Promise<PresetVoice>>();
 const isAdminEmail = (email?: string | null) =>
   !!(process.env.ADMIN_EMAIL && email && email.toLowerCase() === process.env.ADMIN_EMAIL.toLowerCase());
 
-async function ensurePresetVoice(theme: HolidayTheme, lineId: number, voice: PresetVoiceKey): Promise<PresetVoice> {
+async function ensurePresetVoice(theme: HolidayTheme, lineId: number, voice: PresetVoiceKey, opts: { record?: boolean } = {}): Promise<PresetVoice> {
   const line = presetLine(theme, lineId);
   if (!line) throw new Error("Unknown ready-made message");
   const objectPath = presetVoicePath(theme, lineId, voice);
@@ -89,6 +97,7 @@ async function ensurePresetVoice(theme: HolidayTheme, lineId: number, voice: Pre
     const meta = JSON.parse((await storage.downloadObjectBuffer(metaPath)).toString("utf8")) as Omit<PresetVoice, "objectPath">;
     return { objectPath, sec: meta.sec, captions: meta.captions ?? [] };
   }
+  if (opts.record === false) throw new PresetNotRecorded();
   const key = `${theme}/${lineId}-${voice}`;
   let job = presetPending.get(key);
   if (!job) {
@@ -116,8 +125,11 @@ router.get("/holiday/preset-voices", (_req, res) => {
   });
 });
 
+class PresetNotRecorded extends Error {}
+
+// Visitors may play recordings that already exist; only signed-in accounts
+// can cause a new one to be recorded.
 router.post("/holiday/preset-voice", async (req, res) => {
-  if (!req.isAuthenticated()) return void res.status(401).json({ error: "Unauthorized" });
   const theme = req.body?.theme as HolidayTheme;
   const lineId = Number(req.body?.lineId);
   const voice = req.body?.voice as PresetVoiceKey;
@@ -125,8 +137,11 @@ router.post("/holiday/preset-voice", async (req, res) => {
     return void res.status(400).json({ error: "Pick a ready-made message for this theme." });
   }
   try {
-    res.json(await ensurePresetVoice(theme, lineId, voice));
+    res.json(await ensurePresetVoice(theme, lineId, voice, { record: req.isAuthenticated() }));
   } catch (error) {
+    if (error instanceof PresetNotRecorded) {
+      return void res.status(404).json({ error: "This message isn't recorded yet. Sign up free to hear it." });
+    }
     req.log.error({ error, theme, lineId, voice }, "Ready-made card voice failed");
     res.status(503).json({ error: "The ready-made voice isn't available right now. Try again, or pick another voice." });
   }

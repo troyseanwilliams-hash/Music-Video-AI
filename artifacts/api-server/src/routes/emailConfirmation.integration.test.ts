@@ -55,27 +55,28 @@ describe.skipIf(process.env.MFA_INTEGRATION_TESTS !== "1" || process.env.NODE_EN
     vi.unstubAllEnvs();
     if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
   });
-  it("creates an unconfirmed account and grant without creating a session", async () => {
+  it("creates an unconfirmed account and grant, and signs it in", async () => {
     const response = await request("/auth/register", { name: "Confirmation Fixture", email, password, referralCode: "FIXTURE", elapsedMs: 5000 });
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ requiresEmailVerification: true, emailSent: true });
-    expect(response.cookie).toBeNull();
+    expect(response.body).toMatchObject({ requiresEmailVerification: false, emailSent: true, user: { email, emailConfirmed: false } });
+    expect(response.cookie).toContain("sid=");
     const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email));
     id = user.id;
     code = mocks.send.mock.calls[0][2];
     expect(user.emailVerificationRequired).toBe(true);
     expect(user.emailVerifiedAt).toBeNull();
     expect(user.emailVerificationHash).not.toBe(code);
-    expect(user.lastLoginAt).toBeNull();
+    expect(user.lastLoginAt).not.toBeNull();
     const [credits] = await db.select().from(creditsTable).where(eq(creditsTable.userId, id));
     expect(credits.welcomeCredits).toBeGreaterThan(0);
     expect(mocks.welcome).not.toHaveBeenCalled();
     expect(mocks.referral).not.toHaveBeenCalled();
   });
-  it("blocks password sign-in and even an existing session for unconfirmed accounts", async () => {
-    expect((await request("/auth/login", { email, password })).body).toEqual({ requiresEmailVerification: true });
+  it("signs unconfirmed accounts in, marked as unconfirmed", async () => {
+    const login = await request("/auth/login", { email, password });
+    expect(login.body.user).toMatchObject({ id, emailConfirmed: false });
     const sid = await createSession({ user: { id, email, firstName: "Fixture", lastName: null, profileImageUrl: null, subscriptionStatus: "trial", trialEndsAt: null, isAdmin: false } });
-    expect((await request("/auth/user", undefined, `sid=${sid}`)).body.user).toBeNull();
+    expect((await request("/auth/user", undefined, `sid=${sid}`)).body.user).toMatchObject({ id, emailConfirmed: false });
   });
   it("requires the password and rejects incorrect, expired and recently resent codes", async () => {
     expect((await request("/auth/email-confirmation", { action: "confirm", email, password: "incorrect", code })).status).toBe(401);
@@ -93,7 +94,7 @@ describe.skipIf(process.env.MFA_INTEGRATION_TESTS !== "1" || process.env.NODE_EN
     await db.update(usersTable).set({ emailVerificationSentAt: new Date(0) }).where(eq(usersTable.id, id));
     mocks.send.mockResolvedValueOnce(false);
     expect((await request("/auth/email-confirmation", { action: "resend", email, password })).body).toEqual({ verified: false, emailSent: false });
-    expect((await request("/auth/login", { email, password })).body.requiresEmailVerification).toBe(true);
+    expect((await request("/auth/login", { email, password })).body.user.emailConfirmed).toBe(false);
     await db.update(usersTable).set({ emailVerificationSentAt: new Date(0) }).where(eq(usersTable.id, id));
     await request("/auth/email-confirmation", { action: "resend", email, password });
     code = mocks.send.mock.calls.at(-1)![2];
@@ -109,7 +110,7 @@ describe.skipIf(process.env.MFA_INTEGRATION_TESTS !== "1" || process.env.NODE_EN
     expect(user.emailVerifiedAt).not.toBeNull();
     expect(user.emailVerificationHash).toBeNull();
     const signedIn = await request("/auth/login", { email, password });
-    expect(signedIn.body.user.id).toBe(id);
+    expect(signedIn.body.user).toMatchObject({ id, emailConfirmed: true });
     expect(signedIn.cookie).toContain("sid=");
   });
 });

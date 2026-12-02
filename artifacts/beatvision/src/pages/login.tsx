@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { useSEO } from "@/hooks/useSEO";
 import { EmailConfirmation } from "@/components/EmailConfirmation";
+import { GOOGLE_SIGNIN_ERRORS, GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,7 +58,11 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => {
+    // Coming back from Google with a problem: ?google=cancelled and so on.
+    const why = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("google");
+    return why ? GOOGLE_SIGNIN_ERRORS[why] ?? GOOGLE_SIGNIN_ERRORS.failed! : null;
+  });
   const [requiresTwoFactor, setRequiresTwoFactor] = useState(false);
   const [code, setCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
@@ -212,6 +217,7 @@ export default function Login() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4" aria-busy={isSubmitting}>
+            {!requiresTwoFactor && <GoogleSignInButton returnTo={authIntent.returnTo} where="login" />}
             {!requiresTwoFactor && <>
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
