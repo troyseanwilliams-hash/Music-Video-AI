@@ -854,7 +854,7 @@ export default function HolidayCard() {
           </div>
           {visitor && (
             <p className="text-xs text-muted-foreground" data-testid="text-holiday-visitor-create">
-              Next you'll make a free account (Google or email, a few seconds), then your card is made right away. Your photos stay on this device until then.
+              Next you'll make a free account (takes a few seconds), then your card is made right away. Your photos stay on this device until then.
             </p>
           )}
         </div>

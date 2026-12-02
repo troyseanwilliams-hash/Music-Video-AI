@@ -75,6 +75,8 @@ const AUTH_ROUTES = new Set([
   "/slideshow-maker",
   "/wedding-slideshow-maker",
   "/capcut-alternative",
+  "/holiday-card",
+  "/confirm-email",
 ]);
 
 const DYNAMIC_AUTH_ROUTES = [
