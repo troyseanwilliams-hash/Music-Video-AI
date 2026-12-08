@@ -8,6 +8,8 @@ import { newEmailCode, sendEmailConfirmation } from "../lib/emailConfirmation.js
 import { eq, sql } from "drizzle-orm";
 import { isDisposableEmail } from "../lib/emailPolicy.js";
 import { hasDeletedEmail, recordDeletedEmail } from "../lib/deletedEmails.js";
+import { cancelSubscriptionsForClosedAccount } from "../lib/accountClosure.js";
+import { getUncachableStripeClient } from "../lib/stripeClient.js";
 import { maxAccountsPerIp as getMaxAccountsPerIp, signupIpWindowDays, signupIpWindowStart } from "../lib/signupLimits.js";
 
 function isAdminEmail(email: string | null | undefined): boolean {
@@ -458,9 +460,9 @@ router.get("/auth/preferences", async (req: Request, res: Response) => {
 // video — an admin/auto-purge process is the right place to actually
 // remove it later, not this endpoint.
 //
-// Does NOT cancel an active Stripe subscription — that's a separate,
-// deliberate action a user takes via "Manage billing & plan" in Settings,
-// not something to do silently as a side effect of closing the account.
+// Closing the account also cancels every Stripe subscription that could still
+// bill it, so a closed account is never charged again. If Stripe can't confirm
+// the cancellation, the account stays open and the user is asked to try again.
 const deleteAccountBodySchema = z.object({
   password: z.string().min(1, "Enter your password to confirm"),
 });
@@ -487,6 +489,25 @@ router.delete("/auth/account", async (req: Request, res: Response) => {
     return;
   }
 
+  // Stop billing first. If this fails the account stays open, so the person
+  // can retry instead of being left with a closed account that still charges.
+  if (user.stripeCustomerId || user.stripeSubscriptionId) {
+    try {
+      const stripe = await getUncachableStripeClient();
+      const canceled = await cancelSubscriptionsForClosedAccount(stripe, user);
+      if (canceled.length > 0) {
+        req.log.info({ userId: user.id, canceled }, "Canceled subscriptions on account closure");
+      }
+    } catch (err) {
+      req.log.error({ err, userId: user.id }, "Could not cancel subscription on account closure");
+      res.status(502).json({
+        error: "We couldn't cancel your subscription, so your account is still open. Please try again in a few minutes or contact support.",
+        code: "SUBSCRIPTION_CANCEL_FAILED",
+      });
+      return;
+    }
+  }
+
   // Remember the address BEFORE it is scrubbed, so re-registering it cannot
   // claim the welcome credits a second time. Fails open: a ledger problem must
   // never stop a user from closing their account (it is logged for follow-up).
@@ -509,6 +530,8 @@ router.delete("/auth/account", async (req: Request, res: Response) => {
       profileImageUrl: null,
       passwordResetToken: null,
       passwordResetExpires: null,
+      stripeSubscriptionId: null,
+      subscriptionStatus: "cancelled",
     })
     .where(eq(usersTable.id, req.user.id));
 

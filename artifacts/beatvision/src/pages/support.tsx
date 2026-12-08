@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
-import { useLocation, Link } from "wouter";
+import { useState } from "react";
+import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
+import { useSEO } from "@/hooks/useSEO";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -93,19 +94,177 @@ function TicketRow({ ticket }: { ticket: Ticket }) {
   );
 }
 
+const VISITOR_FAQS: { q: string; a: string }[] = [
+  {
+    q: "Do I need a credit card to try it?",
+    a: "No. Create a free account and you get 150 credits to try the tools. Your first video card is free, and you can start one without an account.",
+  },
+  {
+    q: "How do credits work?",
+    a: "Credits pay for what you make: music, images, narration and AI video. Plans refresh credits every billing cycle, and one-time credit packs never expire.",
+  },
+  {
+    q: "Can I cancel anytime?",
+    a: "Yes. Cancel or change your plan from Manage Billing on the Pricing page. Closing your account also cancels your subscription.",
+  },
+];
+
+function VisitorSupport() {
+  const { toast } = useToast();
+  const [sent, setSent] = useState(false);
+  const [form, setForm] = useState({
+    name: "", email: "", subject: "", message: "", category: "other" as TicketCategory, website: "",
+  });
+
+  const send = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/support/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(form),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error((d as { error?: string }).error || "Couldn't send your message");
+      }
+      return res.json();
+    },
+    onSuccess: () => setSent(true),
+    onError: (err: Error) => toast({ title: "Not sent", description: err.message, variant: "destructive" }),
+  });
+
+  const canSend = /.+@.+\..+/.test(form.email.trim()) && form.subject.trim() && form.message.trim() && !send.isPending;
+
+  return (
+    <div className="container mx-auto px-4 py-12 max-w-3xl">
+      <div className="flex items-center gap-3 mb-8">
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+          <MessageSquare className="h-5 w-5 text-primary" />
+        </div>
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Help &amp; support</h1>
+          <p className="text-sm text-muted-foreground">
+            Questions before you sign up, or can't get into your account? Send us a message.
+          </p>
+        </div>
+      </div>
+
+      <div className="mb-8 space-y-2">
+        {VISITOR_FAQS.map((f) => (
+          <details key={f.q} className="group rounded-xl border border-border/50 bg-card/40 px-4">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+              <span>{f.q}</span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <p className="pb-3 text-sm leading-6 text-muted-foreground">{f.a}</p>
+          </details>
+        ))}
+        <p className="pt-1 text-sm text-muted-foreground">
+          More detail on plans and credits is on the{" "}
+          <Link href="/pricing" className="text-primary hover:underline">Pricing page</Link>.
+        </p>
+      </div>
+
+      {sent ? (
+        <Card className="bg-card/60 border-primary/20">
+          <CardContent className="py-10 text-center">
+            <CheckCircle2 className="h-10 w-10 text-primary mx-auto mb-3" />
+            <p className="font-semibold">Thanks, your message is on its way.</p>
+            <p className="text-sm text-muted-foreground mt-1">We'll reply to {form.email.trim()} as soon as we can.</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="bg-card/60 border-primary/20">
+          <CardHeader className="pb-4">
+            <CardTitle className="text-base">Contact support</CardTitle>
+            <CardDescription>We reply by email, usually within one business day.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Topic</label>
+              <div className="flex flex-wrap gap-2">
+                {CATEGORIES.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, category: c.value }))}
+                    className={`px-3 py-1.5 rounded-lg text-sm border transition-colors ${
+                      form.category === c.value
+                        ? "bg-primary/20 border-primary/50 text-primary font-medium"
+                        : "bg-card border-border text-muted-foreground hover:border-primary/30"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="contact-name" className="text-sm font-medium mb-1.5 block">
+                  Name <span className="text-muted-foreground font-normal">(optional)</span>
+                </label>
+                <Input id="contact-name" autoComplete="name" value={form.name} maxLength={80}
+                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+              </div>
+              <div>
+                <label htmlFor="contact-email" className="text-sm font-medium mb-1.5 block">Email</label>
+                <Input id="contact-email" type="email" autoComplete="email" value={form.email} maxLength={200}
+                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="contact-subject" className="text-sm font-medium mb-1.5 block">Subject</label>
+              <Input id="contact-subject" placeholder="Brief summary of your question" value={form.subject} maxLength={200}
+                onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))} />
+            </div>
+
+            <div>
+              <label htmlFor="contact-message" className="text-sm font-medium mb-1.5 block">Message</label>
+              <Textarea id="contact-message" rows={5} maxLength={5000} className="resize-none" value={form.message}
+                placeholder="How can we help?"
+                onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))} />
+              <p className="text-xs text-muted-foreground mt-1 text-right">{form.message.length}/5000</p>
+            </div>
+
+            {/* Spam trap: hidden from people, filled in by bots. */}
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true"
+              className="hidden" value={form.website}
+              onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))} />
+
+            <Button className="bg-gradient-electric text-white" disabled={!canSend} onClick={() => send.mutate()}>
+              {send.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+              Send message
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      <p className="mt-8 text-center text-sm text-muted-foreground">
+        Have an account?{" "}
+        <Link href={`/login?returnTo=${encodeURIComponent("/support")}`} className="text-primary hover:underline">
+          Sign in
+        </Link>{" "}
+        to open a ticket and see replies to your earlier tickets.
+      </p>
+    </div>
+  );
+}
+
 export default function SupportPage() {
-  const [, setLocation] = useLocation();
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  useSEO({
+    title: "Help & Support",
+    description: "Get help with AIBeatSync: answers about credits, plans and billing, and a contact form to reach our support team.",
+    canonical: "/support",
+  });
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ subject: "", message: "", category: "other" as TicketCategory, jobId: "" });
-
-  useEffect(() => {
-    if (!isAuthLoading && !isAuthenticated) {
-      setLocation("/login");
-    }
-  }, [isAuthLoading, isAuthenticated, setLocation]);
 
   const { data, isLoading } = useQuery<{ tickets: Ticket[] }>({
     queryKey: ["support", "my"],
@@ -147,7 +306,11 @@ export default function SupportPage() {
     },
   });
 
-  if (isAuthLoading || !isAuthenticated) {
+  if (!isAuthLoading && !isAuthenticated) {
+    return <VisitorSupport />;
+  }
+
+  if (isAuthLoading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
