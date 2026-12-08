@@ -38,6 +38,7 @@ import photoAnimationsRouter from "./photo-animations.js";
 import adminImagesRouter from "./admin-images.js";
 import partnersRouter from "./partners.js";
 import giftsRouter from "./gifts.js";
+import videoTranscriptRouter from "./videoTranscript.js";
 
 const router: IRouter = Router();
 
@@ -80,5 +81,6 @@ router.use(photoAnimationsRouter);
 router.use(adminImagesRouter);
 router.use(partnersRouter);
 router.use(giftsRouter);
+router.use(videoTranscriptRouter);
 
 export default router;

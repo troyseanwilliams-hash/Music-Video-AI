@@ -6,15 +6,24 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { trackEvent } from "@/lib/analytics";
 import { formatMediaDuration, normalizePodcastHighlights, podcastMediaUrl } from "@/lib/podcastMedia";
+import {
+  buildSrtFromSegments,
+  formatSegmentTimestamp,
+  formatTimestampedTranscript,
+  transcriptDownloadBaseName,
+  type VideoTranscriptResult,
+} from "@/lib/videoTranscript";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  AlertCircle, CheckCircle2, Download, FileAudio, FileVideo, Loader2,
-  Mic2, Sparkles, Upload, Video,
+  AlertCircle, Check, CheckCircle2, Copy, Download, FileAudio, FileText,
+  Link2, Loader2, Mic2, Sparkles, Upload, Video,
 } from "lucide-react";
 
 type PodcastJob = {
@@ -59,6 +68,18 @@ function statusLabel(status: string): string {
     ready: "Ready", completed: "Ready", failed: "Needs attention",
   };
   return labels[status.toLowerCase()] ?? "Preparing";
+}
+
+function triggerTextDownload(content: string, filename: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  URL.revokeObjectURL(url);
 }
 
 export default function Podcast() {
@@ -153,33 +174,267 @@ export default function Podcast() {
 
   return (
     <div className="container mx-auto max-w-5xl px-4 py-10 sm:py-16">
-      <div className="mb-10 max-w-3xl">
+      <div className="mb-8 max-w-3xl">
         <Badge className="mb-4 gap-1.5"><Mic2 className="h-3.5 w-3.5" /> Podcast Clips</Badge>
         <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">Turn one episode into ready-to-share media.</h1>
-        <p className="mt-4 text-lg text-muted-foreground">AIBeatSync packages your episode with a transcript, captioned full video, and three vertical highlights.</p>
+        <p className="mt-4 text-lg text-muted-foreground">AIBeatSync packages your episode with a transcript, captioned full video, and three vertical highlights — or pulls a text transcript straight from a YouTube link.</p>
       </div>
+
+      <Tabs defaultValue="episode" className="space-y-6">
+        <TabsList className="grid w-full max-w-md grid-cols-2">
+          <TabsTrigger value="episode" className="gap-2">
+            <Upload className="h-4 w-4" />
+            Upload episode
+          </TabsTrigger>
+          <TabsTrigger value="video-link" className="gap-2">
+            <Link2 className="h-4 w-4" />
+            Transcribe a video link
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="episode">
+          <div className="grid gap-6 lg:grid-cols-[1.25fr_.75fr]">
+            <Card>
+              <CardHeader><CardTitle>Create a podcast package</CardTitle><CardDescription>Upload media you own or are authorized to use.</CardDescription></CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-2"><Label htmlFor="podcast-title">Episode title</Label><Input id="podcast-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Building a better creative practice" maxLength={160} /></div>
+                <div className="space-y-2">
+                  <Label>Episode media</Label>
+                  <input ref={inputRef} className="sr-only" type="file" accept={PODCAST_ACCEPT} onChange={(e) => void uploadFile(e.target.files?.[0])} />
+                  <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading} className="flex min-h-36 w-full flex-col items-center justify-center rounded-xl border border-dashed border-primary/40 bg-primary/5 p-5 text-center transition-colors hover:bg-primary/10 disabled:cursor-not-allowed">
+                    {uploading ? <Loader2 className="mb-2 h-6 w-6 animate-spin text-primary" /> : objectPath ? <CheckCircle2 className="mb-2 h-6 w-6 text-primary" /> : <Upload className="mb-2 h-6 w-6 text-primary" />}
+                    <span className="font-medium">{uploading ? "Uploading media…" : objectPath ? fileName : "Choose audio or MP4"}</span>
+                    <span className="mt-1 text-sm text-muted-foreground">MP3, WAV, M4A, AAC, OGG, FLAC, or MP4</span>
+                  </button>
+                  <p className="text-xs text-muted-foreground">Maximum 250 MB · 90-second minimum · 3-hour maximum</p>
+                  {uploading && <Progress value={uploadProgress} aria-label={`Upload ${uploadProgress}%`} />}
+                </div>
+                {formError && <p role="alert" className="flex gap-2 text-sm text-destructive"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{formError}</p>}
+                <Button className="w-full bg-gradient-electric text-white shadow-glow hover:opacity-90" disabled={uploading || submitting} onClick={() => void submit()}>{submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Create media package</Button>
+              </CardContent>
+            </Card>
+            <Card className="bg-secondary/30"><CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-primary" /> Included in your package</CardTitle></CardHeader><CardContent><ul className="space-y-4 text-sm"><li className="flex gap-3"><FileAudio className="h-5 w-5 text-primary" /><span><strong className="block text-foreground">Episode transcript</strong>Readable text for your review and reuse.</span></li><li className="flex gap-3"><Video className="h-5 w-5 text-primary" /><span><strong className="block text-foreground">Captioned full episode</strong>A shareable video version of your episode.</span></li><li className="flex gap-3"><Sparkles className="h-5 w-5 text-primary" /><span><strong className="block text-foreground">Three vertical highlights</strong>Each with a suggested title and description.</span></li></ul></CardContent></Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="video-link">
+          <VideoLinkTranscriptSection />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function VideoLinkTranscriptSection() {
+  const { toast } = useToast();
+  const [url, setUrl] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<VideoTranscriptResult | null>(null);
+  const [showTimestamps, setShowTimestamps] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const handleFetch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = url.trim();
+    if (!trimmed) {
+      setError("Please enter a valid YouTube video link.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    setCopied(false);
+    try {
+      const response = await fetch("/api/transcripts/youtube", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: trimmed }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setResult(null);
+        setError(
+          typeof data?.error === "string" && data.error
+            ? data.error
+            : "We couldn't fetch the transcript right now. Please try again in a moment.",
+        );
+        return;
+      }
+      setResult(data as VideoTranscriptResult);
+    } catch {
+      setResult(null);
+      setError("We couldn't fetch the transcript right now. Please check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const displayedText = result
+    ? (showTimestamps ? formatTimestampedTranscript(result.segments) : result.text)
+    : "";
+
+  const handleCopy = async () => {
+    if (!displayedText) return;
+    try {
+      await navigator.clipboard.writeText(displayedText);
+      setCopied(true);
+      toast({ title: "Transcript copied", description: "Copied to your clipboard." });
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast({ title: "Could not copy", description: "Select the text manually to copy it.", variant: "destructive" });
+    }
+  };
+
+  const handleDownloadTxt = () => {
+    if (!result || !displayedText) return;
+    const base = transcriptDownloadBaseName(result.title, result.videoId);
+    triggerTextDownload(displayedText, `${base}.txt`, "text/plain;charset=utf-8");
+  };
+
+  const handleDownloadSrt = () => {
+    if (!result || result.segments.length === 0) return;
+    const base = transcriptDownloadBaseName(result.title, result.videoId);
+    const srt = buildSrtFromSegments(result.segments);
+    triggerTextDownload(srt, `${base}.srt`, "application/x-subrip;charset=utf-8");
+  };
+
+  return (
+    <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-[1.25fr_.75fr]">
         <Card>
-          <CardHeader><CardTitle>Create a podcast package</CardTitle><CardDescription>Upload media you own or are authorized to use.</CardDescription></CardHeader>
-          <CardContent className="space-y-6">
-            <div className="space-y-2"><Label htmlFor="podcast-title">Episode title</Label><Input id="podcast-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Building a better creative practice" maxLength={160} /></div>
-            <div className="space-y-2">
-              <Label>Episode media</Label>
-               <input ref={inputRef} className="sr-only" type="file" accept={PODCAST_ACCEPT} onChange={(e) => void uploadFile(e.target.files?.[0])} />
-              <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading} className="flex min-h-36 w-full flex-col items-center justify-center rounded-xl border border-dashed border-primary/40 bg-primary/5 p-5 text-center transition-colors hover:bg-primary/10 disabled:cursor-not-allowed">
-                {uploading ? <Loader2 className="mb-2 h-6 w-6 animate-spin text-primary" /> : objectPath ? <CheckCircle2 className="mb-2 h-6 w-6 text-primary" /> : <Upload className="mb-2 h-6 w-6 text-primary" />}
-                <span className="font-medium">{uploading ? "Uploading media…" : objectPath ? fileName : "Choose audio or MP4"}</span>
-                 <span className="mt-1 text-sm text-muted-foreground">MP3, WAV, M4A, AAC, OGG, FLAC, or MP4</span>
-              </button>
-               <p className="text-xs text-muted-foreground">Maximum 250 MB · 90-second minimum · 3-hour maximum</p>
-              {uploading && <Progress value={uploadProgress} aria-label={`Upload ${uploadProgress}%`} />}
-            </div>
-            {formError && <p role="alert" className="flex gap-2 text-sm text-destructive"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{formError}</p>}
-            <Button className="w-full bg-gradient-electric text-white shadow-glow hover:opacity-90" disabled={uploading || submitting} onClick={() => void submit()}>{submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Create media package</Button>
+          <CardHeader>
+            <CardTitle>Transcribe a video link</CardTitle>
+            <CardDescription>Paste a YouTube link to get the transcript text from its existing captions.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={(e) => void handleFetch(e)} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="youtube-transcript-url">YouTube video link</Label>
+                <Input
+                  id="youtube-transcript-url"
+                  type="url"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  disabled={loading}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Only transcribe content you own or have permission to use.
+                </p>
+              </div>
+              {error && (
+                <p role="alert" className="flex gap-2 text-sm text-destructive">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  {error}
+                </p>
+              )}
+              <Button
+                type="submit"
+                className="w-full bg-gradient-electric text-white shadow-glow hover:opacity-90"
+                disabled={loading}
+              >
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {loading ? "Fetching transcript…" : "Get transcript"}
+              </Button>
+            </form>
           </CardContent>
         </Card>
-        <Card className="bg-secondary/30"><CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-primary" /> Included in your package</CardTitle></CardHeader><CardContent><ul className="space-y-4 text-sm"><li className="flex gap-3"><FileAudio className="h-5 w-5 text-primary" /><span><strong className="block text-foreground">Episode transcript</strong>Readable text for your review and reuse.</span></li><li className="flex gap-3"><Video className="h-5 w-5 text-primary" /><span><strong className="block text-foreground">Captioned full episode</strong>A shareable video version of your episode.</span></li><li className="flex gap-3"><Sparkles className="h-5 w-5 text-primary" /><span><strong className="block text-foreground">Three vertical highlights</strong>Each with a suggested title and description.</span></li></ul></CardContent></Card>
+
+        <Card className="bg-secondary/30">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5 text-primary" />
+              Video link transcript
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-4 text-sm">
+              <li className="flex gap-3">
+                <Link2 className="h-5 w-5 shrink-0 text-primary" />
+                <span>
+                  <strong className="block text-foreground">Text only, no media downloaded</strong>
+                  Reads the video's existing captions directly from YouTube.
+                </span>
+              </li>
+              <li className="flex gap-3">
+                <Sparkles className="h-5 w-5 shrink-0 text-primary" />
+                <span>
+                  <strong className="block text-foreground">Free to use</strong>
+                  No credits charged; up to 20 video links per hour.
+                </span>
+              </li>
+              <li className="flex gap-3">
+                <Download className="h-5 w-5 shrink-0 text-primary" />
+                <span>
+                  <strong className="block text-foreground">Copy or export</strong>
+                  Toggle timestamps, copy clean paragraphs, or download .txt and .srt.
+                </span>
+              </li>
+            </ul>
+          </CardContent>
+        </Card>
       </div>
+
+      {result && (
+        <Card>
+          <CardHeader className="space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1.5">
+                <CardTitle className="text-xl">{result.title}</CardTitle>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline">{result.language}</Badge>
+                  {result.isAutoGenerated && (
+                    <Badge variant="secondary">auto-generated captions</Badge>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="transcript-show-timestamps"
+                  checked={showTimestamps}
+                  onCheckedChange={setShowTimestamps}
+                />
+                <Label htmlFor="transcript-show-timestamps" className="cursor-pointer text-sm">
+                  Show timestamps
+                </Label>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button type="button" variant="secondary" size="sm" onClick={() => void handleCopy()}>
+                {copied ? <Check className="mr-2 h-4 w-4" /> : <Copy className="mr-2 h-4 w-4" />}
+                {copied ? "Copied" : "Copy transcript"}
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={handleDownloadTxt}>
+                <Download className="mr-2 h-4 w-4" />
+                Download .txt
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={handleDownloadSrt}>
+                <Download className="mr-2 h-4 w-4" />
+                Download .srt
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {showTimestamps ? (
+              <div className="max-h-[32rem] space-y-2 overflow-y-auto rounded-lg bg-secondary/50 p-4 text-sm leading-6">
+                {result.segments.map((seg, idx) => (
+                  <div key={`${seg.startMs}-${idx}`} className="flex gap-3">
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground pt-0.5">
+                      {formatSegmentTimestamp(seg.startMs)}
+                    </span>
+                    <span>{seg.text}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="max-h-[32rem] overflow-y-auto whitespace-pre-wrap rounded-lg bg-secondary/50 p-4 text-sm leading-6">
+                {result.text}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
