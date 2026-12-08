@@ -77,7 +77,10 @@ const ALLOWED_YOUTUBE_HOSTS = new Set([
  * Rejects any non-YouTube host or malformed ID so arbitrary URLs are never fetched.
  */
 export function extractYouTubeVideoId(rawInput: string): string | null {
-  const trimmed = rawInput.trim();
+  // A link pasted twice ("…?si=abchttps://youtu.be/…") or followed by other text: use the first link only.
+  let trimmed = rawInput.trim().split(/\s+/)[0] ?? "";
+  const repeated = trimmed.slice(1).search(/https?:\/\//i);
+  if (repeated !== -1) trimmed = trimmed.slice(0, repeated + 1);
   if (!trimmed || trimmed.length > 2048) return null;
 
   const candidate = /^(?:https?:)?\/\//i.test(trimmed)
@@ -435,8 +438,33 @@ function extractBalancedJson(source: string, marker: string): PlayerResponse | n
   return null;
 }
 
+type InnertubeClient = {
+  label: string;
+  userAgent: string;
+  client: Record<string, string>;
+};
+
+// Mobile app clients return caption tracks whose URLs work without a browser
+// proof-of-origin token. They are tried in order; the watch page is a last resort.
+const INNERTUBE_CLIENTS: InnertubeClient[] = [
+  {
+    label: "android",
+    userAgent: "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip",
+    client: { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: "34", hl: "en", gl: "US" },
+  },
+  {
+    label: "ios",
+    userAgent: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+    client: {
+      clientName: "IOS", clientVersion: "20.10.4", deviceMake: "Apple", deviceModel: "iPhone16,2",
+      osName: "iPhone", osVersion: "18.3.2.22D82", hl: "en", gl: "US",
+    },
+  },
+];
+
 async function fetchPlayerViaInnertube(
   videoId: string,
+  client: InnertubeClient,
   fetchImpl: typeof fetch,
 ): Promise<PlayerResponse | null> {
   const res = await fetchWithRetry(
@@ -445,20 +473,10 @@ async function fetchPlayerViaInnertube(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip",
+        "User-Agent": client.userAgent,
         "Accept-Language": "en-US,en;q=0.9",
       },
-      body: JSON.stringify({
-        context: {
-          client: {
-            clientName: "ANDROID",
-            clientVersion: "20.10.38",
-            hl: "en",
-            gl: "US",
-          },
-        },
-        videoId,
-      }),
+      body: JSON.stringify({ context: { client: client.client }, videoId }),
     },
     fetchImpl,
   );
@@ -510,6 +528,40 @@ async function fetchPlayerViaWatchPage(
   );
 }
 
+/** Diagnostic record of what each source returned; contains no user data. */
+export type CaptionAttempt = { source: string; outcome: string };
+
+/** Thrown error carries the attempts so the route can log where YouTube refused. */
+export class YouTubeCaptionFailure extends YouTubeCaptionError {
+  constructor(base: YouTubeCaptionError, public readonly attempts: CaptionAttempt[]) {
+    super(base.code, base.message, base.httpStatus);
+  }
+}
+
+async function downloadTrackSegments(
+  track: CaptionTrack,
+  fetchImpl: typeof fetch,
+): Promise<{ segments: TranscriptSegment[]; outcome: string }> {
+  if (!isAllowedCaptionUrl(track.baseUrl)) return { segments: [], outcome: "caption_url_rejected" };
+  let res: Response;
+  try {
+    res = await fetchWithRetry(
+      track.baseUrl,
+      { method: "GET", headers: { "User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9" } },
+      fetchImpl,
+    );
+  } catch {
+    return { segments: [], outcome: "caption_network_error" };
+  }
+  if (res.status === 429 || res.status === 403) return { segments: [], outcome: `caption_blocked_${res.status}` };
+  if (!res.ok) return { segments: [], outcome: `caption_http_${res.status}` };
+  const body = await res.text();
+  // An empty 200 body means YouTube wants a browser proof token for this URL.
+  if (!body.trim()) return { segments: [], outcome: "caption_empty" };
+  const segments = body.trimStart().startsWith("{") ? parseTimedTextJson3(body) : parseTimedTextXml(body);
+  return { segments, outcome: segments.length ? "ok" : "caption_unparsed" };
+}
+
 /**
  * Fetches existing captions for a validated 11-character YouTube video ID.
  * Text only — never downloads audio or video.
@@ -522,102 +574,82 @@ export async function fetchYouTubeTranscript(
     throw makeCaptionError("invalid_link");
   }
 
-  let player: PlayerResponse | null = null;
-  let innertubeBlocked: YouTubeCaptionError | null = null;
+  const attempts: CaptionAttempt[] = [];
+  let sawBlock = false;
+  let sawNoCaptions = false;
+  let playabilityError: YouTubeCaptionError | null = null;
+  let title: string | undefined;
 
-  try {
-    player = await fetchPlayerViaInnertube(videoId, fetchImpl);
-  } catch (err) {
-    if (err instanceof YouTubeCaptionError && err.code === "blocked_by_youtube") {
-      innertubeBlocked = err;
-    }
-  }
+  const sources: Array<{ label: string; load: () => Promise<PlayerResponse | null> }> = [
+    ...INNERTUBE_CLIENTS.map((client) => ({
+      label: client.label,
+      load: () => fetchPlayerViaInnertube(videoId, client, fetchImpl),
+    })),
+    { label: "watch_page", load: () => fetchPlayerViaWatchPage(videoId, fetchImpl) },
+  ];
 
-  const hasTracks = (p: PlayerResponse | null) =>
-    Boolean(p?.captions?.playerCaptionsTracklistRenderer?.captionTracks?.length);
-
-  // If Innertube didn't return caption tracks (or returned a playability error that might be client-specific),
-  // fall back once to the standard watch page before classifying.
-  if (!player || !hasTracks(player)) {
+  for (const source of sources) {
+    let player: PlayerResponse | null;
     try {
-      const webPlayer = await fetchPlayerViaWatchPage(videoId, fetchImpl);
-      if (webPlayer && (hasTracks(webPlayer) || !player)) {
-        player = webPlayer;
-      }
+      player = await source.load();
     } catch (err) {
       if (err instanceof YouTubeCaptionError) {
-        if (!player) throw err;
+        attempts.push({ source: source.label, outcome: err.code });
+        if (err.code === "blocked_by_youtube") sawBlock = true;
+        else if (err.code === "video_unavailable") playabilityError ??= err;
+      } else {
+        attempts.push({ source: source.label, outcome: "network_error" });
       }
+      continue;
     }
+    if (!player) {
+      attempts.push({ source: source.label, outcome: "no_player" });
+      continue;
+    }
+
+    title ??= player.videoDetails?.title?.trim() || undefined;
+    const status = player.playabilityStatus?.status ?? "unknown";
+    const problem = classifyPlayability(player.playabilityStatus);
+    if (problem) {
+      attempts.push({ source: source.label, outcome: `playability_${status.toLowerCase()}` });
+      if (problem.code === "blocked_by_youtube") sawBlock = true;
+      else if (problem.code === "video_unavailable") playabilityError ??= problem;
+      continue;
+    }
+
+    const tracks = player.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+    const chosen = selectCaptionTrack(tracks);
+    if (!chosen) {
+      attempts.push({ source: source.label, outcome: "no_tracks" });
+      sawNoCaptions = true;
+      continue;
+    }
+
+    const { segments, outcome } = await downloadTrackSegments(chosen, fetchImpl);
+    attempts.push({ source: source.label, outcome });
+    if (segments.length === 0) {
+      if (outcome.startsWith("caption_blocked") || outcome === "caption_empty") sawBlock = true;
+      continue;
+    }
+
+    return {
+      videoId,
+      title: decodeHtmlEntities(title || "YouTube Video"),
+      language: chosen.languageCode || "en",
+      isAutoGenerated: chosen.kind === "asr",
+      segments,
+      text: segmentsToParagraphs(segments),
+    };
   }
 
-  if (!player) {
-    throw innertubeBlocked ?? makeCaptionError("transcript_failed");
-  }
-
-  const playabilityErr = classifyPlayability(player.playabilityStatus);
-  if (playabilityErr) {
-    throw playabilityErr;
-  }
-
-  const tracks = player.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
-  const chosen = selectCaptionTrack(tracks);
-  if (!chosen) {
-    throw makeCaptionError("no_captions");
-  }
-
-  if (!isAllowedCaptionUrl(chosen.baseUrl)) {
-    throw makeCaptionError("transcript_failed");
-  }
-
-  let captionRes: Response;
-  try {
-    captionRes = await fetchWithRetry(
-      chosen.baseUrl,
-      {
-        method: "GET",
-        headers: {
-          "User-Agent": USER_AGENT,
-          "Accept-Language": "en-US,en;q=0.9",
-        },
-      },
-      fetchImpl,
-    );
-  } catch {
-    throw makeCaptionError("transcript_failed");
-  }
-
-  if (captionRes.status === 429 || captionRes.status === 403) {
-    throw makeCaptionError("blocked_by_youtube");
-  }
-  if (!captionRes.ok) {
-    throw makeCaptionError("transcript_failed");
-  }
-
-  const body = await captionRes.text();
-  if (!body.trim()) {
-    throw makeCaptionError("no_captions");
-  }
-
-  const segments = body.trimStart().startsWith("{")
-    ? parseTimedTextJson3(body)
-    : parseTimedTextXml(body);
-
-  if (segments.length === 0) {
-    throw makeCaptionError("no_captions");
-  }
-
-  const title = decodeHtmlEntities(player.videoDetails?.title?.trim() || "YouTube Video");
-  const language = chosen.languageCode || "en";
-  const isAutoGenerated = chosen.kind === "asr";
-  const text = segmentsToParagraphs(segments);
-
-  return {
-    videoId,
-    title,
-    language,
-    isAutoGenerated,
-    segments,
-    text,
-  };
+  // A source that played the video and listed no tracks is a real "no captions" answer,
+  // unless every other source was refused.
+  const base = sawNoCaptions && !playabilityError
+    ? makeCaptionError("no_captions")
+    : playabilityError && !sawBlock
+      ? playabilityError
+      : sawBlock
+        ? makeCaptionError("blocked_by_youtube")
+        : playabilityError ?? makeCaptionError("transcript_failed");
+  throw new YouTubeCaptionFailure(base, attempts);
 }

@@ -5,6 +5,7 @@ import {
   fetchYouTubeTranscript,
   FRIENDLY_ERRORS,
   YouTubeCaptionError,
+  YouTubeCaptionFailure,
   type YouTubeTranscriptResult,
 } from "../lib/youtubeCaptions.js";
 
@@ -77,7 +78,11 @@ export function createVideoTranscriptRouter(
       return void res.json(transcript);
     } catch (err) {
       if (err instanceof YouTubeCaptionError) {
-        req.log?.warn?.({ code: err.code, httpStatus: err.httpStatus }, "YouTube transcript request failed");
+        req.log?.warn?.({
+          code: err.code,
+          httpStatus: err.httpStatus,
+          attempts: err instanceof YouTubeCaptionFailure ? err.attempts : undefined,
+        }, "YouTube transcript request failed");
         return void res.status(err.httpStatus).json({
           code: err.code,
           error: err.message,

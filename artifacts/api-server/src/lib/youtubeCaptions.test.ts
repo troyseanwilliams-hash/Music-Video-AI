@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   decodeHtmlEntities,
+  fetchYouTubeTranscript,
   extractYouTubeVideoId,
   parseTimedTextJson3,
   parseTimedTextXml,
@@ -19,6 +20,12 @@ describe("extractYouTubeVideoId", () => {
     expect(extractYouTubeVideoId("https://m.youtube.com/shorts/AbC_123-xyz")).toBe("AbC_123-xyz");
     expect(extractYouTubeVideoId("https://www.youtube.com/embed/AbC_123-xyz?rel=0")).toBe("AbC_123-xyz");
     expect(extractYouTubeVideoId("youtu.be/dQw4w9WgXcQ?si=test")).toBe("dQw4w9WgXcQ");
+  });
+
+  it("uses the first link when the same link was pasted twice", () => {
+    expect(extractYouTubeVideoId("https://youtu.be/dQw4w9WgXcQ?si=6b1qEndMShttps://youtu.be/dQw4w9WgXcQ?si=x")).toBe("dQw4w9WgXcQ");
+    expect(extractYouTubeVideoId("https://youtu.be/dQw4w9WgXcQ https://evil.com/x")).toBe("dQw4w9WgXcQ");
+    expect(extractYouTubeVideoId("https://evil.com/?u=https://youtu.be/dQw4w9WgXcQ")).toBeNull();
   });
 
   it("rejects non-YouTube hosts, arbitrary URLs, and malformed video IDs", () => {
@@ -99,5 +106,51 @@ describe("segmentsToParagraphs", () => {
     }));
     const paragraphs = segmentsToParagraphs(segments).split("\n\n");
     expect(paragraphs.length).toBeGreaterThan(1);
+  });
+});
+
+describe("fetchYouTubeTranscript source fallback", () => {
+  const captionXml = `<timedtext format="3"><body><p t="0" d="1000">Hello there.</p></body></timedtext>`;
+  const okPlayer = {
+    playabilityStatus: { status: "OK" },
+    videoDetails: { title: "Clip" },
+    captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ baseUrl: "https://www.youtube.com/api/timedtext?v=x", languageCode: "en" }] } },
+  };
+  const botPlayer = { playabilityStatus: { status: "LOGIN_REQUIRED", reason: "Sign in to confirm you're not a bot" } };
+  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+
+  it("falls back to the next app client when the first is refused", async () => {
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      if (url.includes("/player")) {
+        const client = JSON.parse(String(init?.body)).context.client.clientName;
+        return json(client === "ANDROID" ? botPlayer : okPlayer);
+      }
+      return new Response(captionXml, { status: 200 });
+    }) as typeof fetch;
+    const result = await fetchYouTubeTranscript("dQw4w9WgXcQ", fetchImpl);
+    expect(result.text).toBe("Hello there.");
+  });
+
+  it("reports blocked_by_youtube with per-source diagnostics when every source is refused", async () => {
+    const fetchImpl = (async (url: string) => {
+      if (url.includes("/player")) return json(botPlayer);
+      return new Response("<html>confirm you're not a bot</html>", { status: 200 });
+    }) as typeof fetch;
+    await expect(fetchYouTubeTranscript("dQw4w9WgXcQ", fetchImpl)).rejects.toMatchObject({
+      code: "blocked_by_youtube",
+      attempts: [
+        { source: "android", outcome: "playability_login_required" },
+        { source: "ios", outcome: "playability_login_required" },
+        { source: "watch_page", outcome: "blocked_by_youtube" },
+      ],
+    });
+  });
+
+  it("treats an empty caption file as a refusal, not as missing captions", async () => {
+    const fetchImpl = (async (url: string) => {
+      if (url.includes("/player") || url.includes("/watch")) return url.includes("/watch") ? new Response("", { status: 500 }) : json(okPlayer);
+      return new Response("", { status: 200 });
+    }) as typeof fetch;
+    await expect(fetchYouTubeTranscript("dQw4w9WgXcQ", fetchImpl)).rejects.toMatchObject({ code: "blocked_by_youtube" });
   });
 });

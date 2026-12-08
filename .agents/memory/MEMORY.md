@@ -80,3 +80,4 @@
 - [Credit-pack full access](credit-pack-full-access.md) — purchased pack credits unlock every feature gate like a trial; plan-only allowances stay plan perks.
 - [Source reads in jsdom tests](vitest-jsdom-source-reads.md) — Vitest can rewrite import.meta.url to HTTP; resolve source assertions from the package directory.
 - [Holiday-card pricing](holiday-card-pricing.md) — the owner made the default ready-made recording free; different voices and combinations still use credits.
+- [YouTube caption sources](youtube-caption-sources.md) — watch-page caption URLs now return empty bodies; use ANDROID/IOS app clients and read logged per-source attempts.

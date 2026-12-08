@@ -313,7 +313,8 @@ function VideoLinkTranscriptSection() {
                 <Label htmlFor="youtube-transcript-url">YouTube video link</Label>
                 <Input
                   id="youtube-transcript-url"
-                  type="url"
+                  type="text"
+                  inputMode="url"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder="https://www.youtube.com/watch?v=..."
