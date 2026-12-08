@@ -4,6 +4,8 @@ import { supportTicketsTable, usersTable } from "@workspace/db";
 import { eq, desc, or, ilike } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import { notifyNewSupportTicket } from "../lib/notifications.js";
+import { allowAuthAttempt } from "../lib/twoFactor.js";
+import { sendSupportContact, SupportContactBody } from "../lib/supportContact.js";
 
 function isAdmin(email: string | null | undefined): boolean {
   return !!(process.env.ADMIN_EMAIL && email && email.toLowerCase() === process.env.ADMIN_EMAIL.toLowerCase());
@@ -55,6 +57,35 @@ router.post("/support", async (req, res) => {
   }
 
   res.status(201).json({ ok: true, ticketId: ticket?.id });
+});
+
+// Public: lets visitors (no account, or signed out) reach support from /support.
+router.post("/support/contact", async (req, res) => {
+  const parsed = SupportContactBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Check the form and try again." });
+    return;
+  }
+  // Bots fill the hidden field; answer as if it worked and drop it.
+  if (parsed.data.website) {
+    res.json({ ok: true });
+    return;
+  }
+  const { website: _trap, ...msg } = parsed.data;
+  if (
+    !(await allowAuthAttempt(`support-contact-ip:${req.ip ?? "unknown"}`, 5)) ||
+    !(await allowAuthAttempt(`support-contact-email:${msg.email.toLowerCase()}`, 3))
+  ) {
+    res.status(429).json({ error: "Thanks, we already have your message. Please wait 15 minutes before sending another." });
+    return;
+  }
+  const sent = await sendSupportContact(msg);
+  if (!sent) {
+    res.status(502).json({ error: "We couldn't send your message right now. Please try again in a few minutes." });
+    return;
+  }
+  req.log.info({ category: msg.category }, "Visitor support message received");
+  res.json({ ok: true });
 });
 
 router.get("/support/my", async (req, res) => {

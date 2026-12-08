@@ -31,8 +31,8 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
         <DialogHeader>
           <DialogTitle>Delete your account?</DialogTitle>
           <DialogDescription>
-            This closes your account and signs you out everywhere. If you have an active subscription, cancel
-            it first from "Manage billing &amp; plan" below — closing your account doesn't do that automatically.
+            This closes your account and signs you out everywhere. If you have a subscription, it's canceled
+            right away and you won't be charged again. Any unused credits are lost.
           </DialogDescription>
         </DialogHeader>
 
@@ -251,7 +251,8 @@ export default function Settings() {
             <div className="flex-1">
               <h2 className="mb-1 font-bold">Delete account</h2>
               <p className="mb-4 text-sm text-muted-foreground">
-                Closes your account and signs you out everywhere. This can't be undone.
+                Closes your account, cancels any subscription so you're never charged again, and signs you out
+                everywhere. This can't be undone.
               </p>
               <Button variant="destructive" onClick={() => setDeletingAccount(true)}>
                 <Trash2 className="mr-2 h-3.5 w-3.5" />
