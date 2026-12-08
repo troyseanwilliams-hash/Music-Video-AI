@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   decodeHtmlEntities,
   fetchYouTubeTranscript,
@@ -152,5 +152,49 @@ describe("fetchYouTubeTranscript source fallback", () => {
       return new Response("", { status: 200 });
     }) as typeof fetch;
     await expect(fetchYouTubeTranscript("dQw4w9WgXcQ", fetchImpl)).rejects.toMatchObject({ code: "blocked_by_youtube" });
+  });
+});
+
+describe("fetchYouTubeTranscript via the transcript service", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("uses the service first and never contacts YouTube's player when it succeeds", async () => {
+    vi.stubEnv("SUPADATA_API_KEY", "test-key");
+    const calls: string[] = [];
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      calls.push(url);
+      if (url.startsWith("https://api.supadata.ai/")) {
+        expect(new URL(url).searchParams.get("mode")).toBe("native");
+        expect((init?.headers as Record<string, string>)["x-api-key"]).toBe("test-key");
+        return new Response(JSON.stringify({ lang: "en", content: [{ text: "Hi &amp; welcome.", offset: 1000, duration: 2000 }] }), { status: 200 });
+      }
+      if (url.includes("/oembed")) return new Response(JSON.stringify({ title: "My Video" }), { status: 200 });
+      throw new Error(`unexpected ${url}`);
+    }) as typeof fetch;
+    const result = await fetchYouTubeTranscript("dQw4w9WgXcQ", fetchImpl);
+    expect(result).toMatchObject({ title: "My Video", language: "en", text: "Hi & welcome.", segments: [{ startMs: 1000, durationMs: 2000 }] });
+    expect(calls.some((u) => u.includes("/player"))).toBe(false);
+  });
+
+  it("falls back to direct YouTube access when the service rejects the key", async () => {
+    vi.stubEnv("SUPADATA_API_KEY", "bad-key");
+    const fetchImpl = (async (url: string) => {
+      if (url.startsWith("https://api.supadata.ai/")) return new Response("{}", { status: 401 });
+      if (url.includes("/player")) {
+        return new Response(JSON.stringify({
+          playabilityStatus: { status: "OK" },
+          captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ baseUrl: "https://www.youtube.com/api/timedtext?v=x", languageCode: "en" }] } },
+        }), { status: 200 });
+      }
+      return new Response(`<timedtext><body><p t="0" d="900">Fallback.</p></body></timedtext>`, { status: 200 });
+    }) as typeof fetch;
+    const result = await fetchYouTubeTranscript("dQw4w9WgXcQ", fetchImpl);
+    expect(result.text).toBe("Fallback.");
+  });
+
+  it("reports no_captions when the service would need AI transcription", async () => {
+    vi.stubEnv("SUPADATA_API_KEY", "test-key");
+    const fetchImpl = (async () => new Response(JSON.stringify({ jobId: "j" }), { status: 202 })) as typeof fetch;
+    await expect(fetchYouTubeTranscript("dQw4w9WgXcQ", fetchImpl)).rejects.toMatchObject({ code: "no_captions" });
   });
 });
