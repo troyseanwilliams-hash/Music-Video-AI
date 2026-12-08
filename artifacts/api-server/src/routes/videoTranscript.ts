@@ -8,6 +8,7 @@ import {
   YouTubeCaptionFailure,
   type YouTubeTranscriptResult,
 } from "../lib/youtubeCaptions.js";
+import { dbTranscriptStore, type TranscriptStore } from "../lib/transcriptStore.js";
 
 const requestSchema = z.object({
   url: z.string().trim().min(1).max(2048),
@@ -20,6 +21,7 @@ const RATE_LIMIT_MAX = 20;
 export function createVideoTranscriptRouter(
   fetcher: (videoId: string) => Promise<YouTubeTranscriptResult> = fetchYouTubeTranscript,
   rateLimitMax = RATE_LIMIT_MAX,
+  store: TranscriptStore = dbTranscriptStore,
 ) {
   const router = Router();
   const hits = new Map<string, number[]>();
@@ -75,7 +77,15 @@ export function createVideoTranscriptRouter(
       }
 
       const transcript = await fetcher(videoId);
-      return void res.json(transcript);
+      // Every fetched transcript is saved to the user's library. A save failure must not
+      // throw away a transcript the user already has on screen, so it is reported instead.
+      try {
+        const saved = await store.saveVideoTranscript(req.user.id, transcript);
+        return void res.json({ ...transcript, id: saved.id, savedAt: saved.savedAt, saved: true });
+      } catch (saveErr) {
+        req.log?.error?.({ err: saveErr }, "Failed to save video transcript");
+        return void res.json({ ...transcript, saved: false });
+      }
     } catch (err) {
       if (err instanceof YouTubeCaptionError) {
         req.log?.warn?.({
@@ -93,6 +103,40 @@ export function createVideoTranscriptRouter(
         code: "transcript_failed",
         error: FRIENDLY_ERRORS.transcript_failed.message,
       });
+    }
+  });
+
+  router.get("/transcripts", async (req: Request, res: Response) => {
+    if (!req.isAuthenticated()) return void res.status(401).json({ error: "Unauthorized" });
+    try {
+      return void res.json({ transcripts: await store.list(req.user.id) });
+    } catch (err) {
+      req.log?.error?.({ err }, "Failed to list saved transcripts");
+      return void res.status(500).json({ error: "We couldn't load your saved transcripts. Please try again." });
+    }
+  });
+
+  router.get("/transcripts/:id", async (req: Request, res: Response) => {
+    if (!req.isAuthenticated()) return void res.status(401).json({ error: "Unauthorized" });
+    try {
+      const transcript = await store.getVideoTranscript(req.user.id, String(req.params.id));
+      if (!transcript) return void res.status(404).json({ error: "Transcript not found." });
+      return void res.json(transcript);
+    } catch (err) {
+      req.log?.error?.({ err }, "Failed to load saved transcript");
+      return void res.status(500).json({ error: "We couldn't load this transcript. Please try again." });
+    }
+  });
+
+  router.delete("/transcripts/:id", async (req: Request, res: Response) => {
+    if (!req.isAuthenticated()) return void res.status(401).json({ error: "Unauthorized" });
+    try {
+      const deleted = await store.deleteVideoTranscript(req.user.id, String(req.params.id));
+      if (!deleted) return void res.status(404).json({ error: "Transcript not found." });
+      return void res.status(204).end();
+    } catch (err) {
+      req.log?.error?.({ err }, "Failed to delete saved transcript");
+      return void res.status(500).json({ error: "We couldn't delete this transcript. Please try again." });
     }
   });
 

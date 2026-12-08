@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   decodeHtmlEntities,
   fetchYouTubeTranscript,
@@ -110,6 +110,9 @@ describe("segmentsToParagraphs", () => {
 });
 
 describe("fetchYouTubeTranscript source fallback", () => {
+  // These cover the direct YouTube route only, so the transcript service must be off.
+  beforeEach(() => vi.stubEnv("SUPADATA_API_KEY", ""));
+  afterEach(() => vi.unstubAllEnvs());
   const captionXml = `<timedtext format="3"><body><p t="0" d="1000">Hello there.</p></body></timedtext>`;
   const okPlayer = {
     playabilityStatus: { status: "OK" },

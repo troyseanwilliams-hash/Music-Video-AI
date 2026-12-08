@@ -1,6 +1,6 @@
 import { metaStartCreation } from "@/lib/metaPixel";
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useRoute } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -8,11 +8,14 @@ import { trackEvent } from "@/lib/analytics";
 import { formatMediaDuration, normalizePodcastHighlights, podcastMediaUrl } from "@/lib/podcastMedia";
 import {
   buildSrtFromSegments,
+  downloadTextFile,
   formatSegmentTimestamp,
   formatTimestampedTranscript,
+  SAVED_TRANSCRIPTS_QUERY_KEY,
   transcriptDownloadBaseName,
   type VideoTranscriptResult,
 } from "@/lib/videoTranscript";
+import { SavedTranscripts } from "@/components/SavedTranscripts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -70,18 +73,6 @@ function statusLabel(status: string): string {
   return labels[status.toLowerCase()] ?? "Preparing";
 }
 
-function triggerTextDownload(content: string, filename: string, mimeType: string) {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
-}
-
 export default function Podcast() {
   const [match, params] = useRoute("/podcast/:id");
   const jobId = match ? params?.id : undefined;
@@ -96,6 +87,8 @@ export default function Podcast() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [activeTab, setActiveTab] = useState("episode");
+  const [linkResult, setLinkResult] = useState<VideoTranscriptResult | null>(null);
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -180,7 +173,7 @@ export default function Podcast() {
         <p className="mt-4 text-lg text-muted-foreground">AIBeatSync packages your episode with a transcript, captioned full video, and three vertical highlights — or pulls a text transcript straight from a YouTube link.</p>
       </div>
 
-      <Tabs defaultValue="episode" className="space-y-6">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="grid w-full max-w-md grid-cols-2">
           <TabsTrigger value="episode" className="gap-2">
             <Upload className="h-4 w-4" />
@@ -218,19 +211,35 @@ export default function Podcast() {
         </TabsContent>
 
         <TabsContent value="video-link">
-          <VideoLinkTranscriptSection />
+          <VideoLinkTranscriptSection result={linkResult} setResult={setLinkResult} />
         </TabsContent>
       </Tabs>
+
+      <div className="mt-8">
+        <SavedTranscripts
+          onOpen={(transcript) => {
+            setLinkResult(transcript);
+            setActiveTab("video-link");
+            window.setTimeout(() => document.getElementById("video-transcript-result")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+          }}
+        />
+      </div>
     </div>
   );
 }
 
-function VideoLinkTranscriptSection() {
+function VideoLinkTranscriptSection({
+  result,
+  setResult,
+}: {
+  result: VideoTranscriptResult | null;
+  setResult: (result: VideoTranscriptResult | null) => void;
+}) {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<VideoTranscriptResult | null>(null);
   const [showTimestamps, setShowTimestamps] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -261,7 +270,13 @@ function VideoLinkTranscriptSection() {
         );
         return;
       }
-      setResult(data as VideoTranscriptResult);
+      const transcript = data as VideoTranscriptResult;
+      setResult(transcript);
+      if (transcript.saved) {
+        void queryClient.invalidateQueries({ queryKey: SAVED_TRANSCRIPTS_QUERY_KEY });
+      } else {
+        toast({ title: "Transcript not saved", description: "You can still copy or download it now, but it wasn't added to My transcripts.", variant: "destructive" });
+      }
     } catch {
       setResult(null);
       setError("We couldn't fetch the transcript right now. Please check your connection and try again.");
@@ -289,14 +304,14 @@ function VideoLinkTranscriptSection() {
   const handleDownloadTxt = () => {
     if (!result || !displayedText) return;
     const base = transcriptDownloadBaseName(result.title, result.videoId);
-    triggerTextDownload(displayedText, `${base}.txt`, "text/plain;charset=utf-8");
+    downloadTextFile(displayedText, `${base}.txt`, "text/plain;charset=utf-8");
   };
 
   const handleDownloadSrt = () => {
     if (!result || result.segments.length === 0) return;
     const base = transcriptDownloadBaseName(result.title, result.videoId);
     const srt = buildSrtFromSegments(result.segments);
-    triggerTextDownload(srt, `${base}.srt`, "application/x-subrip;charset=utf-8");
+    downloadTextFile(srt, `${base}.srt`, "application/x-subrip;charset=utf-8");
   };
 
   return (
@@ -378,7 +393,7 @@ function VideoLinkTranscriptSection() {
       </div>
 
       {result && (
-        <Card>
+        <Card id="video-transcript-result" className="scroll-mt-24">
           <CardHeader className="space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1.5">
@@ -387,6 +402,9 @@ function VideoLinkTranscriptSection() {
                   <Badge variant="outline">{result.language}</Badge>
                   {result.isAutoGenerated && (
                     <Badge variant="secondary">auto-generated captions</Badge>
+                  )}
+                  {result.saved !== false && result.id && (
+                    <Badge variant="secondary" className="gap-1"><Check className="h-3 w-3" />Saved to My transcripts</Badge>
                   )}
                 </div>
               </div>
@@ -452,7 +470,7 @@ function PodcastResults({ job, loading, error, onNew }: { job?: PodcastJob; load
     <div className="mb-8 flex flex-wrap items-start justify-between gap-4"><div><Link href="/podcast" className="text-sm text-primary hover:underline">← Podcast Clips</Link><h1 className="mt-2 text-3xl font-bold">{job.title}</h1><p className="mt-2 text-muted-foreground">{job.durationSeconds ? `${formatMediaDuration(job.durationSeconds)} episode` : "Podcast media package"}</p></div><Button variant="outline" onClick={onNew}>New package</Button></div>
      {failed ? <Card className="mb-8 border-destructive/40"><CardContent className="flex gap-3 p-6"><AlertCircle className="h-5 w-5 shrink-0 text-destructive" /><div><h2 className="font-semibold">This package needs attention</h2><p className="mt-1 text-sm text-muted-foreground">{friendlyError(job.error)}</p></div></CardContent></Card> : !ready ? <Card className="mb-8"><CardContent className="p-6"><div className="mb-3 flex justify-between gap-4"><span className="font-medium">{statusLabel(job.status)}</span><span className="text-sm text-muted-foreground">{percent}%</span></div><Progress value={percent} /><p className="mt-3 text-sm text-muted-foreground">You can leave this page; processing will continue. Your transcript and highlight suggestions may appear while the private media files are still rendering.</p></CardContent></Card> : <Card className="mb-8 border-primary/30 bg-primary/5"><CardContent className="flex gap-3 p-5"><CheckCircle2 className="h-5 w-5 shrink-0 text-primary" /><p><strong>Your package is ready.</strong> Review the transcript and download the media below.</p></CardContent></Card>}
     {ready && preview && <Card className="mb-8 overflow-hidden"><CardHeader><CardTitle>Full episode video</CardTitle></CardHeader><CardContent><video className="aspect-video w-full rounded-lg bg-black" controls poster={podcastMediaUrl(job.thumbnailPath)} src={preview} /><DownloadLink path={job.fullVideoPath} label="Download full episode" /></CardContent></Card>}
-     <div className="grid gap-6 lg:grid-cols-2"><Card><CardHeader><CardTitle>Transcript</CardTitle><CardDescription>{job.transcript ? ready ? "Your episode transcription" : "Your transcript is ready while media rendering continues." : ready ? "Transcript is not available for this episode." : "The transcript may appear here before media rendering finishes."}</CardDescription></CardHeader>{job.transcript && <CardContent><div className="max-h-96 overflow-y-auto whitespace-pre-wrap rounded-lg bg-secondary/50 p-4 text-sm leading-6">{job.transcript}</div></CardContent>}</Card><Card><CardHeader><CardTitle>Vertical highlights</CardTitle><CardDescription>{ready ? "Three short-form cuts with suggested copy." : "Highlight suggestions may appear while their media files are still rendering."}</CardDescription></CardHeader><CardContent className="space-y-3">{highlights.length ? highlights.map((h, i) => <div key={h.id} className="rounded-lg border border-border/60 p-4"><div className="flex items-center justify-between gap-3"><h3 className="font-medium">{h.title}</h3>{h.startSeconds !== undefined && <Badge variant="secondary">{formatMediaDuration(h.startSeconds)}{h.endSeconds !== undefined ? `–${formatMediaDuration(h.endSeconds)}` : ""}</Badge>}</div>{h.description && <p className="mt-2 text-sm text-muted-foreground">{h.description}</p>}<DownloadLink path={h.path} label={`Download highlight ${i + 1}`} /></div>) : <p className="text-sm text-muted-foreground">No highlights are available yet.</p>}</CardContent></Card></div>
+     <div className="grid gap-6 lg:grid-cols-2"><Card><CardHeader><CardTitle>Transcript</CardTitle><CardDescription>{job.transcript ? ready ? "Your episode transcription" : "Your transcript is ready while media rendering continues." : ready ? "Transcript is not available for this episode." : "The transcript may appear here before media rendering finishes."}</CardDescription></CardHeader>{job.transcript && <CardContent><div className="max-h-96 overflow-y-auto whitespace-pre-wrap rounded-lg bg-secondary/50 p-4 text-sm leading-6">{job.transcript}</div><Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => downloadTextFile(job.transcript!, `${transcriptDownloadBaseName(job.title, job.id)}.txt`, "text/plain;charset=utf-8")}><Download className="mr-2 h-4 w-4" />Download transcript (.txt)</Button></CardContent>}</Card><Card><CardHeader><CardTitle>Vertical highlights</CardTitle><CardDescription>{ready ? "Three short-form cuts with suggested copy." : "Highlight suggestions may appear while their media files are still rendering."}</CardDescription></CardHeader><CardContent className="space-y-3">{highlights.length ? highlights.map((h, i) => <div key={h.id} className="rounded-lg border border-border/60 p-4"><div className="flex items-center justify-between gap-3"><h3 className="font-medium">{h.title}</h3>{h.startSeconds !== undefined && <Badge variant="secondary">{formatMediaDuration(h.startSeconds)}{h.endSeconds !== undefined ? `–${formatMediaDuration(h.endSeconds)}` : ""}</Badge>}</div>{h.description && <p className="mt-2 text-sm text-muted-foreground">{h.description}</p>}<DownloadLink path={h.path} label={`Download highlight ${i + 1}`} /></div>) : <p className="text-sm text-muted-foreground">No highlights are available yet.</p>}</CardContent></Card></div>
   </div>;
 }
 
