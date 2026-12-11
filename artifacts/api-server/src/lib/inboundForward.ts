@@ -4,7 +4,9 @@
 // with Resend's receiving.forward() helper.
 //
 // Env:
-//   RESEND_API_KEY                  existing key (needs sending + receiving access)
+//   RESEND_INBOUND_API_KEY          Full-access Resend key used only here (reading
+//                                   received mail needs more than "Sending access");
+//                                   falls back to RESEND_API_KEY
 //   RESEND_INBOUND_WEBHOOK_SECRET   signing secret of the Resend webhook (whsec_...)
 //   INBOUND_FORWARD_TO              where to forward, e.g. you@gmail.com
 //   INBOUND_FORWARD_DOMAINS         optional, comma list; default "freshandsaltprints.com"
@@ -57,11 +59,12 @@ export async function handleInboundWebhook(
 ): Promise<InboundResult> {
   const secret = process.env.RESEND_INBOUND_WEBHOOK_SECRET;
   const forwardTo = process.env.INBOUND_FORWARD_TO;
-  if (!secret || !forwardTo || !process.env.RESEND_API_KEY) {
+  const apiKey = process.env.RESEND_INBOUND_API_KEY || process.env.RESEND_API_KEY;
+  if (!secret || !forwardTo || !apiKey) {
     logger.error("Inbound email forwarding is not configured");
     return { status: 503, outcome: "not_configured" };
   }
-  const resend = resendClient ?? new Resend(process.env.RESEND_API_KEY);
+  const resend = resendClient ?? new Resend(apiKey);
 
   let event: ReturnType<Resend["webhooks"]["verify"]>;
   try {
