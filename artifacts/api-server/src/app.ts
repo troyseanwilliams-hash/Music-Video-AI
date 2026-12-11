@@ -13,6 +13,7 @@ import {
   isInvalidStripeSignatureError,
   WebhookHandlers,
 } from "./lib/webhookHandlers.js";
+import { handleInboundWebhook } from "./lib/inboundForward.js";
 
 const app: Express = express();
 
@@ -109,6 +110,26 @@ app.post(
         .status(isInvalidStripeSignatureError(err) ? 400 : 500)
         .json({ error: "Webhook processing error" });
     }
+  },
+);
+
+// Resend inbound mail (hello@freshandsaltprints.com etc.) → forwarded to a
+// private inbox. Raw body is required for Svix signature verification.
+app.post(
+  "/api/email/inbound",
+  express.raw({ type: "*/*", limit: "1mb" }),
+  async (req, res) => {
+    const h = (name: string) => {
+      const v = req.headers[name];
+      return Array.isArray(v) ? v[0] : v;
+    };
+    const raw = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : "";
+    const result = await handleInboundWebhook(raw, {
+      id: h("svix-id"),
+      timestamp: h("svix-timestamp"),
+      signature: h("svix-signature"),
+    });
+    res.status(result.status).json({ outcome: result.outcome });
   },
 );
 
