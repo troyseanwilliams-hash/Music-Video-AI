@@ -54,10 +54,16 @@ describe("inbound email forwarding", () => {
     expect((await handleInboundWebhook("{}", {}, other.client)).outcome).toBe("ignored");
     const sent = fakeResend({ type: "email.sent", data: {} });
     expect((await handleInboundWebhook("{}", {}, sent.client)).outcome).toBe("ignored");
-    const loop = fakeResend(received(["hello@freshandsaltprints.com"], "Me <owner@gmail.com>"));
+    const loop = fakeResend(received(["hello@freshandsaltprints.com"], "Store <hello@freshandsaltprints.com>"));
     expect((await handleInboundWebhook("{}", {}, loop.client)).outcome).toBe("ignored");
     expect(other.forward).not.toHaveBeenCalled();
     expect(loop.forward).not.toHaveBeenCalled();
+  });
+
+  it("forwards a test sent from the owner's own inbox", async () => {
+    const self = fakeResend(received(["hello@freshandsaltprints.com"], "Me <owner@gmail.com>"));
+    expect((await handleInboundWebhook("{}", {}, self.client)).outcome).toBe("forwarded");
+    expect(self.forward).toHaveBeenCalled();
   });
 
   it("asks Resend to retry when forwarding fails, and refuses when unconfigured", async () => {

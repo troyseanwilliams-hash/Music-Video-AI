@@ -87,8 +87,12 @@ export async function handleInboundWebhook(
     logger.info({ emailId, to }, "Inbound email not for a forwarding domain; ignored");
     return { status: 200, outcome: "ignored" };
   }
-  // Never forward mail that came from the forwarding inbox itself (loop guard).
-  if (bareAddress(from) === bareAddress(forwardTo)) {
+  // Loop guard: skip mail sent from one of our own forwarding domains (e.g. a
+  // forwarded copy bouncing back). Mail from the owner's own inbox is still
+  // forwarded, so a test from that address works.
+  const fromDomain = bareAddress(from).split("@")[1];
+  if (fromDomain && forwardDomains().includes(fromDomain)) {
+    logger.info({ emailId, from }, "Inbound email from our own domain; ignored");
     return { status: 200, outcome: "ignored" };
   }
 
