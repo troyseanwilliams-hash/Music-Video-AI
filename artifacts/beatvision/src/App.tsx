@@ -27,6 +27,7 @@ import Dashboard from "@/pages/dashboard";
 import Gallery from "@/pages/gallery";
 import Soundtracks from "@/pages/soundtracks";
 import SharedSoundtrack from "@/pages/shared-soundtrack";
+import SharedVideo from "@/pages/shared-video";
 import Explore from "@/pages/explore";
 import PublicImageDetail from "@/pages/public-image";
 import JobStatus from "@/pages/job-status";
@@ -148,6 +149,7 @@ function Router() {
           <Route path="/prompt-studio" component={PromptStudio} />
           {LYRICSYNC_PUBLIC && <Route path="/lyric-sync" component={LyricSyncPage} />}
           <Route path="/s/:token" component={SharedSoundtrack} />
+          <Route path="/v/:token" component={SharedVideo} />
           <Route path="/explore" component={Explore} />
           <Route path="/image/:id" component={PublicImageDetail} />
           <Route path="/jobs/:id" component={JobStatus} />
