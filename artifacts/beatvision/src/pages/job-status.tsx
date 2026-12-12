@@ -1638,14 +1638,20 @@ function StatusBadge({ status, autoRetrying }: { status: string; autoRetrying: b
 }
 
 function EmailCardForm({ jobId }: { jobId: string }) {
-  const [to, setTo] = useState("");
+  const [emails, setEmails] = useState<string[]>([""]);
   const [note, setNote] = useState("");
   const [phase, setPhase] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
-  const [sentTo, setSentTo] = useState("");
+  const [sentList, setSentList] = useState<string[]>([]);
+  const [failedList, setFailedList] = useState<string[]>([]);
+
+  const filled = emails.map((e) => e.trim()).filter(Boolean);
+  function setEmail(i: number, v: string) {
+    setEmails((prev) => prev.map((e, j) => (j === i ? v : e)));
+  }
 
   async function send() {
-    if (phase === "sending") return;
+    if (phase === "sending" || !filled.length) return;
     setPhase("sending");
     setErrorMsg("");
     try {
@@ -1653,13 +1659,14 @@ function EmailCardForm({ jobId }: { jobId: string }) {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to: to.trim(), note: note.trim() }),
+        body: JSON.stringify({ to: filled, note: note.trim() }),
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(data?.error || "The email couldn't be sent.");
-      setSentTo(to.trim());
+      setSentList(Array.isArray(data?.sentTo) && data.sentTo.length ? data.sentTo : filled);
+      setFailedList(Array.isArray(data?.failed) ? data.failed : []);
       setPhase("sent");
-      trackEvent("holiday_card_emailed", {});
+      trackEvent("holiday_card_emailed", { recipients: filled.length });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "The email couldn't be sent.");
       setPhase("error");
@@ -1669,10 +1676,13 @@ function EmailCardForm({ jobId }: { jobId: string }) {
   if (phase === "sent") {
     return (
       <div className="w-full rounded-lg border border-border/60 p-3" data-testid="panel-card-email">
-        <p className="flex items-center gap-2 text-sm font-medium"><Check className="h-4 w-4 text-primary" /> Sent to {sentTo}</p>
-        <p className="mt-1 text-xs text-muted-foreground">They'll get a link to watch your card right away — nothing to download first.</p>
+        <p className="flex items-center gap-2 text-sm font-medium"><Check className="h-4 w-4 text-primary" /> Sent to {sentList.join(", ")}</p>
+        <p className="mt-1 text-xs text-muted-foreground">They'll each get a link to watch your card right away — nothing to download first.</p>
+        {failedList.length > 0 && (
+          <p className="mt-1 text-xs text-destructive">Couldn't send to {failedList.join(", ")} — check the address and try again.</p>
+        )}
         <button type="button" className="mt-2 text-xs font-semibold text-primary underline"
-          onClick={() => { setPhase("idle"); setTo(""); setNote(""); }} data-testid="button-card-email-again">
+          onClick={() => { setPhase("idle"); setEmails([""]); setNote(""); setSentList([]); setFailedList([]); }} data-testid="button-card-email-again">
           Send to someone else
         </button>
       </div>
@@ -1681,16 +1691,32 @@ function EmailCardForm({ jobId }: { jobId: string }) {
   return (
     <div className="w-full rounded-lg border border-border/60 p-3" data-testid="panel-card-email">
       <p className="flex items-center gap-2 text-sm font-semibold"><Mail className="h-4 w-4 text-primary" /> Email this card</p>
-      <p className="mt-1 text-xs text-muted-foreground">We'll email them a link to watch it — no download needed.</p>
+      <p className="mt-1 text-xs text-muted-foreground">We'll email each person a link to watch it — no download needed.</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="their@email.com"
+        <Input type="email" value={emails[0]} onChange={(e) => setEmail(0, e.target.value)} placeholder="their@email.com"
           className="h-9 min-w-[14rem] flex-1" data-testid="input-card-email-to" />
         <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Add a note (optional)"
           className="h-9 min-w-[12rem] flex-1" data-testid="input-card-email-note" />
-        <Button size="sm" onClick={() => void send()} disabled={phase === "sending" || !to.trim()} data-testid="button-card-email-send">
-          {phase === "sending" ? <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Sending…</> : <><Send className="mr-1.5 h-4 w-4" /> Send card</>}
+        <Button size="sm" onClick={() => void send()} disabled={phase === "sending" || !filled.length} data-testid="button-card-email-send">
+          {phase === "sending" ? <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Sending…</> : <><Send className="mr-1.5 h-4 w-4" /> {filled.length > 1 ? `Send to ${filled.length} people` : "Send card"}</>}
         </Button>
       </div>
+      {emails.slice(1).map((email, i) => (
+        <div key={i + 1} className="mt-2 flex items-center gap-2">
+          <Input type="email" value={email} onChange={(e) => setEmail(i + 1, e.target.value)} placeholder="another@email.com"
+            className="h-9 min-w-[14rem] flex-1" data-testid={`input-card-email-to-${i + 2}`} />
+          <Button type="button" size="icon" variant="ghost" className="h-9 w-9 shrink-0" aria-label="Remove recipient"
+            onClick={() => setEmails((prev) => prev.filter((_, j) => j !== i + 1))} data-testid={`button-card-email-remove-${i + 2}`}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      ))}
+      {emails.length < 10 && (
+        <button type="button" className="mt-2 flex items-center gap-1 text-xs font-semibold text-primary"
+          onClick={() => setEmails((prev) => [...prev, ""])} data-testid="button-card-email-add">
+          <Plus className="h-3.5 w-3.5" /> Add another recipient
+        </button>
+      )}
       {phase === "error" && <p className="mt-1 text-xs text-destructive"><AlertCircle className="mr-1 inline h-3 w-3" />{errorMsg}</p>}
     </div>
   );
