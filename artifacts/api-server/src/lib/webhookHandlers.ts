@@ -17,6 +17,7 @@ import {
 } from "./suiteStripeClient.js";
 import { logger } from "./logger.js";
 import { notifyPayment, sendGiftEmails } from "./notifications.js";
+import { sendRenewalReminder } from "./renewalReminder.js";
 import { giftLabel, parseGiftMeta } from "./giftPlans.js";
 import {
   enqueueSuiteOutboxEvent,
@@ -1797,12 +1798,23 @@ export class WebhookHandlers {
     // Stripe sends invoice.upcoming previews without an invoice ID. They are
     // valid, signed events, but stripe-replit-sync cannot persist them because
     // its invoices.id column is non-null. They carry no completed payment and
-    // therefore must not enter either sync or billing-grant handling.
+    // therefore must not enter either sync or billing-grant handling. They are
+    // only used to email the customer a renewal reminder (never throws).
     if (isInvoiceUpcomingPreview(event)) {
       logger.info(
         { eventId: event.id, eventType: event.type },
-        "Ignoring signed invoice.upcoming preview without invoice ID",
+        "invoice.upcoming preview: sending renewal reminder, skipping sync",
       );
+      const upcoming = event.data.object as Stripe.Invoice;
+      try {
+        await sendRenewalReminder(
+          upcoming,
+          resolveSubscriptionId(upcoming),
+          await getUncachableStripeClient(),
+        );
+      } catch (err) {
+        logger.error({ err, eventId: event.id }, "Renewal reminder could not start");
+      }
       return;
     }
 

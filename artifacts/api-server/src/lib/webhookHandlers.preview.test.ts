@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
     events: { list: vi.fn() },
   },
   notifyPayment: vi.fn(),
+  sendRenewalReminder: vi.fn(),
   logger: {
     info: vi.fn(),
     warn: vi.fn(),
@@ -44,6 +45,10 @@ vi.mock("./stripeClient.js", () => ({
 
 vi.mock("./notifications.js", () => ({
   notifyPayment: mocks.notifyPayment,
+}));
+
+vi.mock("./renewalReminder.js", () => ({
+  sendRenewalReminder: mocks.sendRenewalReminder,
 }));
 
 vi.mock("./logger.js", () => ({
@@ -122,6 +127,25 @@ describe("Stripe webhook verification and preview handling", () => {
     );
     expect(mocks.sync.processEvent).not.toHaveBeenCalled();
     expect(mocks.db.insert).not.toHaveBeenCalled();
+    expect(mocks.sendRenewalReminder).toHaveBeenCalledTimes(1);
+    expect(mocks.sendRenewalReminder.mock.calls[0][0]).toMatchObject({
+      customer: "cus_preview",
+    });
+  });
+
+  it("still returns 2xx when the renewal reminder cannot start", async () => {
+    mocks.sendRenewalReminder.mockRejectedValueOnce(new Error("boom"));
+    const { payload, signature } = signedPayload({
+      id: "evt_upcoming_reminder_failure",
+      object: "event",
+      type: "invoice.upcoming",
+      data: { object: { object: "invoice", id: null, customer: "cus_preview" } },
+    });
+
+    await expect(
+      WebhookHandlers.processWebhook(payload, signature),
+    ).resolves.toBeUndefined();
+    expect(mocks.sync.processEvent).not.toHaveBeenCalled();
   });
 
   it("does not skip an upcoming event that has an invoice ID", async () => {
