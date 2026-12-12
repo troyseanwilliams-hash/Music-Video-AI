@@ -253,6 +253,9 @@ router.post("/holiday/cards/:jobId/send-email", async (req, res) => {
       .from(usersTable).where(eq(usersTable.id, req.user.id)).limit(1);
     const senderName = user?.firstName?.trim() || (user?.email ? user.email.split("@")[0] : "") || "A friend";
     const headline = (video.title ?? job.prompt ?? "A video card").replace(/^Holiday card:\s*/i, "");
+    const theme = typeof manifest.holidayCard === "object" && manifest.holidayCard
+      ? String((manifest.holidayCard as { theme?: unknown }).theme ?? "")
+      : "";
     await sendCardEmail({
       to,
       replyTo: user?.email ?? undefined,
@@ -260,6 +263,7 @@ router.post("/holiday/cards/:jobId/send-email", async (req, res) => {
       headline,
       note,
       watchUrl: cardWatchUrl(token),
+      ...(theme ? { theme } : {}),
     });
     res.json({ ok: true });
   } catch (error) {

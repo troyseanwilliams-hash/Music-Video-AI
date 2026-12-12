@@ -22,6 +22,23 @@ describe("card email", () => {
     expect(html).not.toContain("<script>");
   });
 
+  it("dresses the email in the card theme's own colours", () => {
+    const christmas = buildCardEmailHtml({
+      senderName: "Troy", headline: "Merry Christmas", watchUrl: "https://aibeatsync.com/v/x", theme: "classic",
+    });
+    expect(christmas).toContain("#7a1020");
+    expect(christmas).toContain("❄");
+    const valentine = buildCardEmailHtml({
+      senderName: "Troy", headline: "Happy Valentine's Day", watchUrl: "https://aibeatsync.com/v/x", theme: "valentine",
+    });
+    expect(valentine).toContain("#b3123f");
+    expect(valentine).toContain("♥");
+    const plain = buildCardEmailHtml({
+      senderName: "Troy", headline: "Hello", watchUrl: "https://aibeatsync.com/v/x",
+    });
+    expect(plain).toContain("#7c3aed");
+  });
+
   it("shows the sender's note when there is one, and omits it otherwise", () => {
     const withNote = buildCardEmailHtml({
       senderName: "Troy",
