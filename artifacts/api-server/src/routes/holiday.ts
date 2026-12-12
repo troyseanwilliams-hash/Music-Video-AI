@@ -224,13 +224,14 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // (/v/:token, the video's share token), not the file itself.
 router.post("/holiday/cards/:jobId/send-email", async (req, res) => {
   if (!req.isAuthenticated()) return void res.status(401).json({ error: "Unauthorized" });
-  const to = typeof req.body?.to === "string" ? req.body.to.trim() : "";
+  // One address or a list (the form's + button adds fields): dedupe, cap 10.
+  const rawList = Array.isArray(req.body?.to) ? req.body.to : [req.body?.to];
+  const recipients = [...new Set(
+    rawList.filter((t: unknown): t is string => typeof t === "string").map((t: string) => t.trim()).filter(Boolean),
+  )] as string[];
   const note = typeof req.body?.note === "string" ? req.body.note.slice(0, 300) : "";
-  if (!EMAIL_RE.test(to) || to.length > 254) {
+  if (!recipients.length || recipients.length > 10 || recipients.some((t) => !EMAIL_RE.test(t) || t.length > 254)) {
     return void res.status(400).json({ error: "Enter a valid email address." });
-  }
-  if (!takeCardEmailAllowance(req.user.id)) {
-    return void res.status(429).json({ error: "You've sent a lot of cards today. Emailing pauses until tomorrow." });
   }
   const [job] = await db.select().from(jobsTable).where(and(
     eq(jobsTable.id, req.params.jobId),
@@ -256,16 +257,31 @@ router.post("/holiday/cards/:jobId/send-email", async (req, res) => {
     const theme = typeof manifest.holidayCard === "object" && manifest.holidayCard
       ? String((manifest.holidayCard as { theme?: unknown }).theme ?? "")
       : "";
-    await sendCardEmail({
-      to,
-      replyTo: user?.email ?? undefined,
-      senderName,
-      headline,
-      note,
-      watchUrl: cardWatchUrl(token),
-      ...(theme ? { theme } : {}),
-    });
-    res.json({ ok: true });
+    // One email per recipient (never a group thread); the daily allowance is
+    // taken per actual send, and partial failures are reported, not hidden.
+    const sentTo: string[] = [];
+    const failed: string[] = [];
+    for (const to of recipients) {
+      if (!takeCardEmailAllowance(req.user.id)) { failed.push(to); continue; }
+      try {
+        await sendCardEmail({
+          to,
+          replyTo: user?.email ?? undefined,
+          senderName,
+          headline,
+          note,
+          watchUrl: cardWatchUrl(token),
+          ...(theme ? { theme } : {}),
+        });
+        sentTo.push(to);
+      } catch {
+        failed.push(to);
+      }
+    }
+    if (!sentTo.length) {
+      return void res.status(502).json({ error: "The email couldn't be sent. Please try again." });
+    }
+    res.json({ ok: true, sentTo, ...(failed.length ? { failed } : {}) });
   } catch (error) {
     req.log.error({ error, jobId: job.id }, "Card email failed");
     res.status(502).json({ error: "The email couldn't be sent. Please try again." });
