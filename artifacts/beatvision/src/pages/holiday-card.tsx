@@ -251,10 +251,16 @@ export default function HolidayCard() {
     // a Christmas line that does not suit the new theme. Edited text is kept.
     if (pickedLine && message === generatedMessage.current) {
       const still = greetingLinesFor(id, pickedLine.group).some((l) => l.id === pickedLine.id);
-      const next = still ? greetingMessage(pickedLine, id) : "";
-      generatedMessage.current = next;
-      setMessage(next);
-      if (!still) setPickedLine(null);
+      if (still) {
+        const next = greetingMessage(pickedLine, id);
+        generatedMessage.current = next;
+        setMessage(next);
+      } else {
+        // Keep the words they picked; the line just is not a ready-made
+        // recording for this theme, so it becomes their own text.
+        generatedMessage.current = "";
+        setPickedLine(null);
+      }
     }
   }
 
@@ -610,7 +616,7 @@ export default function HolidayCard() {
                   className={`overflow-hidden rounded-lg border text-left ${background === b.id ? "border-primary ring-2 ring-primary/40" : "border-border/60"}`}
                   data-testid={`button-holiday-bg-${b.id}`}>
                   <CardPreview theme={theme} kind="intro" headline={HOLIDAY_LOOKS[theme].headline} sub="" portrait bg={b.id}
-                    photo={b.id === "photo" ? firstPhoto : null} scale={0.08} className="block aspect-[9/16] w-full" testId={`preview-bg-${b.id}`} />
+                    photo={b.id === "photo" ? firstPhoto : null} scale={0.08} className={`block w-full ${portrait ? "aspect-[9/16]" : "aspect-video"}`} testId={`preview-bg-${b.id}`} />
                   <span className="block truncate px-1 py-1 text-center text-[10px] sm:text-[11px]">{b.label}</span>
                 </button>
               ))}

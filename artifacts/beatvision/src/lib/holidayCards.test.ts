@@ -11,6 +11,6 @@ describe("holiday card timing", () => {
     expect(photoSec).toBeGreaterThanOrEqual(MIN_PHOTO_SEC);
   });
   it("matches the server's theme list", () => {
-    expect(HOLIDAY_THEME_IDS).toEqual(["classic", "winter", "hanukkah", "newyear", "cozy", "birthday", "valentine"]);
+    expect(HOLIDAY_THEME_IDS).toEqual(["classic", "winter", "hanukkah", "newyear", "cozy", "birthday", "valentine", "thankyou"]);
   });
 });

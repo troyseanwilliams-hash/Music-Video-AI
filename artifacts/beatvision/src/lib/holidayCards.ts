@@ -2,7 +2,7 @@
 // Theme ids, the trial theme and limits mirror api-server lib/holidayCards.ts.
 // Besides the holidays there are birthday and Valentine's Day cards.
 
-export type HolidayTheme = "classic" | "winter" | "hanukkah" | "newyear" | "cozy" | "birthday" | "valentine";
+export type HolidayTheme = "classic" | "winter" | "hanukkah" | "newyear" | "cozy" | "birthday" | "valentine" | "thankyou";
 export const TRIAL_HOLIDAY_THEME: HolidayTheme = "classic";
 
 export interface HolidayLook {
@@ -25,6 +25,7 @@ export const HOLIDAY_LOOKS: Record<HolidayTheme, HolidayLook> = {
   cozy: { label: "Season's Greetings", bg: ["#3b2416", "#140b06"], accent: "#f0a35a", text: "#fff3e4", headline: "Season's Greetings", closing: "Warm wishes to you and yours", sparkle: "lights" },
   birthday: { label: "Happy Birthday", bg: ["#5b2a86", "#1c0b33"], accent: "#ffd23f", text: "#ffffff", headline: "Happy Birthday", closing: "Here's to many more", sparkle: "confetti" },
   valentine: { label: "Valentine's Day", bg: ["#b3123f", "#3d0414"], accent: "#ffc2d1", text: "#fff5f7", headline: "Happy Valentine's Day", closing: "All my love, always", sparkle: "hearts" },
+  thankyou: { label: "Thank You", bg: ["#6b3410", "#241105"], accent: "#f5c66b", text: "#fff7ea", headline: "Thank You", closing: "With gratitude", sparkle: "lights" },
 };
 export const HOLIDAY_THEME_IDS = Object.keys(HOLIDAY_LOOKS) as HolidayTheme[];
 
@@ -83,13 +84,14 @@ function fitFont(ctx: CanvasRenderingContext2D, text: string, style: string, fam
 }
 
 /** Background styles a card can use; each takes its colours from the theme. */
-export type CardBackground = "glow" | "bokeh" | "plaid" | "night" | "photo";
+export type CardBackground = "glow" | "bokeh" | "plaid" | "night" | "photo" | "fireside";
 export const CARD_BACKGROUNDS: { id: CardBackground; label: string }[] = [
   { id: "glow", label: "Classic glow" },
   { id: "bokeh", label: "Bokeh lights" },
   { id: "plaid", label: "Plaid" },
   { id: "night", label: "Snowy night" },
   { id: "photo", label: "Your photo" },
+  { id: "fireside", label: "Fireside" },
 ];
 
 function sparkleColor(look: HolidayLook, i: number): string {
@@ -220,6 +222,28 @@ function drawBackground(
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.arc(rand() * W, rand() * H, (0.002 + rand() * 0.005) * unit, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (bg === "fireside") {
+    fillGradient(ctx, look.bg[0], look.bg[1], W, H);
+    // A warm hearth glow low in the frame, in the theme's accent colour.
+    const gx = W / 2, gy = H * 1.02, gr = unit * 0.95;
+    const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+    glow.addColorStop(0, look.accent);
+    glow.addColorStop(0.35, "#ff8a3c");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+    // Embers drifting up.
+    for (let i = 0; i < 70; i++) {
+      const x = rand() * W, y = H * 0.35 + rand() * H * 0.65, r = (0.002 + rand() * 0.005) * unit;
+      ctx.globalAlpha = 0.25 + rand() * 0.6;
+      ctx.fillStyle = ["#ffd76a", "#ff8a3c", look.accent][i % 3]!;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;

@@ -38,6 +38,10 @@ export const HOLIDAY_THEMES = {
     label: "Valentine's Day",
     music: "Romantic, tender instrumental with soft piano, warm strings and light acoustic guitar, sweet and heartfelt, no vocals, gentle enough to talk over",
   },
+  thankyou: {
+    label: "Thank You",
+    music: "Warm, heartfelt instrumental with soft piano, acoustic guitar and gentle strings, grateful and uplifting, no vocals, gentle enough to talk over",
+  },
 } as const;
 export type HolidayTheme = keyof typeof HOLIDAY_THEMES;
 export const HOLIDAY_THEME_IDS = Object.keys(HOLIDAY_THEMES) as [HolidayTheme, ...HolidayTheme[]];
