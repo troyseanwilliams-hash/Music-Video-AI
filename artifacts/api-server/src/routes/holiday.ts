@@ -1,7 +1,7 @@
 // Holiday video cards: plan status and the shared theme music.
 import { Router } from "express";
 import { and, eq, ne, sql } from "drizzle-orm";
-import { db, jobsTable, lockActiveCredits, usersTable } from "@workspace/db";
+import { db, jobsTable, lockActiveCredits, usersTable, videosTable } from "@workspace/db";
 import { canUseBrandKit } from "../lib/paidCreditEntitlement.js";
 import { HOLIDAY_THEMES, HOLIDAY_THEME_IDS, holidayMusicPath, HOLIDAY_CARD_CREDITS, type HolidayTheme } from "../lib/holidayCards.js";
 import { synthesizeMusic, synthesizeNarration } from "../lib/narration.js";
@@ -12,6 +12,8 @@ import {
   presetVoiceMetaPath, presetVoicePath, type PresetVoiceKey,
 } from "../lib/holidayPresetVoices.js";
 import { ObjectStorageService } from "../lib/objectStorage.js";
+import { randomUUID } from "node:crypto";
+import { cardWatchUrl, sendCardEmail } from "../lib/cardEmail.js";
 import { captionsForRecording, recordingCaptionsAvailable, transcribeRecording } from "../lib/recordingCaptions.js";
 
 const router = Router();
@@ -201,6 +203,68 @@ router.post("/holiday/recording-captions", async (req, res) => {
   } catch (error) {
     req.log.error({ error }, "Recording captions failed");
     res.status(502).json({ error: "We couldn't make captions for this recording. Try again, or create the card without them." });
+  }
+});
+
+/** Card emails per account per day (each one is a real email send). */
+export const CARD_EMAILS_PER_DAY = 30;
+const cardEmailUse = new Map<string, { day: string; n: number }>();
+function takeCardEmailAllowance(userId: string): boolean {
+  const day = new Date().toISOString().slice(0, 10);
+  const used = cardEmailUse.get(userId);
+  const n = used?.day === day ? used.n : 0;
+  if (n >= CARD_EMAILS_PER_DAY) return false;
+  cardEmailUse.set(userId, { day, n: n + 1 });
+  return true;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Email a finished card to someone: the recipient gets a watch link
+// (/v/:token, the video's share token), not the file itself.
+router.post("/holiday/cards/:jobId/send-email", async (req, res) => {
+  if (!req.isAuthenticated()) return void res.status(401).json({ error: "Unauthorized" });
+  const to = typeof req.body?.to === "string" ? req.body.to.trim() : "";
+  const note = typeof req.body?.note === "string" ? req.body.note.slice(0, 300) : "";
+  if (!EMAIL_RE.test(to) || to.length > 254) {
+    return void res.status(400).json({ error: "Enter a valid email address." });
+  }
+  if (!takeCardEmailAllowance(req.user.id)) {
+    return void res.status(429).json({ error: "You've sent a lot of cards today. Emailing pauses until tomorrow." });
+  }
+  const [job] = await db.select().from(jobsTable).where(and(
+    eq(jobsTable.id, req.params.jobId),
+    eq(jobsTable.userId, req.user.id),
+  )).limit(1);
+  const manifest = job?.manifest && typeof job.manifest === "object" ? (job.manifest as Record<string, unknown>) : {};
+  if (!job || !manifest.holidayCard) return void res.status(404).json({ error: "Card not found." });
+  if (job.status !== "ready" || !job.videoId) {
+    return void res.status(409).json({ error: "Your card is still finishing. Try again in a moment." });
+  }
+  const [video] = await db.select().from(videosTable).where(eq(videosTable.id, job.videoId)).limit(1);
+  if (!video || video.deletedAt) return void res.status(404).json({ error: "Card not found." });
+  try {
+    let token = video.shareToken;
+    if (!token || !video.isPublic) {
+      token = token ?? randomUUID().replace(/-/g, "");
+      await db.update(videosTable).set({ shareToken: token, isPublic: true }).where(eq(videosTable.id, video.id));
+    }
+    const [user] = await db.select({ firstName: usersTable.firstName, email: usersTable.email })
+      .from(usersTable).where(eq(usersTable.id, req.user.id)).limit(1);
+    const senderName = user?.firstName?.trim() || (user?.email ? user.email.split("@")[0] : "") || "A friend";
+    const headline = (video.title ?? job.prompt ?? "A video card").replace(/^Holiday card:\s*/i, "");
+    await sendCardEmail({
+      to,
+      replyTo: user?.email ?? undefined,
+      senderName,
+      headline,
+      note,
+      watchUrl: cardWatchUrl(token),
+    });
+    res.json({ ok: true });
+  } catch (error) {
+    req.log.error({ error, jobId: job.id }, "Card email failed");
+    res.status(502).json({ error: "The email couldn't be sent. Please try again." });
   }
 });
 

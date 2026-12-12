@@ -25,11 +25,12 @@ import {
   Loader2, Music, CheckCircle2, AlertCircle, ArrowLeft,
   Play, RefreshCw, Download, ExternalLink, Clock,
   AudioWaveform, Clapperboard, Scissors, Sparkles, RotateCcw, Info,
-  WifiOff, Wifi, Plus, Link2, Check, ShieldAlert,
+  WifiOff, Wifi, Plus, Link2, Check, ShieldAlert, Mail, Send,
   TriangleAlert, X, ImageIcon,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
 import SocialExportsPanel from "@/components/SocialExportsPanel";
 import LipSyncPanel from "@/components/LipSyncPanel";
 import ReferEarnCard from "@/components/ReferEarnCard";
@@ -1636,6 +1637,65 @@ function StatusBadge({ status, autoRetrying }: { status: string; autoRetrying: b
   );
 }
 
+function EmailCardForm({ jobId }: { jobId: string }) {
+  const [to, setTo] = useState("");
+  const [note, setNote] = useState("");
+  const [phase, setPhase] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [sentTo, setSentTo] = useState("");
+
+  async function send() {
+    if (phase === "sending") return;
+    setPhase("sending");
+    setErrorMsg("");
+    try {
+      const r = await fetch(`/api/holiday/cards/${jobId}/send-email`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: to.trim(), note: note.trim() }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data?.error || "The email couldn't be sent.");
+      setSentTo(to.trim());
+      setPhase("sent");
+      trackEvent("holiday_card_emailed", {});
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "The email couldn't be sent.");
+      setPhase("error");
+    }
+  }
+
+  if (phase === "sent") {
+    return (
+      <div className="w-full rounded-lg border border-border/60 p-3" data-testid="panel-card-email">
+        <p className="flex items-center gap-2 text-sm font-medium"><Check className="h-4 w-4 text-primary" /> Sent to {sentTo}</p>
+        <p className="mt-1 text-xs text-muted-foreground">They'll get a link to watch your card right away — nothing to download first.</p>
+        <button type="button" className="mt-2 text-xs font-semibold text-primary underline"
+          onClick={() => { setPhase("idle"); setTo(""); setNote(""); }} data-testid="button-card-email-again">
+          Send to someone else
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="w-full rounded-lg border border-border/60 p-3" data-testid="panel-card-email">
+      <p className="flex items-center gap-2 text-sm font-semibold"><Mail className="h-4 w-4 text-primary" /> Email this card</p>
+      <p className="mt-1 text-xs text-muted-foreground">We'll email them a link to watch it — no download needed.</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="their@email.com"
+          className="h-9 min-w-[14rem] flex-1" data-testid="input-card-email-to" />
+        <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Add a note (optional)"
+          className="h-9 min-w-[12rem] flex-1" data-testid="input-card-email-note" />
+        <Button size="sm" onClick={() => void send()} disabled={phase === "sending" || !to.trim()} data-testid="button-card-email-send">
+          {phase === "sending" ? <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Sending…</> : <><Send className="mr-1.5 h-4 w-4" /> Send card</>}
+        </Button>
+      </div>
+      {phase === "error" && <p className="mt-1 text-xs text-destructive"><AlertCircle className="mr-1 inline h-3 w-3" />{errorMsg}</p>}
+    </div>
+  );
+}
+
 function DownloadBar({ jobId, prompt, card = false }: { jobId: string; prompt?: string | null; card?: boolean }) {
   const { user } = useAuth();
   const needsConfirm = user?.emailConfirmed === false;
@@ -1720,6 +1780,7 @@ function DownloadBar({ jobId, prompt, card = false }: { jobId: string; prompt?: 
           </Button>
         </Link>
       </div>
+      {card && !needsConfirm && <EmailCardForm jobId={jobId} />}
     </div>
   );
 }
