@@ -12,6 +12,7 @@ const HOLIDAY_LOOKS: Record<HolidayTheme, { headline: string }> = {
   cozy: { headline: "Season's Greetings" },
   birthday: { headline: "Happy Birthday" },
   valentine: { headline: "Happy Valentine's Day" },
+  thankyou: { headline: "Thank You" },
 };
 
 export type GreetingGroup = "funny" | "sentimental" | "cheeky";
@@ -22,7 +23,7 @@ export const GREETING_GROUPS: { id: GreetingGroup; label: string }[] = [
   { id: "cheeky", label: "Cheeky" },
 ];
 
-export type Occasion = "holiday" | "birthday" | "valentine";
+export type Occasion = "holiday" | "birthday" | "valentine" | "thanks";
 
 export interface GreetingLine {
   id: number;
@@ -35,7 +36,7 @@ export interface GreetingLine {
 
 /** Which set of ready-made lines a theme uses. */
 export function themeOccasion(theme: HolidayTheme): Occasion {
-  return theme === "birthday" ? "birthday" : theme === "valentine" ? "valentine" : "holiday";
+  return theme === "birthday" ? "birthday" : theme === "valentine" ? "valentine" : theme === "thankyou" ? "thanks" : "holiday";
 }
 
 const FUNNY = [
@@ -136,6 +137,24 @@ const VALENTINE_SENTIMENTAL = [
   "Wherever life takes us, I want to keep walking there with you.",
 ];
 
+const THANKYOU_FUNNY = [
+  "You did a thing. A genuinely helpful, above-and-beyond thing. This video is your trophy, it just doesn't fit on a shelf.",
+  "I'd write you a proper thank-you note, but my handwriting peaked in third grade and it's been downhill ever since.",
+  "You're officially on my list of favorite humans. It's a short list. There's you, and a dog I met once in 2019.",
+  "Thanks for helping before I even finished asking. I was still doing the awkward build-up and you were already done.",
+  "If gratitude were currency, you'd be set for life. Since it isn't, please accept this video and my eternal snack debt.",
+  "You didn't have to help. You knew that, I knew that, and you helped anyway. That's the whole review. Five stars.",
+];
+
+const THANKYOU_SENTIMENTAL = [
+  "Some people show up exactly when it matters. You're one of them, and I don't say that lightly.",
+  "Thank you for your time, your kindness, and the way you made a hard week feel manageable.",
+  "I may not say it often enough, but I notice everything you do, and I'm grateful for all of it.",
+  "The help you gave mattered more than you know. This is me making sure you know.",
+  "Good people are easy to spot: they're the ones holding the door for everyone else. Thank you for holding mine.",
+  "Whatever comes next, I go into it lighter because of you. Thank you, truly.",
+];
+
 const extra = (texts: string[], start: number, group: GreetingGroup, occasion: Occasion) =>
   texts.map((text, i) => ({ id: start + i, group, text, occasion }));
 
@@ -146,6 +165,8 @@ const ORIGINAL_GREETING_LINES: GreetingLine[] = [
   ...extra(BIRTHDAY_SENTIMENTAL, 111, "sentimental", "birthday"),
   ...extra(VALENTINE_FUNNY, 201, "funny", "valentine"),
   ...extra(VALENTINE_SENTIMENTAL, 211, "sentimental", "valentine"),
+  ...extra(THANKYOU_FUNNY, 301, "funny", "thanks"),
+  ...extra(THANKYOU_SENTIMENTAL, 311, "sentimental", "thanks"),
 ];
 
 // Keep IDs and text unchanged: existing recordings and saved drafts use them.
@@ -163,13 +184,14 @@ const CHRISTMAS_WORDS = /christmas|santa|carol|\btree\b|silent night|eggnog/i;
 
 /**
  * Lines that suit a theme: holiday lines for the holiday themes (Christmas
- * lines left out for Hanukkah), birthday lines for birthdays and so on.
+ * lines kept only for the Christmas theme itself), birthday lines for
+ * birthdays and so on.
  */
 export function greetingLinesFor(theme: HolidayTheme, group: GreetingGroup): GreetingLine[] {
   const occasion = themeOccasion(theme);
   return GREETING_LINES.filter((l) => l.group === group
     && (l.occasion ?? "holiday") === occasion
-    && (theme !== "hanukkah" || !CHRISTMAS_WORDS.test(l.text)));
+    && (theme === "classic" || !CHRISTMAS_WORDS.test(l.text)));
 }
 
 /** The greeting read at the end, e.g. "Merry Christmas!" */

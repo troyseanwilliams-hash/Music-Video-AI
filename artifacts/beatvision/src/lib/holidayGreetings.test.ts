@@ -7,13 +7,15 @@ describe("holiday greeting lines", () => {
     const holiday = GREETING_LINES.filter((l) => !l.occasion);
     expect(holiday).toHaveLength(40);
     expect(GREETING_GROUPS.map((g) => g.label)).toEqual(["Funny", "Sentimental", "Cheeky"]);
-    for (const [theme, counts] of [["classic", [31, 4, 5]], ["birthday", [6, 10, 4]], ["valentine", [6, 11, 3]]] as const) {
+    for (const [theme, counts] of [["classic", [31, 4, 5]], ["birthday", [6, 10, 4]], ["valentine", [6, 11, 3]], ["thankyou", [6, 6, 0]]] as const) {
       expect(GREETING_GROUPS.map((g) => greetingLinesFor(theme, g.id).length)).toEqual(counts);
     }
     expect(GREETING_LINES.map((l) => l.id)).toEqual([
       ...Array.from({ length: 40 }, (_, i) => i + 1),
       ...Array.from({ length: 20 }, (_, i) => i + 101),
       ...Array.from({ length: 20 }, (_, i) => i + 201),
+      ...Array.from({ length: 6 }, (_, i) => i + 301),
+      ...Array.from({ length: 6 }, (_, i) => i + 311),
     ]);
     expect(new Set(GREETING_LINES.map((l) => l.id)).size).toBe(GREETING_LINES.length);
   });
@@ -49,6 +51,14 @@ describe("holiday greeting lines", () => {
     const line3 = GREETING_LINES.find((l) => l.id === 3)!;
     expect(greetingMessage(line3, "classic")).toBe(line3.text);
     expect(greetingMessage(line3, "winter").endsWith("Happy Holidays!")).toBe(true);
+  });
+
+  it("leaves Christmas lines out for the non-Christmas holiday themes", () => {
+    for (const theme of ["winter", "newyear", "cozy", "hanukkah"] as const) {
+      const lines = GREETING_GROUPS.flatMap((g) => greetingLinesFor(theme, g.id));
+      expect(lines.length).toBeGreaterThan(10);
+      expect(lines.some((l) => /christmas|santa|carol|eggnog/i.test(l.text))).toBe(false);
+    }
   });
 
   it("leaves Christmas lines out for Hanukkah", () => {
